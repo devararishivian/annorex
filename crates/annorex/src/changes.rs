@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use annorex_hosts::changes::Changed;
 use annorex_hosts::roots::Roots;
-use annorex_hosts::{HostError, claude, codex_changes, opencode_changes, pi_changes};
+use annorex_hosts::{HostError, claude, codex_changes, omp_changes, opencode_changes, pi_changes};
 
 use crate::replies::{self, LoadError, SessionRef, Source};
 
@@ -19,6 +19,7 @@ pub fn read(session: &SessionRef, turns: usize) -> Result<Vec<Changed>, HostErro
             Ok(claude::changes::parse_changed(&std::fs::read_to_string(path)?, turns))
         }
         SessionRef::Pi(path) => Ok(pi_changes::parse_changed(&std::fs::read_to_string(path)?, turns)),
+        SessionRef::OhMyPi(path) => Ok(omp_changes::parse_changed(&std::fs::read_to_string(path)?, turns)),
         SessionRef::Codex(path) => Ok(codex_changes::parse_changed(&std::fs::read_to_string(path)?, turns)),
         SessionRef::OpenCode { db, found } => opencode_changes::changed_for_session(db, &found.id, turns),
     }
@@ -47,7 +48,12 @@ pub fn normalize(root: &Path, raw: &[Changed]) -> Vec<PathBuf> {
     let real = root.canonicalize().ok();
     for changed in raw {
         let path = Path::new(&changed.path);
-        let relative = relative_inside(root, path).or_else(|| relative_inside(real.as_deref()?, path));
+        // The agent can also write a path through a link to the real directory that Rex reports
+        // (`/tmp` for `/private/tmp`): compare the real path of the file too.
+        let relative =
+            relative_inside(root, path).or_else(|| relative_inside(real.as_deref()?, path)).or_else(|| {
+                path.is_absolute().then(|| relative_inside(real.as_deref()?, &path.canonicalize().ok()?))?
+            });
         let Some(relative) = relative else { continue };
         if root.join(&relative).is_file() && !out.contains(&relative) {
             out.push(relative);
@@ -153,7 +159,11 @@ pub fn looker_with(
         looks += 1;
         let current = session.as_ref()?;
         let mut unchanged = false;
-        if let SessionRef::Claude(path) | SessionRef::Pi(path) | SessionRef::Codex(path) = current {
+        if let SessionRef::Claude(path)
+        | SessionRef::Pi(path)
+        | SessionRef::Codex(path)
+        | SessionRef::OhMyPi(path) = current
+        {
             let meta = std::fs::metadata(path).ok()?;
             let now = (meta.len(), meta.modified().ok()?);
             unchanged = stamp == Some(now) && raw.is_some();
@@ -221,6 +231,21 @@ mod tests {
         std::os::unix::fs::symlink(real.path(), &link).expect("link");
         let abs = real.path().canonicalize().expect("canonical").join("a.rs");
         assert_eq!(normalize(&link, &changed(&[abs.to_str().expect("utf8")])), [PathBuf::from("a.rs")]);
+    }
+
+    #[test]
+    fn accepts_a_path_through_a_link_to_a_real_root() {
+        // Rex reports `/private/tmp/x`, and the agent writes `/tmp/x/a.rs`.
+        let real = root_with(&["a.rs"]);
+        let parent = tempfile::tempdir().expect("dir");
+        let link = parent.path().join("link");
+        std::os::unix::fs::symlink(real.path(), &link).expect("link");
+        let through_link = link.join("a.rs");
+        let root = real.path().canonicalize().expect("canonical");
+        assert_eq!(
+            normalize(&root, &changed(&[through_link.to_str().expect("utf8")])),
+            [PathBuf::from("a.rs")]
+        );
     }
 
     #[test]

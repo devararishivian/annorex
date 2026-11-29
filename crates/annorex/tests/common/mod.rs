@@ -80,8 +80,8 @@ impl Drop for Cleanup {
                 Agent::Pi => {
                     let _ = std::fs::remove_dir_all(self.roots.pi_sessions().join(pi::encoded_dir(cwd)));
                 }
-                // The live harness does not start Codex yet: no session to remove.
-                Agent::Codex => {}
+                // The live harness does not start Codex or OhMyPi yet: no session to remove.
+                Agent::Codex | Agent::OhMyPi => {}
                 Agent::OpenCode => {
                     for id in opencode_sessions_in(&self.roots, cwd) {
                         let _ = Command::new("opencode")
@@ -229,11 +229,17 @@ pub(crate) fn trust_live_root(rex: &Rex<SystemRunner>, session: &str, anchor_blo
         std::thread::sleep(Duration::from_millis(300));
         rex.write(&block, "\r").expect("enter");
     }
-    let trusted = wait_until(Duration::from_secs(30), || live_root_trusted().then_some(()));
+    // Claude Code starts without a dialog when a parent folder is trusted: nothing to write then.
+    let trusted = if shown == Some(false) {
+        Some(())
+    } else {
+        wait_until(Duration::from_secs(30), || live_root_trusted().then_some(()))
+    };
     let pane = capture(session, &block);
-    // Closing: leave Claude Code. The pane ends with its command.
+    // Closing: leave Claude Code. The pane ends with its command. Wait until the pane is gone.
     let _ = rex.write(&block, "\x1b");
     let _ = rex.write(&block, "/exit\r");
+    let _ = wait_until(Duration::from_secs(10), || state(rex, &block).is_none().then_some(()));
     assert!(
         trusted.is_some(),
         "Claude Code did not trust {LIVE_ROOT} within 30 s. Check the trust dialog text in the pane capture.\n{pane}"
@@ -254,6 +260,7 @@ pub(crate) fn start_agents(start: Instant, cleanup: &mut Cleanup) -> (String, Ve
             Agent::ClaudeCode => vec!["claude".into(), "--model".into(), CLAUDE_MODEL.into()],
             Agent::Pi => vec!["pi".into(), "--model".into(), PI_MODEL.into()],
             Agent::Codex => vec!["codex".into()],
+            Agent::OhMyPi => vec!["omp".into()],
             Agent::OpenCode => {
                 std::fs::write(cwd.join("opencode.json"), OPENCODE_CONFIG).expect("opencode.json");
                 vec!["opencode".into()]
@@ -335,6 +342,7 @@ pub(crate) fn human_messages(rex: &Rex<SystemRunner>, roots: &Roots, live: &Live
             .and_then(|(path, _)| std::fs::read_to_string(path).ok())
             .map(|text| codex::parse_messages(&text, 1000))
             .unwrap_or_default(),
+        Agent::OhMyPi => Vec::new(),
         Agent::OpenCode => roots
             .opencode_databases()
             .iter()

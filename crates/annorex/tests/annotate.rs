@@ -366,7 +366,7 @@ fn annotation_list_goes_edits_and_deletes() {
     assert_eq!(app.review().expect("review").in_order()[0].note, "first!");
     press(&mut app, "ajx");
     let screen = render(&mut app, 120, 24);
-    assert!(screen.contains("Delete annotation 2? y/n"), "{screen}");
+    assert!(screen.contains("Remove this comment? \"second\""), "{screen}");
     press(&mut app, "n");
     assert_eq!(app.review().expect("review").annotations.len(), 2);
     press(&mut app, "x");
@@ -535,7 +535,7 @@ fn send_keys_ask_the_caller() {
     assert_eq!(press_key(&mut app, KeyCode::Char('Y'), KeyModifiers::SHIFT), Effect::Copy);
 }
 
-const PASTE_QUESTION: &str = "Paste the notes into the agent prompt";
+const PASTE_QUESTION: &str = "Paste without Enter? Annorex closes after · y paste · n cancel";
 
 #[test]
 fn the_box_follows_the_caret() {
@@ -581,6 +581,13 @@ fn paste_asks_first() {
         press_key(&mut app, KeyCode::Char('y'), KeyModifiers::NONE),
         Effect::Send(DeliveryMode::PasteOnly)
     );
+}
+
+#[test]
+fn the_paste_question_fits_80_columns() {
+    let mut app = annotated(Agent::ClaudeCode, Safety::Clear { state: Some("idle".to_owned()) });
+    press_key(&mut app, KeyCode::Char('P'), KeyModifiers::SHIFT);
+    assert!(render(&mut app, 80, 12).contains(PASTE_QUESTION));
 }
 
 #[test]
@@ -772,9 +779,9 @@ fn quit_with_unsent_notes_asks_once() {
     let mut app = annotated(Agent::ClaudeCode, Safety::Clear { state: Some("idle".to_owned()) });
     assert_eq!(press_key(&mut app, KeyCode::Char('q'), KeyModifiers::NONE), Effect::None);
     let screen = render(&mut app, 120, 12);
-    assert!(screen.contains("Unsent notes. s send · k keep the draft · d discard · esc back"), "{screen}");
+    assert!(screen.contains("Unsent notes · s send · k keep the draft · d discard · esc back"), "{screen}");
     press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
-    assert!(!render(&mut app, 120, 12).contains("Unsent notes."));
+    assert!(!render(&mut app, 120, 12).contains("Unsent notes"));
     assert_eq!(press_key(&mut app, KeyCode::Char('q'), KeyModifiers::NONE), Effect::None);
     assert_eq!(press_key(&mut app, KeyCode::Char('k'), KeyModifiers::NONE), Effect::Quit);
 }
@@ -821,7 +828,7 @@ fn quit_without_notes_does_not_ask() {
 fn discard_removes_the_review_after_y() {
     let mut app = annotated(Agent::ClaudeCode, Safety::Clear { state: Some("idle".to_owned()) });
     assert_eq!(press_key(&mut app, KeyCode::Char('X'), KeyModifiers::SHIFT), Effect::None);
-    assert!(render(&mut app, 120, 12).contains("Discard the notes of this reply? y/n"));
+    assert!(render(&mut app, 120, 12).contains("Discard the notes of this reply? · y discard · n keep"));
     assert_eq!(press_key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE), Effect::None);
     assert!(app.review().is_some_and(|review| !review.is_empty()));
     press_key(&mut app, KeyCode::Char('X'), KeyModifiers::SHIFT);
@@ -958,7 +965,10 @@ fn x_removes_an_unreadable_draft_of_an_empty_review() {
     let mut app = app("alpha beta\n");
     app.set_save_error(Some("the draft x.json cannot be read".to_owned()));
     press(&mut app, "X");
-    assert!(render(&mut app, 120, 12).contains("Remove the draft file that Annorex cannot read? y/n"));
+    assert!(
+        render(&mut app, 120, 12)
+            .contains("Remove the draft file that Annorex cannot read? · y remove · n keep")
+    );
     assert_eq!(press_key(&mut app, KeyCode::Char('y'), KeyModifiers::NONE), Effect::Discard);
 }
 
@@ -983,7 +993,7 @@ fn ctrl_c_asks_once() {
     let mut app = annotated(Agent::ClaudeCode, idle());
     let ctrl_c = |app: &mut App| press_key(app, KeyCode::Char('c'), KeyModifiers::CONTROL);
     assert_eq!(ctrl_c(&mut app), Effect::None);
-    assert!(render(&mut app, 120, 12).contains("Unsent notes."));
+    assert!(render(&mut app, 120, 12).contains("Unsent notes"));
     assert_eq!(ctrl_c(&mut app), Effect::Quit);
     let mut editing = annotated(Agent::ClaudeCode, idle());
     press(&mut editing, "cabc");
@@ -1393,17 +1403,17 @@ fn cards_show_at_120_columns_and_markers_below() {
     assert_eq!(title, row_of(&wide, "We change the login page."), "the card is at its block:\n{wide}");
     assert!(wide.contains("Which page?"), "{wide}");
     let line = wide.lines().nth(title).expect("title row");
-    let card_x = line.find('┌').expect("card border");
+    let card_x = line.find('┏').expect("card border");
     assert!(card_x > 80, "the card is in the rail on the right: {line:?}");
     let buffer = drawn(&mut app, 120, 40);
-    let corners = cells_with(&buffer, "┌");
+    let corners = cells_with(&buffer, "┏");
     assert!(corners.iter().any(|(_, _, style)| style.fg == Some(Color::Yellow)), "the border is yellow");
     assert!(cells_with(&buffer, "●").is_empty(), "no marker with the rail");
 
     let narrow = render(&mut app, 110, 40);
     assert!(!narrow.contains("💬 comment"), "no card below 120 columns:\n{narrow}");
     let buffer = drawn(&mut app, 110, 40);
-    let markers = cells_with(&buffer, "●");
+    let markers = cells_with(&buffer, "◆");
     let row = u16::try_from(row_of(&narrow, "We change the login page.")).expect("row");
     assert_eq!(markers.len(), 1, "{narrow}");
     let (x, y, style) = markers[0];
@@ -1443,67 +1453,12 @@ fn x_asks_then_removes_it() {
     let mut app = app("# Plan\n\nWe change the login page.\n\nThe end.\n");
     press(&mut app, "jcfirst\n");
     press(&mut app, "x");
-    assert!(render(&mut app, 80, 24).contains("Delete annotation 1? y/n"));
+    assert!(render(&mut app, 80, 24).contains("Remove this comment? \"first\" · y remove · n keep"));
     press(&mut app, "n");
     assert_eq!(app.review().expect("review").annotations.len(), 1, "n keeps it");
+    assert_eq!(app.status(), Some("kept"));
     press(&mut app, "xy");
     assert!(app.review().expect("review").is_empty(), "y removes it");
-}
-
-#[test]
-fn several_notes_show_a_numbered_pick() {
-    let mut app = app("# Plan\n\nWe change the login page.\n\nThe end.\n");
-    press(&mut app, "jcone\n");
-    press(&mut app, "ctwo\n");
-    press(&mut app, "e");
-    assert!(app.editor().is_none(), "two notes: no editor yet");
-    let screen = render(&mut app, 80, 24);
-    let first = row_of(&screen, "1 💬 one");
-    assert_eq!(row_of(&screen, "2 💬 two"), first + 1, "{screen}");
-    assert!(!screen.contains("c comment"), "no action bar under the pick:\n{screen}");
-    press(&mut app, "2");
-    assert_eq!(app.editor().expect("editor").text, "two");
-    press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
-
-    press(&mut app, "e");
-    press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
-    assert!(app.editor().is_none(), "esc closes the pick");
-    assert!(!render(&mut app, 80, 24).contains("1 💬 one"));
-
-    press(&mut app, "x9");
-    assert!(app.editor().is_none() && !render(&mut app, 80, 24).contains("y/n"), "9 is not in the list");
-    press(&mut app, "1");
-    assert!(render(&mut app, 80, 24).contains("Delete annotation 1? y/n"));
-    press(&mut app, "y");
-    let review = app.review().expect("review");
-    assert_eq!((review.annotations.len(), review.annotations[0].note.as_str()), (1, "two"));
-}
-
-#[test]
-fn ctrl_esc_in_note_pick_does_nothing() {
-    let mut app = app("# Plan\n\nWe change the login page.\n\nThe end.\n");
-    press(&mut app, "jcone\n");
-    press(&mut app, "ctwo\n");
-    press(&mut app, "e");
-    press_key(&mut app, KeyCode::Esc, KeyModifiers::CONTROL);
-    assert!(render(&mut app, 80, 24).contains("2 \u{1f4ac} two"), "ctrl+esc keeps the pick open");
-    press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
-    assert!(!render(&mut app, 80, 24).contains("2 \u{1f4ac} two"), "esc closes the pick");
-}
-
-#[test]
-fn another_key_closes_the_pick_and_then_acts() {
-    let mut app = app("# Plan\n\nWe change the login page.\n\nThe end.\n");
-    press(&mut app, "jcone\n");
-    press(&mut app, "ctwo\n");
-    press(&mut app, "e");
-    assert!(render(&mut app, 80, 24).contains("2 \u{1f4ac} two"), "the pick is open");
-    let before = app.focused_block();
-    press(&mut app, "j");
-    let screen = render(&mut app, 80, 24);
-    assert!(!screen.contains("2 \u{1f4ac} two") && app.editor().is_none(), "the pick is closed:\n{screen}");
-    assert_ne!(app.focused_block(), before, "j moved the focus after it closed the pick");
-    assert_eq!(app.focused_block(), before.map(|block| block + 1));
 }
 
 #[test]
@@ -1521,7 +1476,7 @@ fn ctrl_y_keeps_the_note_at_the_delete_question() {
     let mut app = app("# Plan\n\nWe change the login page.\n\nThe end.\n");
     press(&mut app, "jcfirst\n");
     press(&mut app, "x");
-    assert!(render(&mut app, 80, 24).contains("Delete annotation 1? y/n"));
+    assert!(render(&mut app, 80, 24).contains("Remove this comment?"));
     press_key(&mut app, KeyCode::Char('y'), KeyModifiers::CONTROL);
     assert_eq!(app.review().expect("review").annotations.len(), 1, "ctrl+y keeps the note");
     press(&mut app, "xy");
@@ -1536,19 +1491,6 @@ fn ctrl_y_does_not_answer_the_paste_question() {
     assert_eq!(press_key(&mut app, KeyCode::Char('y'), KeyModifiers::CONTROL), Effect::None);
     press(&mut app, "P");
     assert!(matches!(press_key(&mut app, KeyCode::Char('y'), KeyModifiers::NONE), Effect::Send(_)));
-}
-
-#[test]
-fn ctrl_1_does_not_choose_a_note() {
-    let mut app = app("# Plan\n\nWe change the login page.\n\nThe end.\n");
-    press(&mut app, "jcone\n");
-    press(&mut app, "ctwo\n");
-    press(&mut app, "e");
-    assert!(render(&mut app, 80, 24).contains("2 \u{1f4ac} two"), "the pick is open");
-    press_key(&mut app, KeyCode::Char('1'), KeyModifiers::CONTROL);
-    assert!(app.editor().is_none(), "ctrl+1 opens no note");
-    assert!(!render(&mut app, 80, 24).contains("y/n"), "ctrl+1 asks no question");
-    assert_eq!(app.review().expect("review").annotations.len(), 2);
 }
 
 #[test]
@@ -1586,7 +1528,7 @@ fn a_card_starts_on_the_first_row_of_its_block_at_240_columns() {
     assert_eq!(title, block, "the card top is the first row of its block:\n{screen}");
     // The card sits in the rail at the right edge of the window.
     let line = screen.lines().nth(title).expect("row");
-    let card_x = line.find('┌').expect("card border");
+    let card_x = line.find('┏').expect("card border");
     assert!((200..210).contains(&card_x), "the card is in the rail at the right edge: {card_x}");
 }
 
@@ -1918,4 +1860,350 @@ fn a_held_send_keeps_the_notes_on_disk() {
 #[test]
 fn a_paste_keeps_the_notes_on_disk() {
     assert_notes_kept_after(&SendResult::Pasted);
+}
+
+/// Three notes on the second paragraph block, then the focus on it. `bar_text` has the heading, the paragraph, and so on.
+fn three_notes_on_one_block() -> App {
+    let mut app = app(bar_text());
+    press(&mut app, "jcfirst\n");
+    press(&mut app, "cmiddle\n");
+    press(&mut app, "cthird\n");
+    app
+}
+
+fn cell_rows(app: &mut App, width: u16, height: u16, text: &str) -> Vec<(u16, u16)> {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("terminal");
+    terminal.draw(|frame| draw(frame, app)).expect("draw");
+    let buffer = terminal.backend().buffer();
+    let mut found = Vec::new();
+    for y in 0..height {
+        for x in 0..width {
+            if buffer.cell((x, y)).is_some_and(|cell| cell.symbol() == text) {
+                found.push((x, y));
+            }
+        }
+    }
+    found
+}
+
+fn style_at(app: &mut App, width: u16, height: u16, at: (u16, u16)) -> ratatui::style::Style {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("terminal");
+    terminal.draw(|frame| draw(frame, app)).expect("draw");
+    terminal.backend().buffer().cell(at).expect("cell").style()
+}
+
+#[test]
+fn only_the_first_note_at_the_focus_has_the_thick_active_card() {
+    let mut app = three_notes_on_one_block();
+    assert_eq!(cell_rows(&mut app, 120, 40, "┏").len(), 1, "one thick card");
+    let screen = render(&mut app, 120, 40);
+    let marked = screen.lines().filter(|line| line.contains("┏▸")).count();
+    assert_eq!(marked, 1, "{screen}");
+}
+
+#[test]
+fn the_buttons_show_only_on_the_active_card() {
+    let mut app = three_notes_on_one_block();
+    let screen = render(&mut app, 120, 40);
+    let bottoms: Vec<&str> = screen.lines().filter(|line| line.contains('┛') || line.contains('┘')).collect();
+    assert_eq!(bottoms.len(), 3, "{screen}");
+    assert_eq!(bottoms.iter().filter(|line| line.contains(" remove ")).count(), 1, "{screen}");
+    assert_eq!(bottoms.iter().filter(|line| line.contains(" edit ")).count(), 1, "{screen}");
+    assert!(bottoms.first().is_some_and(|line| line.contains('┛')), "the first card has the buttons");
+}
+
+#[test]
+fn the_active_title_is_in_reverse_video_in_the_note_color() {
+    use ratatui::style::{Color, Modifier};
+    let mut app = three_notes_on_one_block();
+    let (x, y) = *cell_rows(&mut app, 120, 40, "┏").first().expect("corner");
+    let (x, y) = (x + 1, y);
+    let style = style_at(&mut app, 120, 40, (x, y));
+    assert!(style.add_modifier.contains(Modifier::REVERSED), "{style:?}");
+    assert_eq!(style.fg, Some(Color::Yellow));
+}
+
+#[test]
+fn a_card_not_at_the_focus_is_dim_and_the_cards_at_the_focus_are_not() {
+    use ratatui::style::Modifier;
+    let mut app = three_notes_on_one_block();
+    press(&mut app, "jjcelsewhere\n");
+    press(&mut app, "kk");
+    let corners = cell_rows(&mut app, 120, 40, "┌");
+    assert_eq!(corners.len(), 3, "two normal cards at the focus and one away from it");
+    let dim: Vec<bool> = corners
+        .iter()
+        .map(|&at| style_at(&mut app, 120, 40, at).add_modifier.contains(Modifier::DIM))
+        .collect();
+    assert_eq!(dim.iter().filter(|&&d| d).count(), 1, "{corners:?} {dim:?}");
+    assert_eq!(dim.last(), Some(&true), "the card of the last note is the dim one");
+}
+
+#[test]
+fn with_no_note_at_the_focus_no_card_is_active_or_dim() {
+    use ratatui::style::Modifier;
+    let mut app = app(bar_text());
+    press(&mut app, "jcone\n");
+    press(&mut app, "jj");
+    assert_eq!(cell_rows(&mut app, 120, 40, "┏"), vec![]);
+    let (x, y) = *cell_rows(&mut app, 120, 40, "┌").first().expect("card");
+    assert!(!style_at(&mut app, 120, 40, (x, y)).add_modifier.contains(Modifier::DIM));
+}
+
+#[test]
+fn with_the_rail_focus_the_card_under_the_rail_cursor_is_active() {
+    let mut app = three_notes_on_one_block();
+    press(&mut app, "a");
+    press(&mut app, "j");
+    assert_eq!(cell_rows(&mut app, 120, 40, "┏").len(), 1);
+    let screen = render(&mut app, 120, 40);
+    let rows: Vec<&str> = screen.lines().collect();
+    let title = rows.iter().position(|line| line.contains("┏▸")).expect("active title");
+    assert!(rows[title + 1].contains("middle"), "{screen}");
+}
+
+#[test]
+fn the_annotation_list_marks_the_active_row_with_the_document_focus() {
+    let mut app = three_notes_on_one_block();
+    // At 110 columns the list stands beside the document and stays open after `esc`.
+    press(&mut app, "a");
+    render(&mut app, 110, 30);
+    press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    let screen = render(&mut app, 110, 30);
+    assert!(screen.lines().any(|line| line.contains("▸ 1  l.")), "{screen}");
+    assert_eq!(screen.matches("│▸").count(), 1, "{screen}");
+}
+
+#[test]
+fn the_marker_margin_shows_a_diamond_for_the_active_note_and_a_dot_for_the_others() {
+    let mut app = three_notes_on_one_block();
+    press(&mut app, "jjcelsewhere\n");
+    press(&mut app, "kk");
+    assert_eq!(cell_rows(&mut app, 80, 30, "◆").len(), 1);
+    assert_eq!(cell_rows(&mut app, 80, 30, "●").len(), 1);
+}
+
+/// The note text on the row below the title of the active card.
+fn active_card_text(app: &mut App) -> String {
+    let screen = render(app, 120, 40);
+    let rows: Vec<&str> = screen.lines().collect();
+    let title = rows.iter().position(|line| line.contains("┏▸")).expect("active title");
+    rows[title + 1].to_owned()
+}
+
+fn last_row(app: &mut App, width: u16, height: u16) -> String {
+    render(app, width, height).lines().last().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn the_remove_key_with_one_note_asks_at_once() {
+    let mut app = app(bar_text());
+    press(&mut app, "jcfirst\n");
+    render(&mut app, 120, 40);
+    press(&mut app, "x");
+    let footer = last_row(&mut app, 120, 40);
+    assert!(footer.contains("Remove this comment? \"first\" · y remove · n keep"), "{footer}");
+}
+
+#[test]
+fn the_remove_key_with_three_notes_moves_the_focus_to_the_rail() {
+    let mut app = three_notes_on_one_block();
+    render(&mut app, 120, 40);
+    press(&mut app, "x");
+    let footer = last_row(&mut app, 120, 40);
+    assert!(footer.contains("3 notes here · ↑↓ choose · x remove · esc back"), "{footer}");
+    assert!(!footer.contains("Remove this"), "no question yet: {footer}");
+    assert!(active_card_text(&mut app).contains("first"), "the rail cursor is on the first note");
+    // `↓` keeps the hint. Another key clears it and acts as usual.
+    press(&mut app, "j");
+    assert!(last_row(&mut app, 120, 40).contains("3 notes here"));
+    press(&mut app, "l");
+    let footer = last_row(&mut app, 120, 40);
+    assert!(!footer.contains("notes here") && footer.contains("esc back"), "{footer}");
+}
+
+#[test]
+fn the_hint_follows_a_rebound_remove_key() {
+    let dir = tempfile::tempdir().expect("dir");
+    let file = dir.path().join("config.toml");
+    std::fs::write(&file, "[keys]\nremove = \"D\"\n").expect("config");
+    let config = Config::load(&file).expect("config");
+    let mut app = app_with(bar_text(), &config);
+    press(&mut app, "jcone\n");
+    press(&mut app, "ctwo\n");
+    render(&mut app, 120, 40);
+    press(&mut app, "D");
+    let footer = last_row(&mut app, 120, 40);
+    assert!(footer.contains("2 notes here · ↑↓ choose · D remove · esc back"), "{footer}");
+}
+
+#[test]
+fn a_removal_in_the_rail_keeps_the_rail_on_the_next_note_at_that_place() {
+    let mut app = three_notes_on_one_block();
+    render(&mut app, 120, 40);
+    press(&mut app, "xj");
+    assert!(active_card_text(&mut app).contains("middle"));
+    press(&mut app, "x");
+    let footer = last_row(&mut app, 120, 40);
+    assert!(footer.contains("Remove this comment? \"middle\" · y remove · n keep"), "{footer}");
+    press(&mut app, "y");
+    let notes: Vec<String> =
+        app.review().expect("review").in_order().iter().map(|a| a.note.clone()).collect();
+    assert_eq!(notes, ["first", "third"]);
+    assert!(active_card_text(&mut app).contains("third"), "the rail cursor is on the next note");
+    assert!(last_row(&mut app, 120, 40).contains("enter go"), "the rail keeps the focus");
+}
+
+#[test]
+fn the_last_removal_at_the_place_gives_the_focus_back_to_the_document() {
+    let mut app = three_notes_on_one_block();
+    press(&mut app, "jjcelsewhere\n");
+    press(&mut app, "kk");
+    render(&mut app, 120, 40);
+    press(&mut app, "x");
+    for left in [2, 1] {
+        press(&mut app, "xy");
+        assert_eq!(app.annotation_count(), left + 1);
+        assert!(last_row(&mut app, 120, 40).contains("enter go"), "the rail keeps the focus");
+    }
+    press(&mut app, "xy");
+    let notes: Vec<String> =
+        app.review().expect("review").in_order().iter().map(|a| a.note.clone()).collect();
+    assert_eq!(notes, ["elsewhere"]);
+    let footer = last_row(&mut app, 120, 40);
+    assert!(footer.contains("block 2/"), "the document has the focus: {footer}");
+}
+
+#[test]
+fn n_esc_and_another_key_keep_the_note_and_say_kept() {
+    let mut app = app(bar_text());
+    press(&mut app, "jcfirst\n");
+    for key in [KeyCode::Char('n'), KeyCode::Esc, KeyCode::Char('l')] {
+        press(&mut app, "x");
+        press_key(&mut app, key, KeyModifiers::NONE);
+        assert_eq!(app.annotation_count(), 1, "{key:?} keeps the note");
+        assert_eq!(app.status(), Some("kept"), "{key:?}");
+        assert!(last_row(&mut app, 80, 24).contains("kept"));
+    }
+}
+
+#[test]
+fn the_question_cuts_a_long_note_to_fit_the_footer() {
+    let mut app = app(bar_text());
+    let long = "word ".repeat(40);
+    press(&mut app, &format!("jc{long}"));
+    press_key(&mut app, KeyCode::Char('j'), KeyModifiers::CONTROL);
+    press(&mut app, "second line\n");
+    press(&mut app, "x");
+    let footer = last_row(&mut app, 80, 24);
+    assert!(footer.contains("…\" · y remove · n keep"), "{footer}");
+    assert!(!footer.contains("second line"));
+}
+
+#[test]
+fn the_question_shows_the_quote_of_a_note_without_text() {
+    let mut app = app(bar_text());
+    press(&mut app, "jo");
+    press(&mut app, "x");
+    let footer = last_row(&mut app, 80, 24);
+    assert!(footer.contains("Remove this looks good? \"We change the login page.\""), "{footer}");
+}
+
+#[test]
+fn the_edit_key_with_two_notes_that_take_text_moves_the_focus_to_the_rail() {
+    let mut app = app(bar_text());
+    // The looks good note comes first and takes no text, so the flow starts at `one`.
+    press(&mut app, "jo");
+    press(&mut app, "cone\n");
+    press(&mut app, "ctwo\n");
+    render(&mut app, 120, 40);
+    press(&mut app, "e");
+    assert!(app.editor().is_none(), "two notes: no editor yet");
+    let footer = last_row(&mut app, 120, 40);
+    assert!(footer.contains("2 notes here · ↑↓ choose · e edit · esc back"), "{footer}");
+    assert!(active_card_text(&mut app).contains("one"));
+    press(&mut app, "je");
+    assert_eq!(app.editor().expect("editor").text, "two");
+}
+
+#[test]
+fn without_a_card_rail_the_flow_opens_the_annotation_list_beside_the_document() {
+    let mut app = three_notes_on_one_block();
+    render(&mut app, 110, 30);
+    press(&mut app, "x");
+    let screen = render(&mut app, 110, 30);
+    assert!(screen.contains("Annotations"), "the list is open: {screen}");
+    assert!(screen.lines().last().unwrap_or_default().contains("3 notes here"), "{screen}");
+    press(&mut app, "jxy");
+    let notes: Vec<String> =
+        app.review().expect("review").in_order().iter().map(|a| a.note.clone()).collect();
+    assert_eq!(notes, ["first", "third"]);
+}
+
+#[test]
+fn another_key_in_the_rail_flow_clears_the_hint_and_then_acts() {
+    let mut app = three_notes_on_one_block();
+    render(&mut app, 80, 24);
+    press(&mut app, "e");
+    assert!(last_row(&mut app, 80, 24).contains("3 notes here"));
+    // The annotation key gives the focus back to the document.
+    press(&mut app, "a");
+    let footer = last_row(&mut app, 80, 24);
+    assert!(!footer.contains("notes here") && footer.contains("block 2/"), "{footer}");
+}
+
+/// Three paragraphs. Note L starts in block 1 and runs into block 2, M is in block 1, N is in block 2.
+fn notes_across_two_blocks() -> App {
+    let mut app = app("alpha\n\nbeta\n\ngamma\n");
+    press(&mut app, "vjcL\n");
+    press(&mut app, "kcM\n");
+    press(&mut app, "jcN\n");
+    render(&mut app, 120, 40);
+    app
+}
+
+#[test]
+fn the_rail_flow_stays_on_the_notes_of_the_place() {
+    let mut app = notes_across_two_blocks();
+    let notes: Vec<String> =
+        app.review().expect("review").in_order().iter().map(|a| a.note.clone()).collect();
+    assert_eq!(notes, ["L", "M", "N"]);
+    press(&mut app, "x");
+    assert!(last_row(&mut app, 120, 40).contains("2 notes here"));
+    assert!(active_card_text(&mut app).contains('L'));
+    press(&mut app, "j");
+    assert!(active_card_text(&mut app).contains('N'), "down skips M");
+    press(&mut app, "j");
+    assert!(active_card_text(&mut app).contains('N'), "down stops at the last note of the place");
+    press(&mut app, "k");
+    press(&mut app, "k");
+    assert!(active_card_text(&mut app).contains('L'), "up stops at the first note of the place");
+}
+
+#[test]
+fn a_removal_in_the_rail_picks_the_next_note_of_the_place() {
+    let mut app = notes_across_two_blocks();
+    press(&mut app, "xjxy");
+    let notes: Vec<String> =
+        app.review().expect("review").in_order().iter().map(|a| a.note.clone()).collect();
+    assert_eq!(notes, ["L", "M"], "the note N is removed");
+    assert!(active_card_text(&mut app).contains('L'), "the rail goes to a note of the place, not to M");
+    press(&mut app, "xy");
+    assert_eq!(app.annotation_count(), 1, "the last note of the place goes");
+    assert!(!last_row(&mut app, 120, 40).contains("enter go"), "the focus is back in the document");
+}
+
+#[test]
+fn the_edit_flow_never_lands_on_a_note_without_text() {
+    let mut app = app("alpha\n\nbeta\n");
+    press(&mut app, "cfirst\n");
+    press(&mut app, "o");
+    press(&mut app, "csecond\n");
+    render(&mut app, 120, 40);
+    press(&mut app, "e");
+    assert!(last_row(&mut app, 120, 40).contains("2 notes here"));
+    press(&mut app, "j");
+    assert!(active_card_text(&mut app).contains("second"), "down skips the looks good note");
+    press(&mut app, "e");
+    assert_eq!(app.editor().expect("editor").text, "second");
 }

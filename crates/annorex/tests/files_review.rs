@@ -139,11 +139,23 @@ fn list_marks_unsent_files() {
 }
 
 #[test]
+fn the_close_question_cuts_the_name_and_keeps_the_keys() {
+    let mut app = files_app();
+    app.open_file(loaded("b.txt", "beta line\nsecond line\n"));
+    let name = format!("{}/a.md", "long".repeat(15));
+    app.open_file(loaded(&name, "# Title\n\nalpha text\n"));
+    press(&mut app, "jcnote a\n");
+    press(&mut app, "W");
+    let screen = render(&mut app, 80, 12);
+    assert!(screen.contains("? It has unsent notes · y close · n keep open"), "{screen}");
+}
+
+#[test]
 fn closing_a_file_with_unsent_notes_asks() {
     let mut app = two_files();
     press(&mut app, "jcnote a\n");
     press(&mut app, "W");
-    assert!(render(&mut app, 120, 12).contains("Close a.md? It has unsent notes. y/n"));
+    assert!(render(&mut app, 120, 12).contains("Close a.md? It has unsent notes · y close · n keep open"));
     press(&mut app, "n");
     assert_eq!(app.reply_ids().len(), 2);
     press(&mut app, "Wy");
@@ -198,7 +210,7 @@ fn quit_question_counts_files() {
     press(&mut app, "q");
     let screen = render(&mut app, 120, 12);
     assert!(
-        screen.contains("Unsent notes in 2 documents. s send · k keep the drafts · d discard · esc back"),
+        screen.contains("Unsent notes in 2 documents · s send · k keep the drafts · d discard · esc back"),
         "{screen}"
     );
     assert_eq!(press_key(&mut app, KeyCode::Char('d'), KeyModifiers::NONE), Effect::Discard);
@@ -1050,7 +1062,7 @@ fn a_focuses_the_rail_at_120_columns() {
     let screen = render(&mut app, 120, 30);
     assert!(!screen.contains("Annotations"), "no list beside the rail: {screen}");
     assert!(screen.lines().last().unwrap_or_default().contains("enter go"), "{screen}");
-    assert!(screen.contains(" e edit ─ x remove ─"), "the focused card: {screen}");
+    assert!(screen.contains(" e edit ━ x remove ━"), "the focused card: {screen}");
     press(&mut app, "a");
     assert!(render(&mut app, 120, 30).lines().last().unwrap_or_default().contains("j/k block"));
 }

@@ -8,7 +8,6 @@ use std::time::Instant;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::Rect;
 
-use super::cards::MAX_PICK;
 use super::editor::{Editor, EditorResult};
 use super::focus::Mode;
 use super::hits::HitMap;
@@ -224,6 +223,8 @@ pub struct App {
     pub(crate) boxed: Option<BoxView>,
     /// The reply list at the start of the last-reply view is open. `esc` quits there.
     pub(crate) start_box: bool,
+    /// The reply that showed when the reply list opened. `esc` restores it.
+    reply_at_open: Option<String>,
     /// What the last frame showed beside the document. The keys `tab`, `T`, and `a` use it.
     pub(crate) docked: Docked,
     /// The cursor of the reply list.
@@ -275,11 +276,11 @@ pub struct App {
     pub(crate) annotation_index: usize,
     /// The annotation that waits for `y` or `n`.
     pub(crate) confirm: Option<Confirm>,
-    /// The numbered pick: the ids of the notes at the focus, when the edit or remove key found more
-    /// than one. The keys `1` to `9` choose one, `esc` closes it.
-    pub(crate) pick: Option<Vec<u64>>,
-    /// True when the pick removes the chosen note, false when it edits it.
-    pub(crate) pick_removes: bool,
+    /// The footer hint of the rail after the edit or the remove key found several notes at the focus:
+    /// the number of notes and true for the remove key. The next key other than up and down clears it.
+    pub(crate) rail_hint: Option<(usize, bool)>,
+    /// The ids of the notes that the edit or remove flow started with. While set, the rail moves only among them.
+    rail_scope: Option<Vec<u64>>,
     /// A send or a discard from the quit question. The viewer ends when it works.
     quit_after: bool,
     exit: bool,
@@ -342,6 +343,7 @@ impl App {
             list_open: false,
             boxed: None,
             start_box: false,
+            reply_at_open: None,
             docked: Docked::default(),
             panel_index: 0,
             picker_index: 0,
@@ -370,8 +372,8 @@ impl App {
             parked: HashMap::new(),
             annotation_index: 0,
             confirm: None,
-            pick: None,
-            pick_removes: false,
+            rail_hint: None,
+            rail_scope: None,
             quit_after: false,
             exit: false,
             shown_id: None,
@@ -427,6 +429,7 @@ impl App {
             self.boxed = Some(BoxView::Replies);
             self.focus = Focus::Box;
             self.panel_index = 0;
+            self.reply_at_open = self.replies.get(self.selected).map(|reply| reply.id.clone());
             self.start_box = true;
         }
     }
@@ -973,7 +976,8 @@ impl App {
     /// quoted text again. An editor whose text is gone closes, and the footer says so.
     fn place_again(&mut self, changed: &[(String, String, String)]) {
         if !changed.is_empty() {
-            self.pick = None;
+            self.rail_hint = None;
+            self.rail_scope = None;
         }
         for (id, old, new) in changed {
             if let Some(review) = self.reviews.get_mut(id) {
@@ -1079,8 +1083,11 @@ impl App {
         self.selected = index;
         self.panel_index = index;
         let outgoing = self.editor.as_ref().map(|editor| self.editing_of(editor));
-        // The text can be new, so the ids of the numbered pick can be stale.
-        self.pick = None;
+        // The rail hint stays while the same text is on the screen.
+        if self.shown_id.as_deref() != Some(id.as_str()) || self.doc.source != reply.text {
+            self.rail_hint = None;
+            self.rail_scope = None;
+        }
         self.doc = match self.files.get(&id) {
             Some(file) => Doc::for_kind(file.kind, &reply.text),
             None => Doc::parse(&reply.text),
@@ -1108,11 +1115,18 @@ impl App {
             self.confirm = None;
             self.annotation_index = 0;
             self.shown_id = Some(id.clone());
-            if let Some(editing) = self.parked.remove(&id) {
-                self.editing_id = editing.annotation;
-                self.editor = Some(Editor::from_editing(editing));
+            // During a preview in the reply list, a parked editor stays closed.
+            if self.boxed != Some(BoxView::Replies) {
+                self.restore_parked();
             }
         }
+    }
+
+    /// Open the parked editor of the shown reply again.
+    fn restore_parked(&mut self) {
+        let Some(editing) = self.shown_id.as_ref().and_then(|id| self.parked.remove(id)) else { return };
+        self.editing_id = editing.annotation;
+        self.editor = Some(Editor::from_editing(editing));
     }
 
     /// The review of the reply on the screen.
@@ -1286,14 +1300,17 @@ impl App {
             return self.request_quit();
         }
         self.status = None;
+        if self.focus != Focus::Rail {
+            self.rail_scope = None;
+        }
+        if !matches!(self.action_of(key), Some(Action::Up | Action::Down)) {
+            self.rail_hint = None;
+        }
         if self.editor.is_some() {
             return self.editor_key(key);
         }
         if let Some(what) = self.confirm {
             return self.confirm_key(key, what);
-        }
-        if let Some(effect) = self.pick_key(key) {
-            return effect;
         }
         if self.find_input.is_some() {
             self.find_key(key);
@@ -1488,14 +1505,25 @@ impl App {
             }
             return;
         }
+        // Start at the first note at the focus of the document, else keep the place.
+        self.open_rail(self.notes_here().first().copied());
+    }
+
+    /// Give the focus to the card rail or to the annotation list, with the cursor on the note `at`.
+    /// Without that note, the cursor keeps its place.
+    fn open_rail(&mut self, at: Option<u64>) {
+        self.rail_scope = None;
         self.list_open = true;
         self.close_box_only();
         self.focus = Focus::Rail;
-        // Start at the first note at the focus of the document, else keep the place.
-        let here = self.notes_here().first().copied();
+        self.list_at(at);
+    }
+
+    /// Put the cursor of the annotation list on the note `at`. Without that note, the cursor keeps its place.
+    fn list_at(&mut self, at: Option<u64>) {
         let order: Vec<u64> =
             self.review().map(|r| r.in_order().iter().map(|a| a.id).collect()).unwrap_or_default();
-        match here.and_then(|id| order.iter().position(|&other| other == id)) {
+        match at.and_then(|id| order.iter().position(|&other| other == id)) {
             Some(index) => self.annotation_index = index,
             None => self.annotation_index = self.annotation_index.min(order.len().saturating_sub(1)),
         }
@@ -1504,14 +1532,18 @@ impl App {
     /// Open the box, or close it when it shows the same view.
     fn toggle_box(&mut self, view: BoxView) {
         if self.boxed == Some(view) {
-            self.close_box();
+            // `p` acts like `esc`: only `enter` keeps a preview.
+            self.cancel_box();
             return;
         }
         self.boxed = Some(view);
         self.start_box = false;
         self.focus = Focus::Box;
         match view {
-            BoxView::Replies => self.panel_index = self.selected,
+            BoxView::Replies => {
+                self.panel_index = self.selected;
+                self.reply_at_open = self.replies.get(self.selected).map(|reply| reply.id.clone());
+            }
             BoxView::Finder => self.finder = Finder::new(self.tree.file_paths()),
         }
     }
@@ -1525,6 +1557,7 @@ impl App {
     fn close_box_only(&mut self) {
         self.boxed = None;
         self.start_box = false;
+        self.restore_parked();
     }
 
     /// The keys that work the same in the tree, the rail, and the reply list. `None` when the key is
@@ -1640,13 +1673,7 @@ impl App {
     fn rail_key(&mut self, key: KeyEvent) -> Effect {
         match key.code {
             KeyCode::Enter => self.rail_enter(),
-            KeyCode::Esc => {
-                // The list stays open only where it stands beside the document.
-                if !self.docked.rail || self.docked.cards {
-                    self.list_open = false;
-                }
-                self.focus = Focus::Doc;
-            }
+            KeyCode::Esc => self.leave_rail(),
             KeyCode::Tab => self.cycle_focus(),
             _ => {
                 let action = self.action_of(key);
@@ -1668,10 +1695,33 @@ impl App {
         Effect::None
     }
 
+    /// Give the focus back to the document. The list stays open only where it stands beside the document.
+    fn leave_rail(&mut self) {
+        self.rail_scope = None;
+        if !self.docked.rail || self.docked.cards {
+            self.list_open = false;
+        }
+        self.focus = Focus::Doc;
+    }
+
     /// Move in the annotation list. On the card rail, the document shows the note of the focused card.
     fn rail_move(&mut self, delta: isize) {
-        let last = self.review().map_or(0, |review| review.annotations.len()).saturating_sub(1);
-        self.annotation_index = self.annotation_index.saturating_add_signed(delta).min(last);
+        if let Some(scope) = &self.rail_scope {
+            let order = self.review().map(|r| r.in_order().iter().map(|a| a.id).collect::<Vec<u64>>());
+            let order: Vec<u64> =
+                order.unwrap_or_default().into_iter().filter(|id| scope.contains(id)).collect();
+            let at = self.listed_annotation().and_then(|id| order.iter().position(|&other| other == id));
+            let to = at.unwrap_or(0).saturating_add_signed(delta).min(order.len().saturating_sub(1));
+            self.list_at(order.get(to).copied());
+        } else {
+            let last = self.review().map_or(0, |review| review.annotations.len()).saturating_sub(1);
+            self.annotation_index = self.annotation_index.saturating_add_signed(delta).min(last);
+        }
+        self.show_listed();
+    }
+
+    /// On the card rail, the document shows the note under the cursor of the annotation list.
+    fn show_listed(&mut self) {
         if self.docked.cards
             && let Some(start) = self.listed_place()
         {
@@ -1701,7 +1751,7 @@ impl App {
             KeyCode::Enter => return self.replies_enter(),
             // The start list is the way in: `esc` there ends the session.
             KeyCode::Esc if self.start_box => return self.request_quit(),
-            KeyCode::Esc => self.close_box(),
+            KeyCode::Esc => self.cancel_box(),
             KeyCode::Tab => {}
             _ => {
                 let action = self.action_of(key);
@@ -1725,6 +1775,20 @@ impl App {
         }
         let last = self.replies.len().saturating_sub(1);
         self.panel_index = self.panel_index.saturating_add_signed(delta).min(last);
+        // The document behind the box shows the highlighted reply at once.
+        self.show_reply(self.panel_index);
+    }
+
+    /// Close the box without a choice. The reply list restores the reply from the open.
+    pub(super) fn cancel_box(&mut self) {
+        if self.boxed == Some(BoxView::Replies) && !matches!(self.reply_source, ReplySource::Pick(_)) {
+            let at_open = self.reply_at_open.take();
+            let index = at_open.and_then(|id| self.replies.iter().position(|reply| reply.id == id));
+            if let Some(index) = index.filter(|&index| index != self.selected) {
+                self.show_reply(index);
+            }
+        }
+        self.close_box();
     }
 
     /// The id of the annotation under the cursor of the annotation list.
@@ -1791,15 +1855,35 @@ impl App {
             Confirm::Annotation(id) => {
                 self.confirm = None;
                 if code != KeyCode::Char('y') {
+                    self.status = Some("kept".to_owned());
                     return Effect::None;
                 }
                 let Some(reply) = self.shown_id.clone() else { return Effect::None };
+                let here = match (&self.rail_scope, self.focus == Focus::Rail) {
+                    (Some(scope), true) => self.in_document_order(scope),
+                    (None, true) => self.notes_here(),
+                    _ => Vec::new(),
+                };
                 if let Some(review) = self.reviews.get_mut(&reply) {
                     review.remove(id);
                 }
                 self.sent.remove(&reply);
                 let count = self.review().map_or(0, |review| review.annotations.len());
                 self.annotation_index = self.annotation_index.min(count.saturating_sub(1));
+                // A removal from the rail at the focus of the document: the rail goes to the next note of
+                // that place, else the focus goes back to the document.
+                if let Some(at) = here.iter().position(|&other| other == id) {
+                    match here.get(at + 1).or_else(|| at.checked_sub(1).and_then(|before| here.get(before))) {
+                        Some(&next) => {
+                            if let Some(scope) = &mut self.rail_scope {
+                                scope.retain(|&other| other != id);
+                            }
+                            self.list_at(Some(next));
+                            self.show_listed();
+                        }
+                        None => self.leave_rail(),
+                    }
+                }
                 Effect::SaveDraft
             }
             Confirm::Discard => {
@@ -2232,8 +2316,17 @@ impl App {
             .collect()
     }
 
+    /// The active note: with the rail focus, the note under the rail cursor. With the document focus, the first
+    /// note at the focus in document order. With no note at the focus, there is none.
+    pub(super) fn active_note(&self) -> Option<u64> {
+        if self.focus == Focus::Rail {
+            return self.listed_annotation();
+        }
+        self.notes_here().first().copied()
+    }
+
     /// The edit or the remove key in the document: act on the note at the focus. With several
-    /// notes, open the numbered pick.
+    /// notes, the focus goes to the rail on the first of them, and the footer says how to choose.
     fn note_here(&mut self, remove: bool) -> Effect {
         if self.needs_a_block() {
             return Effect::None;
@@ -2250,10 +2343,10 @@ impl App {
         match ids.as_slice() {
             [] => self.status = Some("no note here".to_owned()),
             [id] => return self.act_on_note(*id, remove),
-            _ => {
-                ids.truncate(MAX_PICK);
-                self.pick = Some(ids);
-                self.pick_removes = remove;
+            [first, ..] => {
+                self.open_rail(Some(*first));
+                self.rail_hint = Some((ids.len(), remove));
+                self.rail_scope = Some(ids);
             }
         }
         Effect::None
@@ -2269,28 +2362,10 @@ impl App {
         }
     }
 
-    /// A key while the numbered pick is open. `1` to `9` choose a note, `esc` closes the pick, a
-    /// number that is not in the list does nothing. Another key closes the pick and then acts as
-    /// usual: the result is `None` then.
-    fn pick_key(&mut self, key: KeyEvent) -> Option<Effect> {
-        let ids = self.pick.take()?;
-        match plain(key) {
-            KeyCode::Esc => Some(Effect::None),
-            // A key with ctrl or alt, such as `ctrl+esc`, does nothing: the pick stays open.
-            KeyCode::Null => {
-                self.pick = Some(ids);
-                Some(Effect::None)
-            }
-            KeyCode::Char(c @ '1'..='9') => {
-                let chosen = c.to_digit(10).and_then(|n| ids.get(usize::try_from(n).ok()? - 1)).copied();
-                if let Some(id) = chosen {
-                    return Some(self.act_on_note(id, self.pick_removes));
-                }
-                self.pick = Some(ids);
-                Some(Effect::None)
-            }
-            _ => None,
-        }
+    /// These ids of notes, in document order.
+    fn in_document_order(&self, ids: &[u64]) -> Vec<u64> {
+        let order = self.review().map(|r| r.in_order().iter().map(|a| a.id).collect::<Vec<u64>>());
+        order.unwrap_or_default().into_iter().filter(|id| ids.contains(id)).collect()
     }
 
     /// Whether the note with this id can have text: a comment or a replace.
@@ -2607,6 +2682,20 @@ mod tests {
         sender.send(NOTICE.to_owned()).expect("send");
         app.start_update_check(receiver);
         assert!(app.poll_background(), "the notice changes the screen");
+    }
+
+    #[test]
+    fn a_poll_keeps_the_rail_scope_of_an_unchanged_reply() {
+        let reply = |text: &str| Reply { id: "r1".to_owned(), text: text.to_owned(), at: None };
+        let mut app = app();
+        app.set_replies(vec![reply("alpha\n")]);
+        app.rail_hint = Some((2, true));
+        app.rail_scope = Some(vec![1, 2]);
+        app.set_replies(vec![reply("alpha\n")]);
+        assert_eq!(app.rail_hint, Some((2, true)));
+        assert_eq!(app.rail_scope, Some(vec![1, 2]));
+        app.set_replies(vec![reply("beta\n")]);
+        assert_eq!((app.rail_hint, app.rail_scope.clone()), (None, None));
     }
 
     #[test]

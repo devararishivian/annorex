@@ -1,16 +1,15 @@
 //! The notes beside the document: margin cards in a rail on the right at wide widths, a colored
-//! marker at narrower widths, and the numbered pick when several notes share one place.
+//! marker at narrower widths.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Clear, Paragraph};
+use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use super::app::{App, Focus};
 use super::bar::shown_rows;
-use super::draw::editor_top;
 use super::hits::Hit;
 use crate::keys::Action;
 use crate::review::{Annotation, Kind};
@@ -22,8 +21,6 @@ const MARKER_WIDTH: u16 = 2;
 const MARKERS_FROM_WIDTH: u16 = 21;
 /// The most rows of note text on one card.
 const MAX_BODY_ROWS: usize = 6;
-/// The most notes in the numbered pick: the keys `1` to `9`.
-pub(super) const MAX_PICK: usize = 9;
 
 /// What shows at the right of the document text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,7 +85,8 @@ pub(super) fn icon(kind: Kind) -> &'static str {
     }
 }
 
-fn word(kind: Kind) -> &'static str {
+/// The word of a note type on its card.
+pub(super) fn word(kind: Kind) -> &'static str {
     match kind {
         Kind::LooksGood => "looks good",
         Kind::Comment => "comment",
@@ -176,6 +174,7 @@ struct Shown {
     annotation: Annotation,
     row: u16,
     in_focus: bool,
+    active: bool,
 }
 
 /// The notes whose range has a row on the screen, in document order. Detached notes are left out.
@@ -191,13 +190,15 @@ fn shown_notes(app: &mut App) -> Vec<Shown> {
     } else {
         app.notes_here()
     };
+    let active = app.active_note();
     notes
         .into_iter()
         .filter_map(|annotation| {
             let (first, _) = shown_rows(app, &annotation.range)?;
             let row = u16::try_from(first).ok()?;
             let in_focus = focused.contains(&annotation.id);
-            Some(Shown { annotation, row, in_focus })
+            let active = active == Some(annotation.id);
+            Some(Shown { annotation, row, in_focus, active })
         })
         .collect()
 }
@@ -211,26 +212,29 @@ pub(super) fn draw_side(frame: &mut Frame, app: &mut App, side: Side) {
     }
 }
 
-/// One `●` in the note color in the marker margin, on the first row of each note. Where notes
-/// share a row, the first note gives the color.
+/// One marker in the note color in the marker margin, on the first row of each note: `◆` for the
+/// active note and `●` for the others. Where notes share a row, the first note gives the color,
+/// but the active note always wins.
 fn draw_markers(frame: &mut Frame, app: &mut App, column: Rect) {
     if column.width < MARKER_WIDTH {
         return;
     }
     let mut used = Vec::new();
     for shown in shown_notes(app) {
-        if shown.row >= column.height || used.contains(&shown.row) {
+        if shown.row >= column.height || (used.contains(&shown.row) && !shown.active) {
             continue;
         }
         used.push(shown.row);
         let style = Style::new().fg(kind_color(shown.annotation.kind));
-        frame.buffer_mut().set_string(column.x + 1, column.y + shown.row, "●", style);
+        let mark = if shown.active { "◆" } else { "●" };
+        frame.buffer_mut().set_string(column.x + 1, column.y + shown.row, mark, style);
     }
 }
 
 /// The cards in the rail, each at the first row of its note when it can. A card has a border in
 /// the note color, the icon and the word of the type in its title, and the note text inside. The
-/// cards of the notes on the focused block are bold and have `edit` and `remove` buttons.
+/// active card has a thick border, a title in reverse video that starts with `▸`, and the `edit` and
+/// `remove` buttons. Where a note is active, the cards that are not at the focus are dim.
 fn draw_cards(frame: &mut Frame, app: &mut App, rail: Rect) {
     if rail.width < 8 || rail.height < 3 {
         return;
@@ -258,6 +262,7 @@ fn draw_cards(frame: &mut Frame, app: &mut App, rail: Rect) {
         .collect();
     let edit = app.config.keys.label(Action::Edit);
     let remove = app.config.keys.label(Action::Remove);
+    let has_active = shown.iter().any(|shown| shown.active);
     for (id, rect) in layout_cards(&wanted, cards) {
         // The layout can leave out cards at the start, so find the note of the card by its id.
         let Some((shown, body)) = shown.iter().zip(&bodies).find(|(shown, _)| shown.annotation.id == id)
@@ -266,17 +271,28 @@ fn draw_cards(frame: &mut Frame, app: &mut App, rail: Rect) {
         };
         let annotation = &shown.annotation;
         let mut style = Style::new().fg(kind_color(annotation.kind));
-        if shown.in_focus {
+        let dim = has_active && !shown.in_focus;
+        if shown.active {
             style = style.add_modifier(Modifier::BOLD);
+        } else if dim {
+            style = style.add_modifier(Modifier::DIM);
         }
         let label = annotation.label.as_ref().map_or_else(String::new, |label| format!("· {label} "));
-        let title = format!(" {} {} {label}", icon(annotation.kind), word(annotation.kind));
-        let block = Block::new().borders(Borders::ALL).border_style(style).title(Span::styled(title, style));
-        let lines: Vec<Line<'static>> = body.iter().map(|row| Line::raw(format!(" {row}"))).collect();
+        let title = format!("{} {} {label}", icon(annotation.kind), word(annotation.kind));
+        let (title, border_type) = if shown.active {
+            (Span::styled(format!("▸ {title}"), style.add_modifier(Modifier::REVERSED)), BorderType::Thick)
+        } else {
+            (Span::styled(format!(" {title}"), style), BorderType::Plain)
+        };
+        let block =
+            Block::new().borders(Borders::ALL).border_type(border_type).border_style(style).title(title);
+        let body_style = if dim { Style::new().add_modifier(Modifier::DIM) } else { Style::new() };
+        let lines: Vec<Line<'static>> =
+            body.iter().map(|row| Line::styled(format!(" {row}"), body_style)).collect();
         frame.render_widget(Clear, rect);
         frame.render_widget(Paragraph::new(lines).block(block), rect);
         app.hits.push(rect, Hit::Card(id));
-        if shown.in_focus {
+        if shown.active {
             draw_card_buttons(frame, app, rect, id, (&edit, &remove), annotation.kind);
         }
     }
@@ -303,40 +319,6 @@ fn draw_card_buttons(frame: &mut Frame, app: &mut App, rect: Rect, id: u64, keys
         app.hits.push(Rect::new(edit_x, y, edit_width, 1), Hit::CardEdit(id));
     }
     app.hits.push(Rect::new(remove_x, y, remove_width, 1), Hit::CardRemove(id));
-}
-
-/// The numbered pick: a small box at the place of the note with one row for each note, `1` to `9`.
-/// `area` is the text area of the document.
-pub(super) fn draw_pick(frame: &mut Frame, app: &mut App, area: Rect) {
-    let Some(ids) = app.pick.clone() else { return };
-    let Some(review) = app.review() else { return };
-    let rows: Vec<(u64, String)> = ids
-        .iter()
-        .enumerate()
-        .filter_map(|(index, id)| {
-            let annotation = review.annotations.iter().find(|a| a.id == *id)?;
-            let text = body_of(annotation).lines().next().unwrap_or_default();
-            let text = if text.trim().is_empty() { word(annotation.kind) } else { text };
-            Some((*id, format!("{} {} {text}", index + 1, icon(annotation.kind))))
-        })
-        .collect();
-    let Ok(height) = u16::try_from(rows.len() + 2) else { return };
-    if rows.is_empty() || area.width < 8 || area.height < height {
-        return;
-    }
-    let longest = rows.iter().map(|(_, text)| text.width()).max().unwrap_or(0);
-    let width = u16::try_from(longest + 2).unwrap_or(u16::MAX).clamp(14, area.width);
-    let anchor = app.action_range().and_then(|range| shown_rows(app, &range));
-    let rect = Rect::new(area.x, editor_top(area, height, anchor), width, height);
-    let lines: Vec<Line<'static>> =
-        rows.iter().map(|(_, text)| Line::raw(fit(text, width.saturating_sub(2)))).collect();
-    let block = Block::new().borders(Borders::ALL).title(" pick ").title_bottom(" esc ");
-    frame.render_widget(Clear, rect);
-    frame.render_widget(Paragraph::new(lines).block(block), rect);
-    for (offset, (id, _)) in rows.iter().enumerate() {
-        let y = rect.y + 1 + u16::try_from(offset).unwrap_or(0);
-        app.hits.push(Rect::new(rect.x + 1, y, width.saturating_sub(2), 1), Hit::Pick(*id));
-    }
 }
 
 #[cfg(test)]
