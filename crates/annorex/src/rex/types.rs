@@ -108,6 +108,9 @@ fn saturating_u16<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u
 /// The result of `session.view`: the windows of a session and their blocks.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct SessionView {
+    /// The ID of the session (`session:...`). Old fixtures do not have it.
+    #[serde(default)]
+    pub session_id: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub windows: Vec<Window>,
 }

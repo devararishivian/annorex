@@ -54,7 +54,7 @@ enum Command {
         /// The target block (pane), for example `block:...`.
         #[arg(long)]
         target: String,
-        /// The Rex session of the target. The default is `$REX_SESSION`.
+        /// The Rex session of the target. The default is the session of the current Rex pane.
         #[arg(long)]
         session: Option<String>,
         /// Print JSON.
@@ -66,7 +66,7 @@ enum Command {
         /// The target block (pane), for example `block:...`.
         #[arg(long)]
         target: String,
-        /// The Rex session of the target. The default is `$REX_SESSION`.
+        /// The Rex session of the target. The default is the session of the current Rex pane.
         #[arg(long)]
         session: Option<String>,
         /// Paste the text, but do not press Enter.
@@ -78,7 +78,7 @@ enum Command {
         /// The agent block (pane), for example `block:...`.
         #[arg(long)]
         target: String,
-        /// The Rex session of the target. The default is `$REX_SESSION`.
+        /// The Rex session of the target. The default is the session of the current Rex pane.
         #[arg(long)]
         session: Option<String>,
         /// Do not check for a newer release.
@@ -91,7 +91,7 @@ enum Command {
         /// The agent block (pane), for example `block:...`.
         #[arg(long)]
         target: String,
-        /// The Rex session of the target. The default is `$REX_SESSION`.
+        /// The Rex session of the target. The default is the session of the current Rex pane.
         #[arg(long)]
         session: Option<String>,
         /// Do not check for a newer release.
@@ -133,7 +133,7 @@ enum RexCommand {
     },
     /// Print the agent panes of the session as one JSON line. The Lua module runs this command.
     Agents {
-        /// The Rex session. The default is `$REX_SESSION`.
+        /// The Rex session. The default is the session of the current Rex pane.
         #[arg(long)]
         session: Option<String>,
     },
@@ -146,7 +146,7 @@ enum OpenView {
         /// The agent block (pane), for example `block:...`.
         #[arg(long)]
         target: String,
-        /// The Rex session of the target. The default is `$REX_SESSION`.
+        /// The Rex session of the target. The default is the session of the current Rex pane.
         #[arg(long)]
         session: Option<String>,
         /// Do not check for a newer release.
@@ -158,7 +158,7 @@ enum OpenView {
         /// The agent block (pane), for example `block:...`.
         #[arg(long)]
         target: String,
-        /// The Rex session of the target. The default is `$REX_SESSION`.
+        /// The Rex session of the target. The default is the session of the current Rex pane.
         #[arg(long)]
         session: Option<String>,
         /// Do not check for a newer release.

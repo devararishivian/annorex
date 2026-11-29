@@ -723,8 +723,8 @@ read the theme. Notes have no background fill. They use an underline and a bar i
 
 ## Use the commands
 
-Run the commands in a Rex pane. Give the block ID of the agent pane as `--target`. The session is `$REX_SESSION`, or
-give it with `--session`.
+Run the commands in a Rex pane. Give the block ID of the agent pane as `--target`. The session is the session of the
+current pane, from `$REX_BLOCK`, or give it with `--session`.
 
 ```sh
 annorex probe --target block:...

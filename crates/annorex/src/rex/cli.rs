@@ -115,7 +115,7 @@ impl Runner for SystemRunner {
 pub enum RexError {
     #[error("the rex binary was not found; tried: {}", display_paths(.tried))]
     BinaryNotFound { tried: Vec<PathBuf> },
-    #[error("no Rex session: give --session or run inside Rex (REX_SESSION)")]
+    #[error("no Rex session: give --session or run inside Rex (REX_BLOCK)")]
     NoSession,
     #[error("{} {method} failed (exit {}): {stderr}", call_of(method), code.map_or_else(|| "signal".to_owned(), |c| c.to_string()))]
     Failed { method: String, code: Option<i32>, stderr: String },
@@ -226,24 +226,43 @@ pub fn lsof_path(output: &str) -> Option<PathBuf> {
     name.starts_with('/').then(|| PathBuf::from(name))
 }
 
+/// The session or block that names the Rex session: `flag`, else `REX_SESSION`, else `REX_BLOCK`.
+/// Rex `0.1.0-preview.23` and later set only `REX_BLOCK` in new terminals. Empty values do not count.
+fn session_value(env: impl Fn(&str) -> Option<OsString>, flag: Option<String>) -> Option<String> {
+    let var = |key: &str| env(key).and_then(|s| s.into_string().ok()).filter(|s| !s.is_empty());
+    flag.filter(|s| !s.is_empty()).or_else(|| var("REX_SESSION")).or_else(|| var("REX_BLOCK"))
+}
+
 impl Rex<SystemRunner> {
     /// Find the `rex` binary and the session. The binary is found by [`find_binary`]. The session is
-    /// `session`, else `REX_SESSION`.
+    /// `session`, else `REX_SESSION`, else the session of the block in `REX_BLOCK`.
     pub fn discover_with(
         env: impl Fn(&str) -> Option<OsString>,
         session: Option<String>,
     ) -> Result<Self, RexError> {
-        let session = session
-            .filter(|s| !s.is_empty())
-            .or_else(|| env("REX_SESSION").and_then(|s| s.into_string().ok()).filter(|s| !s.is_empty()))
-            .ok_or(RexError::NoSession)?;
-        Ok(Self::new(find_binary(env)?, session, SystemRunner))
+        let session = session_value(&env, session).ok_or(RexError::NoSession)?;
+        Self::new(find_binary(env)?, session, SystemRunner).into_real_session()
     }
 }
 
 impl<R: Runner> Rex<R> {
     pub fn new(bin: PathBuf, session: String, runner: R) -> Self {
         Self { bin, session, runner }
+    }
+
+    /// Change a block ID (`block:...`) into the ID of the session that holds the block. Rex takes a
+    /// block ID with `-s`, but not in the `session_id` of a request, and other code compares session
+    /// IDs. A session ID comes back with no call.
+    pub fn into_real_session(mut self) -> Result<Self, RexError> {
+        if !self.session.starts_with("block:") {
+            return Ok(self);
+        }
+        let view = self.view()?;
+        if view.session_id.is_empty() {
+            return Err(RexError::NoSession);
+        }
+        self.session = view.session_id;
+        Ok(self)
     }
 
     /// The session that every block call names with `-s`.
@@ -680,6 +699,64 @@ mod tests {
         };
         let rex = Rex::discover_with(env, None).expect("found");
         assert_eq!(rex.session, "session:env");
+    }
+
+    #[test]
+    fn session_value_prefers_the_flag_then_rex_session_then_rex_block() {
+        let all = |key: &str| match key {
+            "REX_SESSION" => Some(OsString::from("session:env")),
+            "REX_BLOCK" => Some(OsString::from("block:b1")),
+            _ => None,
+        };
+        assert_eq!(session_value(all, Some("session:flag".to_owned())).as_deref(), Some("session:flag"));
+        assert_eq!(session_value(all, None).as_deref(), Some("session:env"));
+        let block_only = |key: &str| (key == "REX_BLOCK").then(|| OsString::from("block:b1"));
+        assert_eq!(session_value(block_only, None).as_deref(), Some("block:b1"));
+        let empty = |key: &str| (key == "REX_SESSION" || key == "REX_BLOCK").then(|| OsString::from(""));
+        assert_eq!(session_value(empty, Some(String::new())), None);
+    }
+
+    fn block_rex(runner: FakeRunner) -> Rex<FakeRunner> {
+        Rex::new(PathBuf::from("/opt/rex/bin/rex"), "block:b1".to_owned(), runner)
+    }
+
+    #[test]
+    fn a_block_session_becomes_the_real_session() {
+        let runner = FakeRunner {
+            stdout: br#"{"revision":1,"session_id":"session:real","windows":[]}"#.to_vec(),
+            ..FakeRunner::default()
+        };
+        let rex = block_rex(runner).into_real_session().expect("real session");
+        assert_eq!(rex.session(), "session:real");
+        let calls = rex.runner.calls.borrow();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(
+            strings(&calls[0].0),
+            ["/opt/rex/bin/rex", "--timeout", "8s", "api", "call", "-s", "block:b1", "session.view", "-"]
+        );
+        assert_eq!(calls[0].1.as_deref(), Some(b"{}".as_slice()));
+    }
+
+    #[test]
+    fn a_session_id_makes_no_call() {
+        let rex = rex(FakeRunner::default()).into_real_session().expect("same session");
+        assert_eq!(rex.session(), "session:s1");
+        assert!(rex.runner.calls.borrow().is_empty());
+    }
+
+    #[test]
+    fn an_empty_session_id_in_the_reply_is_no_session() {
+        let runner = FakeRunner { stdout: br#"{"windows":[]}"#.to_vec(), ..FakeRunner::default() };
+        assert!(matches!(block_rex(runner).into_real_session(), Err(RexError::NoSession)));
+    }
+
+    #[test]
+    fn a_failed_view_for_a_stale_block_is_the_rex_error() {
+        let runner = FakeRunner { code: 1, stderr: b"block not found".to_vec(), ..FakeRunner::default() };
+        match block_rex(runner).into_real_session().err() {
+            Some(RexError::Failed { method, .. }) => assert_eq!(method, "session.view"),
+            other => panic!("expected a failed session.view, got {other:?}"),
+        }
     }
 
     #[test]
