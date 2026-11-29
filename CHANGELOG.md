@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 ### Fixed
 
 - Commands such as `annorex probe` and `annorex rex agents` find the Rex session again in Rex `0.1.0-preview.23` and
-  later. Rex no longer sets `REX_SESSION`, so Annorex reads `REX_BLOCK`.
+  later. Rex no longer sets `REX_SESSION` in new terminals, so Annorex reads `REX_BLOCK`.
 - The heading of an exported note gives the correct line when the note ends on a multibyte character, such as
   Chinese text or an emoji. Before, it gave a range such as `lines 44–1`. Reported and fixed by @dofine (#2, #3).
 

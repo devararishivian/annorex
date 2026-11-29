@@ -115,7 +115,7 @@ impl Runner for SystemRunner {
 pub enum RexError {
     #[error("the rex binary was not found; tried: {}", display_paths(.tried))]
     BinaryNotFound { tried: Vec<PathBuf> },
-    #[error("no Rex session: give --session or run inside Rex (REX_BLOCK)")]
+    #[error("no Rex session: give --session or run inside Rex (REX_BLOCK or REX_SESSION)")]
     NoSession,
     #[error("{} {method} failed (exit {}): {stderr}", call_of(method), code.map_or_else(|| "signal".to_owned(), |c| c.to_string()))]
     Failed { method: String, code: Option<i32>, stderr: String },
@@ -240,14 +240,23 @@ impl Rex<SystemRunner> {
         env: impl Fn(&str) -> Option<OsString>,
         session: Option<String>,
     ) -> Result<Self, RexError> {
-        let session = session_value(&env, session).ok_or(RexError::NoSession)?;
-        Self::new(find_binary(env)?, session, SystemRunner).into_real_session()
+        Self::discover_with_runner(env, session, SystemRunner)
     }
 }
 
 impl<R: Runner> Rex<R> {
     pub fn new(bin: PathBuf, session: String, runner: R) -> Self {
         Self { bin, session, runner }
+    }
+
+    /// [`Rex::discover_with`] with a given runner.
+    pub(crate) fn discover_with_runner(
+        env: impl Fn(&str) -> Option<OsString>,
+        session: Option<String>,
+        runner: R,
+    ) -> Result<Self, RexError> {
+        let session = session_value(&env, session).ok_or(RexError::NoSession)?;
+        Self::new(find_binary(env)?, session, runner).into_real_session()
     }
 
     /// Change a block ID (`block:...`) into the ID of the session that holds the block. Rex takes a
@@ -735,6 +744,32 @@ mod tests {
             ["/opt/rex/bin/rex", "--timeout", "8s", "api", "call", "-s", "block:b1", "session.view", "-"]
         );
         assert_eq!(calls[0].1.as_deref(), Some(b"{}".as_slice()));
+    }
+
+    #[test]
+    fn discover_from_rex_block_alone_gives_the_real_session() {
+        let bin_dir = tempfile::tempdir().expect("temp dir");
+        std::fs::write(bin_dir.path().join("rex"), "").expect("rex file");
+        let env = |key: &str| match key {
+            "REX_BIN_DIR" => Some(bin_dir.path().as_os_str().to_owned()),
+            "REX_BLOCK" => Some(OsString::from("block:b1")),
+            _ => None,
+        };
+        let runner = FakeRunner {
+            stdout: br#"{"revision":1,"session_id":"session:real","windows":[]}"#.to_vec(),
+            ..FakeRunner::default()
+        };
+        let rex = Rex::discover_with_runner(env, None, runner).expect("found");
+        assert_eq!(rex.session(), "session:real");
+        assert_eq!(rex.runner.calls.borrow().len(), 1, "one session.view call");
+    }
+
+    #[test]
+    fn no_session_names_both_variables() {
+        assert_eq!(
+            RexError::NoSession.to_string(),
+            "no Rex session: give --session or run inside Rex (REX_BLOCK or REX_SESSION)"
+        );
     }
 
     #[test]
