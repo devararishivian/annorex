@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+### Fixed
+
+- The heading of an exported note gives the correct line when the note ends on a multibyte character, such as
+  Chinese text or an emoji. Before, it gave a range such as `lines 44–1`. Reported and fixed by @dofine (#2, #3).
+
 ## [0.5.0] - 2026-11-23
 
 ### Added
