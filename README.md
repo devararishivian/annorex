@@ -182,8 +182,8 @@ To turn off the check, use one of these ways:
    `esc` to go back to the reply that showed before. Press `p` later to open the list again.
 4. Press `j` or `k` to choose a block, or click one. A block is a paragraph, a list item, a heading, a code block, or a
    table.
-5. Press `o` to mark the block as good or `c` to comment. Press `d` to mark it for removal or `s` to replace it.
-6. For `c` and `s`, type the note in the note box and press `enter`. `o` and `d` save at once and need no text.
+5. Press `f` to mark the block as good or `c` to comment. Press `d` to mark it for removal or `s` to replace it.
+6. For `c` and `s`, type the note in the note box and press `enter`. `f` and `d` save at once and need no text.
 
 If the focused pane runs no supported agent, Annorex says so and asks which agent pane to open. The command palette
 shows the reason in its title, for example "omp is not supported". It asks also when the
@@ -195,7 +195,8 @@ The card rail marks one active note. Its card has a thick border and the sign `�
 
 If several notes are at the focus, press `e` or `x`. The focus moves to the card rail, and the footer says
 `N notes here · ↑↓ choose · x remove · esc back`. Press `up` or `down` to choose a note. Press `x` to remove it. The
-footer asks `Remove this comment? "TEXT" · y remove · n keep`. Press `y` to remove the note or `n` to keep it.
+footer asks `Remove this comment? "TEXT" · y remove · n keep`. Press `y` to remove the note or `n` to keep it. The five questions of Annorex show in a box with buttons that you can
+click. The keys do not change. In a very small window, the question shows in the footer.
 
 In the note box, the arrow keys, `home`, `end`, `ctrl+a`, and `ctrl+e` move the caret. `ctrl+left` and `ctrl+right` move
 by word. `ctrl+w` deletes the word before the caret. `ctrl+u` and `ctrl+k` delete to the start or the end of the line.
@@ -211,6 +212,8 @@ the selection and show the action bar. The action bar has the four note types. Y
 3. Choose a file in the tree and press `enter`. Or press `ctrl+p` and type a part of its name.
 4. Annotate the file with the same keys as a reply.
 5. Open more files in the same way. Press `[` or `]` to go to the previous or the next open file.
+6. To note on the whole file, press `F`. Then press `f` to mark it as good, `c` to comment, or `d` to mark it for
+   removal. The export says `the whole file` for these notes.
 
 The tree puts the files that the agent changed since your last prompt at the top, marked with `*`. When the agent
 changes an open file, a banner shows. Press `r` to read the file again. Your notes move with their text.
@@ -253,8 +256,9 @@ Press `?` in Annorex to see all keys. This table gives the main keys.
 | `v` / `V`           | Select characters or lines (text mode)                                    |
 | `h` `l` `w` `b`     | Move by character or by word (text mode)                                  |
 | `enter`             | Show the action bar for the focused block                                 |
-| `o` / `d`           | Note: looks good or remove. Both save at once and need no text            |
+| `f` / `d`           | Note: looks good or remove. Both save at once and need no text            |
 | `c` / `s`           | Note: comment or replace. Both open the note box                          |
+| `F`                 | Note on the whole file (file mode only): `f`, `c`, or `d`                 |
 | `e` / `x`           | Edit or delete the note at the focus                                      |
 | `S`                 | Send the notes to the agent                                               |
 | `M`                 | Write a general note, then send                                           |

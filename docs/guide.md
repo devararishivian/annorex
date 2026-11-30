@@ -257,7 +257,7 @@ action bar above it.
 | `g` / `G`, `home` / `end` | Go to the first or the last block. Without a focus, only scroll to the top or the end                                 |
 | `ctrl+d` / `ctrl+u`       | Scroll half a page, then focus the first block in the view. Without a focus, only scroll                              |
 | `PageDown` / `PageUp`     | Scroll one page, then focus the first block in the view                                                               |
-| `o` / `d`                 | Note on the block: looks good or remove (saves at once, no text, no note box)                                         |
+| `f` / `d`                 | Note on the block: looks good or remove (saves at once, no text, no note box)                                         |
 | `c` / `s`                 | Note on the block: comment or replace (opens the note box)                                                            |
 | `e` / `x`                 | Edit or remove the note of the block                                                                                  |
 | `enter`                   | Show the action bar for the whole block. Block mode stays. Without a focus, focus the first block on the screen first |
@@ -272,7 +272,8 @@ If several notes share one block, press `e` or `x`. The focus moves to the card 
 window has no rail. The footer says `N notes here · ↑↓ choose · x remove · esc back`. The key in the hint is the key that
 you bound to remove. Press `up` or `down` to choose a note, then press `e` to edit it or `x` to remove it. The footer
 asks `Remove this comment? "TEXT" · y remove · n keep`. The word is the kind of the note. `TEXT` is the first line of
-the note, or of its quote when the note has no text. Press `y` to remove the note. Press `n` or `esc` to keep it. After
+the note, or of its quote when the note has no text. Press `y` to remove the note. Press `n` or `esc` to keep it. The five questions of Annorex show in a box with buttons
+that you can click. The keys do not change. In a very small window, the question shows in the footer. After
 a removal, the focus stays on the next note at the same place. If no note is left there, it goes back to the document.
 
 ### Text mode
@@ -289,7 +290,8 @@ Text mode has a free cursor and a character selection.
 | `PageDown` / `PageUp` | Move down or up one page                                                                                                                          |
 | `g` / `G`             | Go to the start or the end                                                                                                                        |
 | `v` / `V`             | Start a selection of characters or of lines. Press the key again to end the selection and show the action bar. A third press clears the selection |
-| `o` / `c` / `d` / `s` | Note on the selection, or on the line of the cursor: looks good, comment, remove, or replace                                                      |
+| `f` / `c` / `d` / `s` | Note on the selection, or on the line of the cursor: looks good, comment, remove, or replace                                                      |
+| `F`                   | Note on the whole file (file mode only). See "Note on the whole file"                                                                            |
 | `esc`                 | Clear the selection. Without a selection, go back to block mode. In block mode, remove the focus. With nothing selected or focused, quit          |
 | `n` / `N`             | Go to the next or the previous match (in text mode)                                                                                               |
 
@@ -304,10 +306,10 @@ The action bar shows after you finish a selection:
 
 After `enter`, the selection is the whole focused block. The action bar shows on the row above the selection. When
 there is no row above, it shows on the row below. It starts at the first column of the selection. Near the right edge,
-it moves left to stay in the document. It has four items: `o ✓ looks good`, `c 💬 comment`, `d ✕ remove`, and
+it moves left to stay in the document. It has four items: `f ✓ looks good`, `c 💬 comment`, `d ✕ remove`, and
 `s ⇄ replace`. Each item has the icon and the color of its note card. A click on an item does the same as its key.
 
-The keys `o`, `c`, `d`, and `s` also work without the action bar. They act on the focused block or on the selection.
+The keys `f`, `c`, `d`, and `s` also work without the action bar. They act on the focused block or on the selection.
 A focus move with `j` or `k` does not show the action bar. Each key in the document closes it, except `?`. The help
 screen only covers it. A mouse click outside the action bar closes it. The mouse wheel does not close it. A saved note
 and an open note box close it too.
@@ -335,6 +337,15 @@ In the list of notes and on a card, `j` and `k` move between notes, and `enter` 
 and remove the note. `esc` returns to the document. In the list of replies, the document shows the selected reply while
 you press `up` or `down`. `enter` keeps it. `esc` and `p` show the reply again that was on the screen when you opened
 the list. A note that you edited during the preview stays with its reply.
+
+### Note on the whole file
+
+In file mode, press `F` to write a note on the whole file. A strip shows with three items: `f` looks good, `c` comment,
+and `d` remove. It has no replace. `f` and `d` save at once. `c` opens the note box. Press `esc` to close the strip.
+Outside file mode, `F` shows `whole-file notes are for files` in the footer.
+
+A whole-file note has no range and no quote. In the export, the notes on the whole file come first in the section of
+the file.
 
 ### The note box
 
@@ -493,7 +504,7 @@ Press any key to close it. The action name in the configuration file is `help`. 
 
 1. Move to the block with `j` and `k`. To note a part of a block, press `v` and move to select characters, or press
    `V` to select lines. Without a selection in text mode, the note uses the line of the cursor.
-2. Press `o` to mark the text as good. This needs no text. Press `c` to comment, `d` to mark the text for removal, or
+2. Press `f` to mark the text as good. This needs no text. Press `c` to comment, `d` to mark the text for removal, or
    `s` to replace it. Type the note. Press `enter`.
 3. Press `S` or click the send button in the header. The button shows `[ Send N → agent ▸ ]`, with N the number of
    notes. After the agent got the message, Annorex deletes the notes that the send took from their drafts and closes.
@@ -505,7 +516,8 @@ The export is Markdown. Without a general note, it starts with `# Annotations on
 name is `earlier reply (HH:MM)` in your local time. If you wrote a general note with `M`, the export starts with the
 heading `# Note` and the note as a quote. Then the annotation sections follow. Each note has a number, the line
 numbers, the quoted source text, and your note as a quote. The text before the quote names the type: `Comment on:`,
-`Remove this:`, or `Looks good:`.
+`Remove this:`, or `Looks good:`. A note on the whole file has the heading `## Annotation N (whole file)`. Its first
+line is `Looks good: the whole file`, `Comment on: the whole file`, or `Remove: the whole file`.
 
 Annorex does not add a second identical note. The note must match in kind, range, label, and text. The footer says
 `Already saved.`
@@ -688,7 +700,8 @@ The `[keys]` table takes these action names.
 | `select`         | `v`         | Select characters                |
 | `select_lines`   | `V`         | Select lines                     |
 | `comment`        | `c`         | Comment                          |
-| `looks_good`     | `o`         | Looks good                       |
+| `looks_good`     | `f`         | Looks good (`o` when an override takes `f`) |
+| `file_note`      | `F`         | Note on the whole file           |
 | `delete`         | `d`         | Mark for removal                 |
 | `replace`        | `s`         | Replace                          |
 | `label`          | `L`         | Edit the note at the cursor      |
