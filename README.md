@@ -194,9 +194,9 @@ question, nothing opens and no message shows. If the session has no agent pane, 
 The card rail marks one active note. Its card has a thick border and the sign `▸`. The cards that are not at the focus are dim.
 
 If several notes are at the focus, press `e` or `x`. The focus moves to the card rail, and the footer says
-`N notes here · ↑↓ choose · x remove · esc back`. Press `up` or `down` to choose a note. Press `x` to remove it. The
-footer asks `Remove this comment? "TEXT" · y remove · n keep`. Press `y` to remove the note or `n` to keep it. The five questions of Annorex show in a box with buttons that you can
-click. The keys do not change. In a very small window, the question shows in the footer.
+`N notes here · ↑↓ choose · x remove · esc back`. Press `up` or `down` to choose a note. Press `x` to remove it. A box
+asks `Remove this comment? "TEXT"` and shows the buttons `[y] Remove` and `[n] Keep`. Press `y` to remove the note or
+`n` to keep it. You can also click a button. All five questions of Annorex show in a box with buttons.
 
 In the note box, the arrow keys, `home`, `end`, `ctrl+a`, and `ctrl+e` move the caret. `ctrl+left` and `ctrl+right` move
 by word. `ctrl+w` deletes the word before the caret. `ctrl+u` and `ctrl+k` delete to the start or the end of the line.
@@ -212,8 +212,8 @@ the selection and show the action bar. The action bar has the four note types. Y
 3. Choose a file in the tree and press `enter`. Or press `ctrl+p` and type a part of its name.
 4. Annotate the file with the same keys as a reply.
 5. Open more files in the same way. Press `[` or `]` to go to the previous or the next open file.
-6. To note on the whole file, press `F`. Then press `f` to mark it as good, `c` to comment, or `d` to mark it for
-   removal. The export says `the whole file` for these notes.
+6. To write a note on the whole file, press `F`. Then press `f` to mark it as good, `c` to comment, or `d` to mark
+   it for removal. The export says `the whole file` for these notes.
 
 The tree puts the files that the agent changed since your last prompt at the top, marked with `*`. When the agent
 changes an open file, a banner shows. Press `r` to read the file again. Your notes move with their text.

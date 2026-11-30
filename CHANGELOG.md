@@ -16,7 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 - The default key of `looks_good` is `f`. Before, it was `o`. Set `looks_good = "o"` in `[keys]` to keep the old key.
   A config that already uses `f` for another action keeps `o`.
-- The five questions show in a box. The keys do not change. A very small terminal keeps them in the footer.
+- The five questions show in a box. The keys do not change. A click on a button does the same as its key.
 - Floating boxes have rounded borders and bold titles. The part with the focus has a colored border.
 
 ## [0.5.1] - 2026-11-29

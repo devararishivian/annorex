@@ -270,11 +270,16 @@ A block that is taller than the screen scrolls first. `j` moves to the next bloc
 
 If several notes share one block, press `e` or `x`. The focus moves to the card rail, or to the list of notes when the
 window has no rail. The footer says `N notes here · ↑↓ choose · x remove · esc back`. The key in the hint is the key that
-you bound to remove. Press `up` or `down` to choose a note, then press `e` to edit it or `x` to remove it. The footer
-asks `Remove this comment? "TEXT" · y remove · n keep`. The word is the kind of the note. `TEXT` is the first line of
-the note, or of its quote when the note has no text. Press `y` to remove the note. Press `n` or `esc` to keep it. The five questions of Annorex show in a box with buttons
-that you can click. The keys do not change. In a very small window, the question shows in the footer. After
-a removal, the focus stays on the next note at the same place. If no note is left there, it goes back to the document.
+you bound to remove. Press `up` or `down` to choose a note, then press `e` to edit it or `x` to remove it. A box asks
+`Remove this comment? "TEXT"` and shows the buttons `[y] Remove` and `[n] Keep`. The word is the kind of the note.
+`TEXT` is the first line of the note, or of its quote when the note has no text. A whole-file note with no text shows
+`the whole file` in place of `"TEXT"`. Press `y` to remove the note. Press `n` or `esc` to keep it. You can also click a
+button. After a removal, the focus stays on the next note at the same place. If no note is left there, it goes back to
+the document.
+
+All five questions of Annorex show in a box in the middle of the screen. The box has a button for each answer. Each
+button shows its key, for example `[y] Remove`. A click on a button does the same as its key. The box has a red border
+when the answer removes notes. The other question boxes have a yellow border. The screen behind the box is dim.
 
 ### Text mode
 
@@ -436,10 +441,12 @@ Each mouse action has a key. The help screen does not list the mouse actions.
 | Tree row                   | Click          | Open the file, or open or close the directory                                                                          |
 | Row of a list or picker    | Click          | Open that reply, session, or file                                                                                      |
 | Footer hint                | Click          | Do that action                                                                                                         |
+| Question box button        | Click          | The same as its key. A click outside the box does nothing                                                              |
 | Note box                   | Click          | Move the caret. Click `save` or `cancel` to save or cancel. A click outside the box does nothing. The wheel scrolls it |
 | Help screen                | Click or wheel | Close the help screen                                                                                                  |
 
-A question in the footer (`y/n`) and the find input take no mouse event. There is no right click and no hover action.
+While a question is open, only a click on one of its buttons acts. The find input takes no mouse event. There is no
+right click and no hover action.
 Annorex has no key that copies the selected text. `Y` copies the notes with their quoted text.
 
 Pi and OpenCode can have more than one session in the same directory. If Annorex cannot find the session of the agent
