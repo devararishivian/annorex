@@ -304,10 +304,10 @@ fn c_in_block_mode_annotates_the_whole_block() {
     assert_eq!(app.mode(), Mode::Block(1), "a saved note keeps block mode");
 
     let mut app = open(DOC);
-    press(&mut app, "Go");
+    press(&mut app, "Gf");
     let review = app.review().expect("review");
     assert_eq!(review.annotations.len(), 1);
-    assert_eq!(review.annotations[0].range, app.doc().blocks[5].range, "o covers the whole fence");
+    assert_eq!(review.annotations[0].range, app.doc().blocks[5].range, "f covers the whole fence");
 }
 
 #[test]
@@ -332,7 +332,7 @@ fn find_next_puts_the_cursor_on_the_match_in_text_mode() {
 fn an_empty_doc_has_no_focus_and_note_keys_say_nothing_to_annotate() {
     let mut app = open("");
     assert_eq!(app.focused_block(), None);
-    for key in ["c", "d", "s", "o"] {
+    for key in ["c", "d", "s", "f"] {
         press(&mut app, key);
         assert!(app.editor().is_none(), "{key}");
         assert_eq!(app.status(), Some("nothing to annotate"), "{key}");
@@ -547,7 +547,7 @@ fn a_note_key_on_an_empty_range_in_text_mode_says_nothing_to_annotate() {
     // The same reply with no text keeps text mode, so the cursor line is gone.
     app.set_replies(vec![reply("r1", "")]);
     assert_eq!(app.mode(), Mode::Text);
-    for key in ["c", "d", "s", "o"] {
+    for key in ["c", "d", "s", "f"] {
         press(&mut app, key);
         assert!(app.editor().is_none(), "{key}");
         assert_eq!(app.status(), Some("nothing to annotate"), "{key}");
@@ -665,7 +665,7 @@ fn esc_removes_the_focus_and_a_second_esc_changes_nothing() {
 
 #[test]
 fn a_note_key_without_a_focus_asks_for_a_block() {
-    for key in "codsex".chars() {
+    for key in "cfdsex".chars() {
         let mut app = open_raw(DOC);
         press(&mut app, &key.to_string());
         assert_eq!(app.status(), Some(CHOOSE), "key {key}");
@@ -715,7 +715,7 @@ fn the_footer_without_a_focus_names_the_choice() {
 
 /// The action strip with the default keys.
 const STRIP: &str =
-    "\u{2590} o \u{2713} looks good  c \u{1f4ac} comment  d \u{2715} remove  s \u{21c4} replace \u{258c}";
+    "\u{2590} f \u{2713} looks good  c \u{1f4ac} comment  d \u{2715} remove  s \u{21c4} replace \u{258c}";
 
 /// The row and the screen column of the action strip, or `None` when no strip shows.
 fn strip_at(screen: &str) -> Option<(usize, usize)> {
@@ -816,7 +816,7 @@ fn the_strip_items_use_the_card_icons_and_colors() {
     assert_eq!((style(right).fg, style(right).bg), (Some(strip), Some(Color::Reset)), "right cap");
     // Each item: the key, the icon, and the word, bold, in the note color, on the strip color.
     for (word, color) in [
-        ("o \u{2713} looks good", Color::Green),
+        ("f \u{2713} looks good", Color::Green),
         ("c \u{1f4ac} comment", Color::Yellow),
         ("d \u{2715} remove", Color::Red),
         ("s \u{21c4} replace", Color::Magenta),

@@ -173,7 +173,7 @@ fn drag_end_shows_strip() {
     app.handle_mouse(event(MouseEventKind::Up(MouseButton::Left), (x + 3, y)));
     assert_eq!(app.mode(), Mode::Text);
     let screen = frame(&mut app, NARROW);
-    let (strip_x, strip_y) = find(&screen, "\u{2590} o ");
+    let (strip_x, strip_y) = find(&screen, "\u{2590} f ");
     assert_eq!((strip_x, strip_y), (x, y + 1), "below the selection at its first column: no row is above it");
     press(&mut app, "c");
     assert_eq!(app.editor().expect("editor").range, 6..10, "the drag selected `beta`");
@@ -216,7 +216,7 @@ fn the_strip_stands_under_the_text_after_an_emoji() {
     app.handle_mouse(event(MouseEventKind::Up(MouseButton::Left), (x + 3, y)));
     let screen = frame(&mut app, NARROW);
     assert_eq!(
-        find(&screen, "\u{2590} o "),
+        find(&screen, "\u{2590} f "),
         (x, y + 1),
         "the strip starts under `Note`, past the 2 cells of the emoji"
     );
@@ -247,7 +247,7 @@ fn double_click_shows_strip() {
     click(&mut app, (x + 1, y));
     click(&mut app, (x + 1, y));
     let screen = frame(&mut app, NARROW);
-    assert_eq!(find(&screen, "\u{2590} o "), (x, y + 1), "{}", rows(&screen).join("\n"));
+    assert_eq!(find(&screen, "\u{2590} f "), (x, y + 1), "{}", rows(&screen).join("\n"));
 }
 
 #[test]

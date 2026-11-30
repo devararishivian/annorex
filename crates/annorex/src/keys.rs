@@ -26,6 +26,7 @@ pub enum Action {
     SelectLines,
     Comment,
     LooksGood,
+    FileNote,
     Delete,
     Replace,
     Label,
@@ -54,7 +55,7 @@ pub enum Action {
 
 impl Action {
     /// Every action, in the order of the documentation.
-    pub const ALL: [Action; 40] = [
+    pub const ALL: [Action; 41] = [
         Action::Left,
         Action::Right,
         Action::Down,
@@ -71,6 +72,7 @@ impl Action {
         Action::SelectLines,
         Action::Comment,
         Action::LooksGood,
+        Action::FileNote,
         Action::Delete,
         Action::Replace,
         Action::Label,
@@ -116,6 +118,7 @@ impl Action {
             Action::SelectLines => "select_lines",
             Action::Comment => "comment",
             Action::LooksGood => "looks_good",
+            Action::FileNote => "file_note",
             Action::Delete => "delete",
             Action::Replace => "replace",
             Action::Label => "label",
@@ -161,7 +164,8 @@ impl Action {
             Action::Select => "v",
             Action::SelectLines => "V",
             Action::Comment => "c",
-            Action::LooksGood => "o",
+            Action::LooksGood => "f",
+            Action::FileNote => "F",
             Action::Delete => "d",
             Action::Replace => "s",
             Action::Label => "L",
@@ -208,6 +212,7 @@ impl Action {
             Action::SelectLines => "select lines",
             Action::Comment => "comment",
             Action::LooksGood => "looks good",
+            Action::FileNote => "note on the whole file",
             Action::Delete => "mark for removal",
             Action::Replace => "replace",
             Action::Label => "edit the note at the cursor",
@@ -357,7 +362,10 @@ pub fn parse_key(text: &str) -> Result<KeyChord, String> {
 }
 
 /// Actions whose default key came after the first release of the `[keys]` table.
-const LATE: [Action; 2] = [Action::Help, Action::Hidden];
+const LATE: [Action; 3] = [Action::Help, Action::Hidden, Action::FileNote];
+
+/// A second default key for an action whose first default key an override took.
+const FALLBACK: [(Action, &str); 1] = [(Action::LooksGood, "o")];
 
 /// The keys of the viewer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -388,16 +396,29 @@ impl KeyMap {
         let overridden = Action::ALL.into_iter().filter(|action| overrides.contains_key(action.name()));
         let defaults = Action::ALL.into_iter().filter(|action| !overrides.contains_key(action.name()));
         for action in overridden.chain(defaults) {
-            let text = overrides.get(action.name()).map_or(action.default_key(), String::as_str);
-            let chord = parse_key(text).map_err(|error| format!("{error} (action `{}`)", action.name()))?;
+            let mut text = overrides.get(action.name()).map_or(action.default_key(), String::as_str);
+            let mut chord =
+                parse_key(text).map_err(|error| format!("{error} (action `{}`)", action.name()))?;
             if chord.is_fixed() {
                 return Err(format!(
                     "`{text}` is a fixed key and cannot be bound (action `{}`)",
                     action.name()
                 ));
             }
-            if LATE.contains(&action) && !overrides.contains_key(action.name()) && map.contains_key(&chord) {
-                continue;
+            if !overrides.contains_key(action.name()) && map.contains_key(&chord) {
+                // The default key is taken by an override. Try the fallback key, if any.
+                let fallback = FALLBACK.iter().find(|(from, _)| *from == action).map(|(_, key)| *key);
+                if let Some(key) = fallback {
+                    let other =
+                        parse_key(key).map_err(|error| format!("{error} (action `{}`)", action.name()))?;
+                    if map.contains_key(&other) {
+                        continue;
+                    }
+                    text = key;
+                    chord = other;
+                } else if LATE.contains(&action) {
+                    continue;
+                }
             }
             if let Some(other) = map.insert(chord, action) {
                 return Err(format!(
@@ -444,6 +465,40 @@ mod tests {
 
     fn overrides(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         pairs.iter().map(|(a, b)| ((*a).to_owned(), (*b).to_owned())).collect()
+    }
+
+    #[test]
+    fn looks_good_is_on_f_and_o_is_free() {
+        let map = KeyMap::default();
+        assert_eq!(map.action(key(KeyCode::Char('f'), KeyModifiers::NONE)), Some(Action::LooksGood));
+        assert_eq!(map.action(key(KeyCode::Char('o'), KeyModifiers::NONE)), None);
+        assert_eq!(map.action(key(KeyCode::Char('F'), KeyModifiers::SHIFT)), Some(Action::FileNote));
+    }
+
+    #[test]
+    fn looks_good_falls_back_to_o_when_an_override_takes_f() {
+        let map = KeyMap::with_overrides(&overrides(&[("comment", "f")])).expect("loads");
+        assert_eq!(map.label(Action::LooksGood), "o");
+        assert_eq!(map.action(key(KeyCode::Char('f'), KeyModifiers::NONE)), Some(Action::Comment));
+    }
+
+    #[test]
+    fn looks_good_is_unbound_when_overrides_take_f_and_o() {
+        let map = KeyMap::with_overrides(&overrides(&[("comment", "f"), ("delete", "o")])).expect("loads");
+        assert_eq!(map.label(Action::LooksGood), "unbound");
+    }
+
+    #[test]
+    fn an_override_can_take_the_f_key_of_file_note() {
+        let map = KeyMap::with_overrides(&overrides(&[("find_next", "F")])).expect("loads");
+        assert_eq!(map.label(Action::FileNote), "unbound");
+    }
+
+    #[test]
+    fn an_explicit_looks_good_override_still_wins() {
+        let map = KeyMap::with_overrides(&overrides(&[("looks_good", "o")])).expect("loads");
+        assert_eq!(map.label(Action::LooksGood), "o");
+        assert_eq!(map.action(key(KeyCode::Char('f'), KeyModifiers::NONE)), None);
     }
 
     #[test]

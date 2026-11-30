@@ -2251,12 +2251,12 @@ impl App {
         Effect::SaveDraft
     }
 
-    /// `o`: a "looks good" note on the current range. No editor opens.
+    /// `f`: a "looks good" note on the current range. No editor opens.
     pub fn add_looks_good(&mut self) -> Effect {
         self.add_instant(Kind::LooksGood)
     }
 
-    /// `o` and `d`: a note without text on the current range. It is saved at once and no box opens.
+    /// `f` and `d`: a note without text on the current range. It is saved at once and no box opens.
     /// The strip closes and the selection ends.
     pub(super) fn add_instant(&mut self, kind: Kind) -> Effect {
         let Some(reply) = self.shown_id.clone() else { return Effect::None };

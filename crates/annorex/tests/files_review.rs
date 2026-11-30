@@ -1050,7 +1050,7 @@ fn tab_cycles_tree_doc_rail() {
     let _ = render(&mut narrow, 80, 20);
     tab(&mut narrow);
     // The block footer: at 80 columns the note keys come first.
-    assert!(render(&mut narrow, 80, 20).lines().last().unwrap_or_default().contains("o c d s note"));
+    assert!(render(&mut narrow, 80, 20).lines().last().unwrap_or_default().contains("f c d s note"));
 }
 
 #[test]

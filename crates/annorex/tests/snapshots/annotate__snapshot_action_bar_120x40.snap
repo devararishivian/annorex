@@ -4,7 +4,7 @@ expression: "render(&mut app, 120, 40)"
 ---
 Annorex · last reply · Claude Code (idle) · reply 1/1                                                         [ Send ▸ ]
  Plan
- ▐ o ✓ looks good  c 💬 comment  d ✕ remove  s ⇄ replace ▌
+ ▐ f ✓ looks good  c 💬 comment  d ✕ remove  s ⇄ replace ▌
 ▍We change the login page. The old page stays for a week.
 
  - one
@@ -41,4 +41,4 @@ Annorex · last reply · Claude Code (idle) · reply 1/1                        
 
 
                                                                                         a notes · p list · enter actions
-block 2/5      o c d s note · S send · P paste · Y copy · j/k block · esc unselect · v text · e/x edit · ? help · q quit
+block 2/5      f c d s note · S send · P paste · Y copy · j/k block · esc unselect · v text · e/x edit · ? help · q quit

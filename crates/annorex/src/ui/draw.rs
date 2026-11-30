@@ -327,6 +327,7 @@ const HELP_NOTE: &[Action] = &[
     Action::SelectLines,
     Action::Comment,
     Action::LooksGood,
+    Action::FileNote,
     Action::Delete,
     Action::Replace,
     Action::Label,
@@ -1972,7 +1973,7 @@ mod tests {
     fn the_strip_items_are_in_the_hit_map() {
         let (app, screen) = drawn("# T\n\none\n\ntwo\n", "j\n");
         for (key, word, kind) in [
-            ("o ", "looks good", Kind::LooksGood),
+            ("f ", "looks good", Kind::LooksGood),
             ("c ", "comment", Kind::Comment),
             ("d ", "remove", Kind::Delete),
             ("s ", "replace", Kind::Replace),
@@ -2037,7 +2038,7 @@ mod tests {
 
     #[test]
     fn the_card_of_the_last_block_shows_at_the_bottom() {
-        let (app, screen) = last_block_with("o");
+        let (app, screen) = last_block_with("f");
         let (x, y) = find(&screen, "looks good");
         assert!(matches!(app.hits.at(x, y + 1), Some(Hit::Card(_))), "the moved card is clickable");
     }

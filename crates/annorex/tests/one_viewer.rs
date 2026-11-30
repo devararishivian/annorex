@@ -410,7 +410,7 @@ fn footer_changes_with_the_mode() {
     );
     press(&mut app, "v");
     let text = footer_of(&mut app, 200);
-    assert!(text.contains("o c d s note") && text.contains("esc unselect"), "{text}");
+    assert!(text.contains("f c d s note") && text.contains("esc unselect"), "{text}");
     assert!(!text.contains("j/k block"), "{text}");
     press(&mut app, "c");
     let editor = footer_of(&mut app, 200);

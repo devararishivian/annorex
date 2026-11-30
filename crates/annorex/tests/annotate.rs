@@ -98,7 +98,7 @@ fn o_adds_looks_good_without_an_editor() {
     let effect = press_key(&mut app, KeyCode::Char('v'), KeyModifiers::NONE);
     assert!(matches!(effect, Effect::None | Effect::SaveDraft));
     press(&mut app, "llll");
-    let effect = press_key(&mut app, KeyCode::Char('o'), KeyModifiers::NONE);
+    let effect = press_key(&mut app, KeyCode::Char('f'), KeyModifiers::NONE);
     assert!(matches!(effect, Effect::SaveDraft));
     assert!(app.editor().is_none());
     let review = app.review().expect("review");
@@ -112,8 +112,8 @@ fn o_adds_looks_good_without_an_editor() {
 #[test]
 fn a_second_looks_good_on_the_same_range_is_refused() {
     let mut app = app("alpha beta gamma\n");
-    press(&mut app, "vllllo0");
-    press(&mut app, "vllllo");
+    press(&mut app, "vllllf0");
+    press(&mut app, "vllllf");
     assert_eq!(app.review().expect("review").annotations.len(), 1);
     assert_eq!(app.status(), Some("Already saved."));
 }
@@ -1063,7 +1063,7 @@ fn hints_follow_rebound_keys() {
     let mut app = app_with("alpha beta\n", &config);
     let screen = render(&mut app, 120, 12);
     let footer = screen.lines().last().expect("footer").to_owned();
-    assert!(footer.contains("o y d s note"), "{footer}");
+    assert!(footer.contains("f y d s note"), "{footer}");
     assert!(!footer.contains("c d s"), "{footer}");
     let mut error =
         App::new(state_of(Agent::ClaudeCode, idle()), Screen::Error("x".to_owned()), Vec::new(), &config);
@@ -1161,7 +1161,7 @@ fn row_of(screen: &str, needle: &str) -> usize {
 }
 
 const BAR: &str =
-    "\u{2590} o \u{2713} looks good  c \u{1f4ac} comment  d \u{2715} remove  s \u{21c4} replace \u{258c}";
+    "\u{2590} f \u{2713} looks good  c \u{1f4ac} comment  d \u{2715} remove  s \u{21c4} replace \u{258c}";
 
 #[test]
 fn the_strip_shows_above_the_block_after_enter_with_live_keys() {
@@ -1177,7 +1177,7 @@ fn the_strip_shows_above_the_block_after_enter_with_live_keys() {
         "\u{2590} y \u{2713} looks good  c \u{1f4ac} comment  d \u{2715} remove  s \u{21c4} replace \u{258c}",
     );
     assert_eq!(bar + 1, row_of(&screen, "first para"), "{screen}");
-    assert!(!screen.contains("o \u{2713} looks good"), "{screen}");
+    assert!(!screen.contains("f \u{2713} looks good"), "{screen}");
     let line = screen.lines().nth(bar).expect("bar row");
     assert!(line.starts_with(" \u{2590} y"), "the strip starts at the text column: {line:?}");
 }
@@ -1295,7 +1295,7 @@ const FIVE: &str = "good part\n\nasked part\n\ngone part\n\nold part\n\nthe end\
 /// One note of each kind: looks good, comment, remove, replace. The focus ends on the last block.
 fn four_kinds() -> App {
     let mut app = app(FIVE);
-    press(&mut app, "o");
+    press(&mut app, "f");
     press(&mut app, "jcWhy?\n");
     press(&mut app, "jd");
     press(&mut app, "jsnew part\n");
@@ -1509,7 +1509,7 @@ fn a_third_v_removes_the_selection() {
 #[test]
 fn snapshot_cards_120x40() {
     let mut app = app(bar_text());
-    press(&mut app, "o");
+    press(&mut app, "f");
     press(&mut app, "jcWhich page? The old one or the new one, after the move of the login form.\n");
     press(&mut app, "jd");
     press(&mut app, "jsThe last line.\n");
@@ -1567,7 +1567,7 @@ fn d_saves_remove_at_once() {
 
 #[test]
 fn looks_good_and_remove_cards_have_no_edit() {
-    for key in ["o", "d"] {
+    for key in ["f", "d"] {
         let mut app = app("alpha beta gamma\n");
         press(&mut app, "vllll");
         press(&mut app, key);
@@ -1585,7 +1585,7 @@ fn looks_good_and_remove_cards_have_no_edit() {
 #[test]
 fn e_on_looks_good_does_not_open_box() {
     let mut app = app("alpha beta gamma\n");
-    press(&mut app, "vlllloe");
+    press(&mut app, "vllllfe");
     assert!(app.editor().is_none());
     assert_eq!(app.status(), Some("Looks good has no text."));
     let mut app = self::app("alpha beta gamma\n");
@@ -1609,7 +1609,7 @@ fn an_old_looks_good_note_with_text_still_exports_its_text() {
 #[test]
 fn an_old_o_looks_good_note_with_text_still_exports_its_text() {
     let mut app = app("alpha beta gamma\n");
-    press(&mut app, "vllllo");
+    press(&mut app, "vllllf");
     let mut draft = app.draft(Agent::ClaudeCode, "s").expect("draft");
     assert_eq!(draft.review.annotations[0].kind, Kind::LooksGood);
     draft.review.annotations[0].note = "old good text".to_owned();
@@ -1644,7 +1644,7 @@ fn esc_with_focus_clears_it() {
 #[test]
 fn esc_with_unsent_notes_asks_first() {
     let mut app = app("alpha beta gamma\n");
-    press(&mut app, "vllllo");
+    press(&mut app, "vllllf");
     // The first esc clears the selection. The second one leaves text mode. The third one asks.
     for press_number in 1..=2 {
         assert_eq!(press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE), Effect::None, "esc {press_number}");
@@ -1686,7 +1686,7 @@ fn footer_shows_esc_unselect_only_with_focus() {
 fn successful_send_quits() {
     use annorex::send::apply_result;
     let mut app = app("alpha beta gamma\n");
-    press(&mut app, "vllllo");
+    press(&mut app, "vllllf");
     assert!(!app.should_exit());
     assert!(apply_result(&mut app, SendResult::Sent, "2026-11-09T14:30:00Z"));
     assert!(app.draft(Agent::ClaudeCode, "s").expect("draft").sent_at.is_some(), "marked sent first");
@@ -1697,7 +1697,7 @@ fn successful_send_quits() {
 fn failed_send_stays_open() {
     use annorex::send::apply_result;
     let mut app = app("alpha beta gamma\n");
-    press(&mut app, "vllllo");
+    press(&mut app, "vllllf");
     apply_result(&mut app, SendResult::Refused("Not sent: the agent shows a dialog.".to_owned()), "t");
     assert!(!app.should_exit());
     assert!(render(&mut app, 120, 12).contains("Not sent: the agent shows a dialog."));
@@ -1706,7 +1706,7 @@ fn failed_send_stays_open() {
 #[test]
 fn l_on_a_looks_good_note_adds_a_comment() {
     let mut app = app("alpha beta\n");
-    press(&mut app, "o");
+    press(&mut app, "f");
     press(&mut app, "L");
     assert_eq!(app.editor().map(|editor| editor.kind), Some(Kind::Comment));
 }
@@ -2103,7 +2103,7 @@ fn the_question_cuts_a_long_note_to_fit_the_footer() {
 #[test]
 fn the_question_shows_the_quote_of_a_note_without_text() {
     let mut app = app(bar_text());
-    press(&mut app, "jo");
+    press(&mut app, "jf");
     press(&mut app, "x");
     let footer = last_row(&mut app, 80, 24);
     assert!(footer.contains("Remove this looks good? \"We change the login page.\""), "{footer}");
@@ -2113,7 +2113,7 @@ fn the_question_shows_the_quote_of_a_note_without_text() {
 fn the_edit_key_with_two_notes_that_take_text_moves_the_focus_to_the_rail() {
     let mut app = app(bar_text());
     // The looks good note comes first and takes no text, so the flow starts at `one`.
-    press(&mut app, "jo");
+    press(&mut app, "jf");
     press(&mut app, "cone\n");
     press(&mut app, "ctwo\n");
     render(&mut app, 120, 40);
@@ -2197,7 +2197,7 @@ fn a_removal_in_the_rail_picks_the_next_note_of_the_place() {
 fn the_edit_flow_never_lands_on_a_note_without_text() {
     let mut app = app("alpha\n\nbeta\n");
     press(&mut app, "cfirst\n");
-    press(&mut app, "o");
+    press(&mut app, "f");
     press(&mut app, "csecond\n");
     render(&mut app, 120, 40);
     press(&mut app, "e");
