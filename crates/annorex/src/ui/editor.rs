@@ -8,7 +8,7 @@ use ratatui::layout::Rect;
 use unicode_width::UnicodeWidthChar;
 
 use crate::draft::Editing;
-use crate::review::Kind;
+use crate::review::{Kind, Scope};
 
 /// The most text rows that the note box shows.
 pub(crate) const MAX_ROWS: usize = 8;
@@ -41,6 +41,8 @@ pub struct Editor {
     pub(crate) rows: usize,
     /// True for the general note of "send with a note". It has no range and no label.
     pub general: bool,
+    /// `File` for a note on the whole file. Its range is `0..0`.
+    pub scope: Scope,
     /// The caret: a byte offset in `text` on a character boundary.
     pub(crate) cursor: usize,
     /// The wrap width of the last frame, `0` before the first frame. Up and Down use it.
@@ -61,9 +63,18 @@ impl Editor {
         Self::with_text(Kind::Comment, 0..0, text, None, true)
     }
 
+    /// The editor of a new note on the whole file.
+    pub fn for_file(kind: Kind) -> Self {
+        Self { scope: Scope::File, ..Self::new(kind, 0..0) }
+    }
+
     /// The editor that a draft saved.
     pub fn from_editing(editing: Editing) -> Self {
-        Self::with_text(editing.kind, editing.range, editing.text, editing.label, editing.general)
+        let scope = editing.scope;
+        Self {
+            scope,
+            ..Self::with_text(editing.kind, editing.range, editing.text, editing.label, editing.general)
+        }
     }
 
     /// An editor with `text`. The caret is at the end.
@@ -83,6 +94,7 @@ impl Editor {
             scroll: None,
             rows: 0,
             general,
+            scope: Scope::Range,
             cursor,
             width: 0,
             top: 0,
@@ -100,7 +112,7 @@ impl Editor {
             general: self.general,
             annotation: None,
             quote: None,
-            scope: crate::review::Scope::Range,
+            scope: self.scope,
         }
     }
 
@@ -542,6 +554,16 @@ mod tests {
     #[test]
     fn an_old_note_opens_with_the_caret_at_the_end() {
         assert_eq!(Editor::general("note".to_owned()).cursor, 4);
+    }
+
+    #[test]
+    fn a_whole_file_editor_keeps_its_scope_in_a_draft() {
+        let editor = Editor::for_file(Kind::Comment);
+        assert_eq!((editor.scope, editor.range.clone()), (Scope::File, 0..0));
+        let editing = editor.to_editing();
+        assert_eq!(editing.scope, Scope::File);
+        assert_eq!(Editor::from_editing(editing).scope, Scope::File);
+        assert_eq!(Editor::new(Kind::Comment, 0..1).to_editing().scope, Scope::Range);
     }
 
     #[test]

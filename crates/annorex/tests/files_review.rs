@@ -1364,3 +1364,144 @@ fn the_tree_footer_names_the_dot_key_and_a_rebound_key_flips_the_setting() {
     press(&mut app, "H");
     assert_eq!(app.status(), Some("hidden files shown"));
 }
+
+#[test]
+fn shift_f_then_f_makes_a_whole_file_looks_good() {
+    let mut app = two_files();
+    press(&mut app, "Ff");
+    let text = app.export();
+    assert!(
+        text.contains("# Annotations on a.md\n\n## Annotation 1 (whole file)\nLooks good: the whole file\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn shift_f_then_c_opens_the_editor_for_the_whole_file() {
+    let mut app = two_files();
+    press(&mut app, "Fcall good");
+    let screen = render(&mut app, 120, 40);
+    assert!(screen.contains("Comment · whole file"), "the editor names the whole file: {screen}");
+    press(&mut app, "\n");
+    assert!(app.export().contains("Comment on: the whole file\n> all good\n"), "{}", app.export());
+}
+
+#[test]
+fn the_file_strip_shows_three_items_and_the_label() {
+    let mut app = two_files();
+    press(&mut app, "F");
+    let screen = render(&mut app, 120, 40);
+    let strip = screen.lines().find(|line| line.contains("whole file")).expect("the strip row");
+    assert!(
+        strip.contains("looks good") && strip.contains("comment") && strip.contains("remove"),
+        "{screen}"
+    );
+    assert!(!strip.contains("replace"), "{screen}");
+}
+
+#[test]
+fn a_click_on_a_file_strip_item_makes_a_whole_file_note() {
+    let mut app = two_files();
+    press(&mut app, "F");
+    let screen = render(&mut app, 120, 40);
+    let (row, line) =
+        screen.lines().enumerate().find(|(_, line)| line.contains("whole file")).expect("the strip row");
+    let column = line.find("remove").map(|at| line[..at].width()).expect("remove item");
+    let click = |kind| MouseEvent {
+        kind,
+        column: u16::try_from(column).expect("column"),
+        row: u16::try_from(row).expect("row"),
+        modifiers: KeyModifiers::NONE,
+    };
+    app.handle_mouse(click(MouseEventKind::Down(MouseButton::Left)));
+    app.handle_mouse(click(MouseEventKind::Up(MouseButton::Left)));
+    assert!(
+        app.export().contains("## Annotation 1 (whole file)\nRemove: the whole file\n"),
+        "{}",
+        app.export()
+    );
+}
+
+#[test]
+fn replace_after_shift_f_makes_no_note_and_a_move_ends_the_file_strip() {
+    let mut app = two_files();
+    press(&mut app, "Fs");
+    assert_eq!(app.export(), "");
+    press(&mut app, "F");
+    press(&mut app, "j");
+    press(&mut app, "\nf"); // block strip, then looks good on the block
+    let text = app.export();
+    assert!(!text.contains("whole file") && text.contains("Looks good:"), "{text}");
+}
+
+#[test]
+fn shift_f_in_the_last_reply_view_only_shows_a_message() {
+    let (_dir, mut app) = last_app_with(1);
+    press(&mut app, "\nF"); // choose the reply in the start list, then F
+    assert_eq!(app.export(), "");
+    assert!(in_footer(&render(&mut app, 120, 40), "whole-file notes are for files"));
+}
+
+#[test]
+fn a_second_whole_file_looks_good_is_already_saved() {
+    let mut app = two_files();
+    press(&mut app, "FfFf");
+    assert_eq!(app.export().matches("(whole file)").count(), 1);
+    assert!(in_footer(&render(&mut app, 120, 40), "Already saved."));
+}
+
+#[test]
+fn a_whole_file_note_stays_after_the_file_changes() {
+    let mut app = two_files();
+    press(&mut app, "Ff");
+    let id = annorex::ui::file_id(std::path::Path::new("a.md"));
+    app.reload_file(&id, loaded("a.md", "# New title\n\nother text\n"));
+    let text = app.export();
+    assert!(text.contains("## Annotation 1 (whole file)\nLooks good: the whole file\n"), "{text}");
+    assert!(!text.contains("text not found"), "{text}");
+}
+
+#[test]
+fn an_open_whole_file_editor_survives_a_reload() {
+    let mut app = two_files();
+    press(&mut app, "Fcwip");
+    let id = annorex::ui::file_id(std::path::Path::new("a.md"));
+    app.reload_file(&id, loaded("a.md", "# New title\n\nother text\n"));
+    assert!(app.editor().is_some(), "the editor stays open: {:?}", app.status());
+    press(&mut app, "\n");
+    assert!(app.export().contains("Comment on: the whole file\n> wip\n"), "{}", app.export());
+}
+
+#[test]
+fn the_tree_marks_a_file_with_only_a_whole_file_note() {
+    let (_dir, mut app) = tree_app(&Config::default());
+    ctrl(&mut app, 'p');
+    press(&mut app, "README\n");
+    press(&mut app, "Ff");
+    let screen = render(&mut app, 160, 40);
+    assert!(screen.contains("● README.md"), "{screen}");
+}
+
+#[test]
+fn a_whole_file_card_comes_first_with_the_file_sign() {
+    let mut app = two_files();
+    press(&mut app, "jjcline\n"); // a range note on a later line
+    press(&mut app, "Ff");
+    let screen = render(&mut app, 200, 40);
+    let rows: Vec<&str> = screen.lines().collect();
+    let file_card = rows.iter().position(|line| line.contains("▣ file")).expect("file card");
+    let line_card =
+        rows.iter().position(|line| line.contains("comment") && !line.contains("▣ file")).expect("line card");
+    assert!(file_card < line_card, "{screen}");
+}
+
+#[test]
+fn the_margin_shows_no_mark_for_a_whole_file_note() {
+    let mut app = two_files();
+    press(&mut app, "Ff");
+    press(&mut app, "jjcline\n"); // a range note: it has a mark
+    let screen = render(&mut app, 80, 30);
+    let marks = screen.lines().filter(|line| line.contains('●') || line.contains('◆')).collect::<Vec<_>>();
+    assert_eq!(marks.len(), 1, "{screen}");
+    assert!(marks[0].contains("alpha text"), "{screen}");
+}

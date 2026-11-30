@@ -109,9 +109,10 @@ impl App {
         self.drag = None;
         self.status = None;
         // A press closes the action strip, except on the strip itself. A press on an item acts on
-        // the selection first.
+        // the selection, or on the whole file, first.
         if !matches!(hit, Some(Hit::Bar | Hit::Action(_))) {
             self.bar_open = false;
+            self.file_strip = false;
         }
         if let Some(editor) = self.editor.as_mut() {
             return match hit {

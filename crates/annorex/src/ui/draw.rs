@@ -23,7 +23,7 @@ use crate::files::TREE_LIMIT;
 use crate::keys::Action;
 use crate::layout::{Layout, RAIL_WIDTH, SINGLE_BELOW_HEIGHT, compute};
 use crate::replies::Candidate;
-use crate::review::{Kind, Review};
+use crate::review::{Kind, Review, Scope};
 use crate::safety::Safety;
 use crate::wrap::{VisualLine, fit, gutter_width};
 
@@ -1506,14 +1506,14 @@ fn draw_annotation_list(frame: &mut Frame, app: &mut App, area: Rect, borders: B
     for (index, annotation) in items.iter().enumerate().skip(offset).take(visible) {
         let bang = if annotation.detached { "!" } else { " " };
         let label = annotation.label.as_ref().map_or_else(String::new, |label| format!("  [{label}]"));
-        let first = format!(
-            "{bang}{:>2}  l.{}  {}{label}",
-            index + 1,
-            app.doc.line_of(annotation.range.start),
-            kind_word(annotation.kind)
-        );
+        let place = match annotation.scope {
+            Scope::File => "▣ file".to_owned(),
+            Scope::Range => format!("l.{}", app.doc.line_of(annotation.range.start)),
+        };
+        let first = format!("{bang}{:>2}  {place}  {}{label}", index + 1, kind_word(annotation.kind));
         let detail = match annotation.kind {
             Kind::Replace => annotation.replacement.as_deref().unwrap_or_default(),
+            _ if annotation.note.trim().is_empty() && annotation.scope == Scope::File => "the whole file",
             _ if annotation.note.trim().is_empty() => annotation.quote.as_str(),
             _ => annotation.note.as_str(),
         };
@@ -1595,7 +1595,8 @@ fn draw_editor(frame: &mut Frame, app: &mut App, area: Rect) {
     }
     let shown = lines.len();
     let height = u16::try_from(shown + 2).unwrap_or(u16::MAX).min(area.height);
-    let anchor = if editor.general { None } else { shown_rows(app, &editor.range) };
+    let placed = !editor.general && editor.scope == Scope::Range;
+    let anchor = if placed { shown_rows(app, &editor.range) } else { None };
     let y = editor_top(area, height, anchor);
     let rect = Rect::new(area.x, y, area.width, height);
     if let Some(open) = app.editor.as_mut() {
@@ -1615,7 +1616,10 @@ fn draw_editor(frame: &mut Frame, app: &mut App, area: Rect) {
             Kind::LooksGood => "Looks good",
             Kind::Replace => "Replace",
         };
-        format!(" {prefix}{word} · line {} ", app.doc.line_of(editor.range.start))
+        match editor.scope {
+            Scope::File => format!(" {prefix}{word} · whole file "),
+            Scope::Range => format!(" {prefix}{word} · line {} ", app.doc.line_of(editor.range.start)),
+        }
     };
     frame.render_widget(Clear, rect);
     app.hits.push(rect, Hit::Editor);

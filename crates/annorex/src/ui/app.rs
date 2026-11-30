@@ -22,7 +22,7 @@ use crate::files::{LoadedFile, Scan, Stamp};
 use crate::keys::Action;
 use crate::payload::sanitize;
 use crate::replies::{Candidate, Reply};
-use crate::review::{Annotation, Kind, Review, Section, reanchor_quote, reanchor_range};
+use crate::review::{Annotation, Kind, Review, Scope, Section, reanchor_quote, reanchor_range};
 use crate::safety::Safety;
 use crate::watch::{self, Change, ChangeKind, Known};
 use crate::wrap::WrapCache;
@@ -193,6 +193,15 @@ const CHOOSE_A_BLOCK: &str = "choose a block first (j/k or a click)";
 /// The footer message when the text under a note is gone after a new read.
 const MOVED_TEXT: &str = "The text under your note is gone after the new read, so the editor closed.";
 
+/// The footer message when the whole-file key finds no file on the screen.
+const FILE_NOTES_ONLY: &str = "whole-file notes are for files";
+
+/// True when the editor of a draft has a place in the text: it is not the general note and not a
+/// note on the whole file.
+fn has_place(editing: &Editing) -> bool {
+    !editing.general && editing.scope == Scope::Range
+}
+
 /// The state of the viewer.
 #[derive(Debug)]
 #[allow(clippy::struct_excessive_bools, reason = "independent flags of the viewer state")]
@@ -265,6 +274,9 @@ pub struct App {
     /// block mode, and the `v` or `V` that ends a selection open it. Each other key in the
     /// document, a press of the mouse, and another document close it.
     pub(crate) bar_open: bool,
+    /// The action strip is for the whole file: the whole-file key opened it. Each key in the
+    /// document and a press of the mouse outside the strip clear it, the same as `bar_open`.
+    pub(crate) file_strip: bool,
     pub(crate) editor: Option<Editor>,
     /// True when the terminal reports `shift+enter` as its own key. The tui sets it at start. The
     /// footer of the note box then names `shift+enter` and not `ctrl+j`.
@@ -366,6 +378,7 @@ impl App {
             sent: HashMap::new(),
             selection: None,
             bar_open: false,
+            file_strip: false,
             editor: None,
             shift_enter: false,
             editing_id: None,
@@ -983,7 +996,8 @@ impl App {
             if let Some(review) = self.reviews.get_mut(id) {
                 review.reanchor(new);
             }
-            let lost = self.parked.get_mut(id).filter(|editing| !editing.general).is_some_and(|editing| {
+            // A general note and a note on the whole file have no text to follow.
+            let lost = self.parked.get_mut(id).filter(|editing| has_place(editing)).is_some_and(|editing| {
                 match reanchor_range(old, new, &editing.range) {
                     Some(range) => {
                         editing.range = range;
@@ -1000,7 +1014,7 @@ impl App {
                 let moved = self
                     .editor
                     .as_ref()
-                    .filter(|editor| !editor.general)
+                    .filter(|editor| !editor.general && editor.scope == Scope::Range)
                     .map(|editor| reanchor_range(old, new, &editor.range));
                 match moved {
                     Some(Some(range)) => {
@@ -1110,6 +1124,7 @@ impl App {
             self.editing_id = None;
             self.selection = None;
             self.bar_open = false;
+            self.file_strip = false;
             self.mode = Mode::Browse;
             self.cursor = self.block_start(0).unwrap_or(self.cursor);
             self.confirm = None;
@@ -1191,7 +1206,8 @@ impl App {
 
     /// The state of an editor for a draft, with the text under its range in the shown document.
     fn editing_of(&self, editor: &Editor) -> Editing {
-        let quote = (!editor.general).then(|| self.doc.source.get(editor.range.clone()).map(str::to_owned));
+        let placed = !editor.general && editor.scope == Scope::Range;
+        let quote = placed.then(|| self.doc.source.get(editor.range.clone()).map(str::to_owned));
         Editing { annotation: self.editing_id, quote: quote.flatten(), ..editor.to_editing() }
     }
 
@@ -1203,7 +1219,7 @@ impl App {
             let source = sanitize(&reply.text);
             review.reanchor(&source);
             // The document can have changed since the save: follow the text under the editor.
-            if let Some(open) = editing.as_mut().filter(|open| !open.general) {
+            if let Some(open) = editing.as_mut().filter(|open| has_place(open)) {
                 let moved =
                     open.quote.as_deref().and_then(|quote| reanchor_quote(quote, &source, &open.range));
                 if let Some(range) = moved {
@@ -1379,8 +1395,17 @@ impl App {
         // Each key closes the action strip: a move, `esc`, a note key, and a key that opens a part.
         // The keys that end a selection open it again. The help screen only covers it.
         let strip_was_open = std::mem::take(&mut self.bar_open);
-        if self.action_of(key) == Some(Action::Help) {
-            self.bar_open = strip_was_open;
+        let file_strip = std::mem::take(&mut self.file_strip);
+        match self.action_of(key) {
+            Some(Action::Help) => {
+                self.bar_open = strip_was_open;
+                self.file_strip = file_strip;
+            }
+            // The note keys read the flag of the file strip, and clear it.
+            Some(Action::Comment | Action::LooksGood | Action::Delete | Action::Replace) => {
+                self.file_strip = file_strip && strip_was_open;
+            }
+            _ => {}
         }
         // `esc` with nothing selected and nothing focused is the top level: it quits, like `q`.
         if key.code == KeyCode::Esc && self.mode == Mode::Browse && !strip_was_open {
@@ -1432,6 +1457,7 @@ impl App {
                 Some(Action::LooksGood) => return self.add_looks_good(),
                 Some(Action::Delete) => return self.add_instant(Kind::Delete),
                 Some(Action::Replace) => return self.begin_new(Kind::Replace),
+                Some(Action::FileNote) => self.begin_file_note(),
                 Some(Action::Label) => return self.begin_label(),
                 Some(Action::Edit) => return self.note_here(false),
                 Some(Action::Remove) => return self.note_here(true),
@@ -2238,9 +2264,30 @@ impl App {
         needs
     }
 
+    /// The whole-file key: open the action strip for the whole file. Without a file on the screen,
+    /// the footer says why not.
+    fn begin_file_note(&mut self) {
+        if self.shown_file().is_some() {
+            self.bar_open = true;
+            self.file_strip = true;
+        } else {
+            self.status = Some(FILE_NOTES_ONLY.to_owned());
+        }
+    }
+
+    /// A note key or a strip item: open the editor of a new note. With the file strip, the note is
+    /// on the whole file, and a replace does nothing.
     pub(super) fn begin_new(&mut self, kind: Kind) -> Effect {
         if self.shown_id.is_none() {
             return Effect::None;
+        }
+        if std::mem::take(&mut self.file_strip) {
+            if kind == Kind::Replace {
+                return Effect::None;
+            }
+            self.editor = Some(Editor::for_file(kind));
+            self.editing_id = None;
+            return Effect::SaveDraft;
         }
         let Some(range) = self.action_range().filter(|range| !range.is_empty()) else {
             self.status = Some(self.no_range_message().to_owned());
@@ -2258,23 +2305,35 @@ impl App {
 
     /// `f` and `d`: a note without text on the current range. It is saved at once and no box opens.
     /// The strip closes and the selection ends.
+    /// With the file strip, the note is on the whole file.
     pub(super) fn add_instant(&mut self, kind: Kind) -> Effect {
         let Some(reply) = self.shown_id.clone() else { return Effect::None };
-        let Some(range) = self.action_range().filter(|range| !range.is_empty()) else {
-            self.status = Some(self.no_range_message().to_owned());
-            return Effect::None;
+        let scope = if std::mem::take(&mut self.file_strip) { Scope::File } else { Scope::Range };
+        let range = match scope {
+            Scope::File => 0..0,
+            Scope::Range => {
+                let Some(range) = self.action_range().filter(|range| !range.is_empty()) else {
+                    self.status = Some(self.no_range_message().to_owned());
+                    return Effect::None;
+                };
+                range
+            }
         };
         let review = self.reviews.entry(reply.clone()).or_default();
         if review.annotations.iter().any(|a| {
             a.sent_at.is_none()
                 && a.kind == kind
+                && a.scope == scope
                 && a.range == range
                 && a.label.is_none()
                 && a.note.is_empty()
         }) {
             self.status = Some("Already saved.".to_owned());
         } else {
-            review.add(&self.doc.source, kind, range);
+            match scope {
+                Scope::File => review.add_file(kind),
+                Scope::Range => review.add(&self.doc.source, kind, range),
+            };
             self.sent.remove(&reply);
         }
         self.bar_open = false;
@@ -2397,13 +2456,17 @@ impl App {
         } else {
             annotation.note.clone()
         };
-        self.editor = Some(Editor::with_text(
-            annotation.kind,
-            annotation.range.clone(),
-            text,
-            annotation.label.clone(),
-            false,
-        ));
+        let scope = annotation.scope;
+        self.editor = Some(Editor {
+            scope,
+            ..Editor::with_text(
+                annotation.kind,
+                annotation.range.clone(),
+                text,
+                annotation.label.clone(),
+                false,
+            )
+        });
         self.editing_id = Some(id);
         Effect::SaveDraft
     }
@@ -2472,6 +2535,7 @@ impl App {
             Some(a.id) != existing
                 && a.sent_at.is_none()
                 && a.kind == editor.kind
+                && a.scope == editor.scope
                 && a.range == editor.range
                 && a.label == editor.label
                 && same_text(a)
@@ -2487,8 +2551,11 @@ impl App {
             }
             return;
         }
-        let Editor { kind, range, text, label, .. } = editor;
-        let id = existing.unwrap_or_else(|| review.add(&self.doc.source, kind, range));
+        let Editor { kind, range, text, label, scope, .. } = editor;
+        let id = existing.unwrap_or_else(|| match scope {
+            Scope::File => review.add_file(kind),
+            Scope::Range => review.add(&self.doc.source, kind, range),
+        });
         review.update(id, |annotation: &mut Annotation| {
             annotation.label = label;
             if annotation.kind == Kind::Replace {

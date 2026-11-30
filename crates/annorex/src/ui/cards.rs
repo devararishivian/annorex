@@ -12,7 +12,7 @@ use super::app::{App, Focus};
 use super::bar::shown_rows;
 use super::hits::Hit;
 use crate::keys::Action;
-use crate::review::{Annotation, Kind};
+use crate::review::{Annotation, Kind, Scope};
 use crate::wrap::fit;
 
 /// The width of the marker margin on the right where the window has no card rail: a blank and the marker.
@@ -178,6 +178,7 @@ struct Shown {
 }
 
 /// The notes whose range has a row on the screen, in document order. Detached notes are left out.
+/// A note on the whole file comes first, at the top row.
 /// A note has the focus when the rail has the focus and its card is the focused one, else when it is
 /// at the focus of the document: on the focused block, or at the cursor in text mode.
 fn shown_notes(app: &mut App) -> Vec<Shown> {
@@ -194,8 +195,10 @@ fn shown_notes(app: &mut App) -> Vec<Shown> {
     notes
         .into_iter()
         .filter_map(|annotation| {
-            let (first, _) = shown_rows(app, &annotation.range)?;
-            let row = u16::try_from(first).ok()?;
+            let row = match annotation.scope {
+                Scope::File => 0,
+                Scope::Range => u16::try_from(shown_rows(app, &annotation.range)?.0).ok()?,
+            };
             let in_focus = focused.contains(&annotation.id);
             let active = active == Some(annotation.id);
             Some(Shown { annotation, row, in_focus, active })
@@ -214,13 +217,13 @@ pub(super) fn draw_side(frame: &mut Frame, app: &mut App, side: Side) {
 
 /// One marker in the note color in the marker margin, on the first row of each note: `◆` for the
 /// active note and `●` for the others. Where notes share a row, the first note gives the color,
-/// but the active note always wins.
+/// but the active note always wins. A note on the whole file has no marker.
 fn draw_markers(frame: &mut Frame, app: &mut App, column: Rect) {
     if column.width < MARKER_WIDTH {
         return;
     }
     let mut used = Vec::new();
-    for shown in shown_notes(app) {
+    for shown in shown_notes(app).into_iter().filter(|shown| shown.annotation.scope == Scope::Range) {
         if shown.row >= column.height || (used.contains(&shown.row) && !shown.active) {
             continue;
         }
@@ -278,7 +281,8 @@ fn draw_cards(frame: &mut Frame, app: &mut App, rail: Rect) {
             style = style.add_modifier(Modifier::DIM);
         }
         let label = annotation.label.as_ref().map_or_else(String::new, |label| format!("· {label} "));
-        let title = format!("{} {} {label}", icon(annotation.kind), word(annotation.kind));
+        let file = if annotation.scope == Scope::File { "▣ file · " } else { "" };
+        let title = format!("{file}{} {} {label}", icon(annotation.kind), word(annotation.kind));
         let (title, border_type) = if shown.active {
             (Span::styled(format!("▸ {title}"), style.add_modifier(Modifier::REVERSED)), BorderType::Thick)
         } else {
