@@ -6,7 +6,7 @@ use std::time::SystemTime;
 
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
@@ -18,6 +18,7 @@ use super::editor::MAX_ROWS;
 use super::focus::{Mode, View};
 use super::hits::Hit;
 use super::modal;
+use super::theme::{BOLD, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED};
 use crate::agent::Agent;
 use crate::doc::{Doc, DocKind, DocSpan, SpanStyle};
 use crate::files::TREE_LIMIT;
@@ -344,7 +345,7 @@ const HELP_OTHER: &[Action] = &[Action::Find, Action::FindNext, Action::FindPrev
 
 /// The lines of one help column: a bold title, then one line for each key.
 fn help_column(app: &App, groups: &[(&str, &[Action])]) -> Vec<Line<'static>> {
-    let bold = Style::new().add_modifier(Modifier::BOLD);
+    let bold = BOLD;
     let mut lines = Vec::new();
     for (index, (title, actions)) in groups.iter().enumerate() {
         if index > 0 {
@@ -369,7 +370,7 @@ fn draw_help(frame: &mut Frame, area: Rect, app: &mut App) {
     let mut left = help_column(app, &[("Move", HELP_MOVE), ("Select and annotate", HELP_NOTE)]);
     // `enter` is not a key of the config, so it has a fixed line: the first one of its group, after the
     // title and the blank line that end the group before it.
-    let bold = Style::new().add_modifier(Modifier::BOLD);
+    let bold = BOLD;
     let enter =
         Line::from(vec![Span::styled(format!("{:>7}  ", "enter"), bold), Span::raw("show the action bar")]);
     left.insert((HELP_MOVE.len() + 3).min(left.len()), enter);
@@ -430,7 +431,7 @@ fn draw_header(
     lefts: &[String],
     button: Option<(String, Style)>,
 ) {
-    let bold = Style::new().add_modifier(Modifier::BOLD);
+    let bold = BOLD;
     let shortest = lefts.last().cloned().unwrap_or_default();
     let Some((label, style)) = button.filter(|(label, _)| text_width(label) + 11 <= area.width) else {
         frame.render_widget(Paragraph::new(Line::styled(fit(&shortest, area.width), bold)), area);
@@ -459,8 +460,8 @@ fn clock(at: &str, zone: &jiff::tz::TimeZone) -> String {
 /// The send button: `[ Send N → AGENT ▸ ]`, with the effect of a message while the agent works, or
 /// `[ Sent HH:MM ]` after a send. Dim with no notes, and when the agent shows a dialog.
 fn send_button(app: &App) -> (String, Style) {
-    let bold = Style::new().add_modifier(Modifier::BOLD);
-    let dim = Style::new().add_modifier(Modifier::DIM);
+    let bold = BOLD;
+    let dim = DIM;
     if let Some(at) = app.shown_sent() {
         return (format!("[ Sent {} ]", clock(at, &app.zone)), bold);
     }
@@ -570,7 +571,7 @@ fn draw_hint_row(
     let hints_width: u16 = hints.iter().map(|(_, text)| text_width(text)).sum::<u16>()
         + gap * u16::try_from(hints.len().saturating_sub(1)).unwrap_or(0);
     let left = fit(&left, area.width.saturating_sub(hints_width + u16::from(hints_width > 0) * 2));
-    let dim = Style::new().add_modifier(Modifier::DIM);
+    let dim = DIM;
     let filler = usize::from(area.width.saturating_sub(text_width(&left) + hints_width));
     let mut spans = vec![Span::styled(left, left_style), Span::raw(" ".repeat(filler))];
     let mut x = area.right().saturating_sub(hints_width);
@@ -803,7 +804,7 @@ fn footer_left(app: &App, tree_shown: bool, screen: Rect) -> Option<(String, Sty
     if !matches!(app.screen, Screen::Viewer) {
         return None;
     }
-    let bold = Style::new().add_modifier(Modifier::BOLD);
+    let bold = BOLD;
     // The question box shows the question when the screen is large enough for it.
     let question = app
         .confirm
@@ -823,7 +824,7 @@ fn footer_left(app: &App, tree_shown: bool, screen: Rect) -> Option<(String, Sty
         });
     Some(match message {
         Some(message) => (message, bold),
-        None => (doc_status(app), Style::new().add_modifier(Modifier::DIM)),
+        None => (doc_status(app), DIM),
     })
 }
 
@@ -836,7 +837,7 @@ fn draw_no_document(frame: &mut Frame, app: &App, area: Rect) {
     let text =
         format!("Open a file from the tree ({}), or find one ({}).", "enter", keys.label(Action::FindFile));
     let row = Rect::new(area.x, area.y + area.height / 2, area.width, 1);
-    let style = Style::new().add_modifier(Modifier::DIM);
+    let style = DIM;
     frame
         .render_widget(Paragraph::new(fit(&text, area.width)).style(style).alignment(Alignment::Center), row);
 }
@@ -908,11 +909,7 @@ fn draw_doc(frame: &mut Frame, app: &mut App, area: Rect, fill_width: u16) {
         .enumerate()
         .map(|(offset, row)| {
             let matches = row_matches(&mut group, rows, top_row + offset, query.as_deref());
-            let number_style = if !block_mode && row.doc_line == cursor_line {
-                Style::new().add_modifier(Modifier::REVERSED)
-            } else {
-                Style::new().add_modifier(Modifier::DIM)
-            };
+            let number_style = if !block_mode && row.doc_line == cursor_line { REVERSED } else { DIM };
             let number = match app.doc.lines.get(row.doc_line) {
                 Some(line) if row.first && !line.is_blank() => line.line.to_string(),
                 _ => String::new(),
@@ -965,7 +962,7 @@ fn margin_and_gutter(doc: &Doc, area: Rect) -> (u16, u16) {
 /// note under the row, else blanks.
 fn margin_span(in_focus: bool, note: Option<Kind>, margin: u16) -> Span<'static> {
     if margin > 0 && (in_focus || note.is_some()) {
-        let color = if in_focus { Color::Cyan } else { note.map_or(Color::Cyan, kind_color) };
+        let color = if in_focus { FOCUS } else { note.map_or(FOCUS, kind_color) };
         Span::styled("\u{258d}", Style::new().fg(color))
     } else {
         Span::raw(" ".repeat(usize::from(margin)))
@@ -975,7 +972,7 @@ fn margin_span(in_focus: bool, note: Option<Kind>, margin: u16) -> Span<'static>
 /// Give the rows of the focused block the focus background over the whole width, also the blank
 /// rows inside the block. `inside` tells for each row on the screen if it is in the block.
 fn fill_focus(frame: &mut Frame, area: Rect, inside: impl Iterator<Item = bool>) {
-    let fill = Style::new().bg(Color::DarkGray);
+    let fill = Style::new().bg(FILL);
     for (offset, inside) in inside.enumerate() {
         if inside {
             let y = area.y + u16::try_from(offset).unwrap_or(0);
@@ -1025,7 +1022,7 @@ fn push_doc_hits(app: &mut App, area: Rect, top_row: usize, left: u16) {
 fn style_of(style: SpanStyle) -> Style {
     let mut out = Style::new();
     if let Some(level) = style.heading {
-        out = out.fg(Color::Cyan).add_modifier(Modifier::BOLD);
+        out = out.fg(FOCUS).add_modifier(Modifier::BOLD);
         if level == 1 {
             out = out.add_modifier(Modifier::UNDERLINED);
         }
@@ -1037,13 +1034,13 @@ fn style_of(style: SpanStyle) -> Style {
         out = out.add_modifier(Modifier::ITALIC);
     }
     if style.code || style.code_block {
-        out = out.fg(Color::Yellow);
+        out = out.fg(CODE);
     }
     if style.strike {
         out = out.add_modifier(Modifier::CROSSED_OUT);
     }
     if style.link {
-        out = out.fg(Color::Blue).add_modifier(Modifier::UNDERLINED);
+        out = out.fg(LINK).add_modifier(Modifier::UNDERLINED);
     }
     if style.quote || style.rule {
         out = out.add_modifier(Modifier::DIM);
@@ -1168,7 +1165,7 @@ fn row_spans(
     cursor: Option<usize>,
     marks: &Marks,
 ) -> Vec<Span<'static>> {
-    let highlight = Style::new().fg(Color::Black).bg(Color::Yellow);
+    let highlight = MATCH;
     let mut out = Vec::new();
     let mut position = 0;
     for DocSpan { text, style, .. } in &row.spans {
@@ -1235,17 +1232,13 @@ fn draw_list(
 ) -> (usize, u16) {
     let mut lines: Vec<Line<'static>> = Vec::new();
     if let Some(header) = header {
-        lines.push(Line::styled(fit(&header, inner.width), Style::new().add_modifier(Modifier::BOLD)));
+        lines.push(Line::styled(fit(&header, inner.width), BOLD));
     }
     let first_y = inner.y + u16::try_from(lines.len()).unwrap_or(0);
     let height = usize::from(inner.height).saturating_sub(lines.len());
     let offset = list_top(wanted, cursor, rows.len(), height);
     for (index, text) in rows.iter().enumerate().skip(offset).take(height) {
-        let style = if marked && index == cursor {
-            Style::new().add_modifier(Modifier::REVERSED)
-        } else {
-            Style::new()
-        };
+        let style = if marked && index == cursor { REVERSED } else { Style::new() };
         lines.push(Line::styled(fit(text, inner.width), style));
     }
     frame.render_widget(Paragraph::new(lines), inner);
@@ -1330,7 +1323,7 @@ fn draw_tree(frame: &mut Frame, app: &mut App, area: Rect, borders: Borders) {
         let note = if header.is_some() { "no match" } else { "no files" };
         let mut lines = Vec::new();
         if let Some(header) = header {
-            lines.push(Line::styled(fit(&header, inner.width), Style::new().add_modifier(Modifier::BOLD)));
+            lines.push(Line::styled(fit(&header, inner.width), BOLD));
         }
         lines.push(Line::raw(fit(note, inner.width)));
         frame.render_widget(Paragraph::new(lines), inner);
@@ -1362,10 +1355,7 @@ fn draw_finder(frame: &mut Frame, app: &mut App, area: Rect) {
     let header = Some(format!("> {}", app.finder.query));
     if rows.is_empty() {
         let lines = vec![
-            Line::styled(
-                fit(&format!("> {}", app.finder.query), inner.width),
-                Style::new().add_modifier(Modifier::BOLD),
-            ),
+            Line::styled(fit(&format!("> {}", app.finder.query), inner.width), BOLD),
             Line::raw(fit(if app.tree.is_loaded() { "no match" } else { "Scanning…" }, inner.width)),
         ];
         frame.render_widget(Paragraph::new(lines), inner);
@@ -1434,9 +1424,9 @@ fn draw_reply_list(frame: &mut Frame, app: &mut App, area: Rect) {
                 format!("{marker} {:>2}{dot}{time} {}", index + 1, reply.first_line())
             };
             let style = if index == app.panel_index && app.focus == Focus::Box {
-                Style::new().add_modifier(Modifier::REVERSED)
+                REVERSED
             } else if index == app.selected {
-                Style::new().add_modifier(Modifier::BOLD)
+                BOLD
             } else {
                 Style::new()
             };
@@ -1528,8 +1518,8 @@ fn draw_editor(frame: &mut Frame, app: &mut App, area: Rect) {
     let rows = super::editor::rows(&editor.text, width);
     let (caret_row, _) = editor.caret(width);
     let top = editor.first_row(rows.len(), caret_row);
-    let dim = Style::new().add_modifier(Modifier::DIM);
-    let caret = Style::new().add_modifier(Modifier::REVERSED);
+    let dim = DIM;
+    let caret = REVERSED;
     let mut lines: Vec<Line> = rows
         .iter()
         .enumerate()
@@ -1630,7 +1620,7 @@ fn draw_editor_buttons(frame: &mut Frame, app: &mut App, rect: Rect) {
     let cancel_x = rect.right() - 2 - cancel;
     let save_x = cancel_x - 1 - save;
     let buffer = frame.buffer_mut();
-    buffer.set_string(save_x, y, SAVE, Style::new().add_modifier(Modifier::BOLD));
+    buffer.set_string(save_x, y, SAVE, BOLD);
     buffer.set_string(cancel_x, y, CANCEL, Style::new());
     app.hits.push(Rect::new(save_x, y, save, 1), Hit::EditorSave);
     app.hits.push(Rect::new(cancel_x, y, cancel, 1), Hit::EditorCancel);
@@ -1662,8 +1652,7 @@ fn draw_picker(frame: &mut Frame, app: &mut App, area: Rect, candidates: &[Candi
     for (position, candidate) in candidates.iter().enumerate().skip(offset).take(rows) {
         let marker = if position == index { "▸" } else { " " };
         let text = format!("{marker} {} · {}", age(now, candidate.updated), candidate.last_line);
-        let style =
-            if position == index { Style::new().add_modifier(Modifier::REVERSED) } else { Style::new() };
+        let style = if position == index { REVERSED } else { Style::new() };
         lines.push(Line::styled(fit(&text, area.width), style));
     }
     frame.render_widget(Paragraph::new(lines), area);

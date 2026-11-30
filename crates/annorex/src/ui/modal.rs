@@ -4,7 +4,7 @@
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Padding, Paragraph};
 use unicode_width::UnicodeWidthStr;
@@ -13,6 +13,7 @@ use super::app::{App, Confirm};
 use super::cards::{word, wrap_text};
 use super::draw::centered_box;
 use super::hits::Hit;
+use super::theme::{BOLD, DANGER, WARN};
 use crate::review::Review;
 
 /// The smallest area that shows the box. A smaller area keeps the question in the footer.
@@ -154,13 +155,13 @@ pub(super) fn draw_question(frame: &mut Frame, app: &mut App, area: Rect) -> boo
     }
     let rect = centered_box(area, width, height);
     frame.render_widget(Clear, rect);
-    let color = if question.danger { Color::Red } else { Color::Yellow };
+    let color = if question.danger { DANGER } else { WARN };
     let block = Block::new()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .padding(Padding::horizontal(1))
         .border_style(Style::new().fg(color))
-        .title(Span::styled(format!(" {} ", question.title), Style::new().add_modifier(Modifier::BOLD)));
+        .title(Span::styled(format!(" {} ", question.title), BOLD));
     let inner = block.inner(rect);
     frame.render_widget(block, rect);
     app.hits.push(rect, Hit::BoxInside);
@@ -168,7 +169,7 @@ pub(super) fn draw_question(frame: &mut Frame, app: &mut App, area: Rect) -> boo
     let button_top = inner.bottom().saturating_sub(button_count).max(inner.y);
     let text = Rect::new(inner.x, inner.y, inner.width, button_top - inner.y);
     frame.render_widget(Paragraph::new(body.into_iter().map(Line::from).collect::<Vec<_>>()), text);
-    let bold = Style::new().add_modifier(Modifier::BOLD);
+    let bold = BOLD;
     for (index, row) in rows.iter().enumerate() {
         let y = button_top + u16::try_from(index).unwrap_or(u16::MAX);
         if y >= inner.bottom() {

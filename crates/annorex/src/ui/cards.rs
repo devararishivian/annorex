@@ -3,7 +3,7 @@
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
@@ -11,6 +11,8 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 use super::app::{App, Focus};
 use super::bar::shown_rows;
 use super::hits::Hit;
+pub(super) use super::theme::kind_color;
+use super::theme::{DANGER, DIM, REPLACE};
 use crate::keys::Action;
 use crate::review::{Annotation, Kind, Scope};
 use crate::wrap::fit;
@@ -44,16 +46,6 @@ pub(super) fn split_markers(area: Rect) -> (Rect, Side) {
     }
 }
 
-/// The color of a note type.
-pub(super) fn kind_color(kind: Kind) -> Color {
-    match kind {
-        Kind::LooksGood => Color::Green,
-        Kind::Comment => Color::Yellow,
-        Kind::Delete => Color::Red,
-        Kind::Replace => Color::Magenta,
-    }
-}
-
 /// The style of the text under a note of this type. Looks good and comment keep the text color and
 /// add an underline in the color of the type. There is no background fill.
 pub(super) fn range_style(kind: Kind) -> Style {
@@ -61,8 +53,8 @@ pub(super) fn range_style(kind: Kind) -> Style {
         Kind::LooksGood | Kind::Comment => {
             Style::new().add_modifier(Modifier::UNDERLINED).underline_color(kind_color(kind))
         }
-        Kind::Delete => Style::new().fg(Color::Red).add_modifier(Modifier::CROSSED_OUT),
-        Kind::Replace => Style::new().fg(Color::Magenta).add_modifier(Modifier::CROSSED_OUT),
+        Kind::Delete => Style::new().fg(DANGER).add_modifier(Modifier::CROSSED_OUT),
+        Kind::Replace => Style::new().fg(REPLACE).add_modifier(Modifier::CROSSED_OUT),
     }
 }
 
@@ -290,7 +282,7 @@ fn draw_cards(frame: &mut Frame, app: &mut App, rail: Rect) {
         };
         let block =
             Block::new().borders(Borders::ALL).border_type(border_type).border_style(style).title(title);
-        let body_style = if dim { Style::new().add_modifier(Modifier::DIM) } else { Style::new() };
+        let body_style = if dim { DIM } else { Style::new() };
         let lines: Vec<Line<'static>> =
             body.iter().map(|row| Line::styled(format!(" {row}"), body_style)).collect();
         frame.render_widget(Clear, rect);
@@ -342,14 +334,8 @@ mod tests {
 
     #[test]
     fn delete_and_replace_styles_do_not_change() {
-        assert_eq!(
-            range_style(Kind::Delete),
-            Style::new().fg(Color::Red).add_modifier(Modifier::CROSSED_OUT)
-        );
-        assert_eq!(
-            range_style(Kind::Replace),
-            Style::new().fg(Color::Magenta).add_modifier(Modifier::CROSSED_OUT)
-        );
+        assert_eq!(range_style(Kind::Delete), Style::new().fg(DANGER).add_modifier(Modifier::CROSSED_OUT));
+        assert_eq!(range_style(Kind::Replace), Style::new().fg(REPLACE).add_modifier(Modifier::CROSSED_OUT));
     }
 
     #[test]

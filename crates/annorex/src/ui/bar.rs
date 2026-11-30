@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Clear;
 use unicode_width::UnicodeWidthStr;
@@ -14,6 +14,7 @@ use unicode_width::UnicodeWidthStr;
 use super::app::{App, Focus};
 use super::cards::{icon, kind_color};
 use super::hits::Hit;
+use super::theme::STRIP;
 use crate::keys::Action;
 use crate::review::Kind;
 
@@ -27,9 +28,6 @@ const ITEMS: [(Action, Kind, &str); 4] = [
 
 /// The label at the start of the strip for the whole file.
 const FILE_LABEL: &str = "whole file";
-
-/// The color of the strip.
-const STRIP: Color = Color::Indexed(238);
 
 /// The half blocks that end the strip on the left and on the right.
 const LEFT_CAP: &str = "\u{2590}";

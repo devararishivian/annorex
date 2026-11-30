@@ -9,6 +9,7 @@ mod focus;
 mod hits;
 mod modal;
 mod mouse;
+mod theme;
 mod tree;
 
 pub use app::{AgentState, App, Effect, ReplySource, Screen, StartView, file_id};
