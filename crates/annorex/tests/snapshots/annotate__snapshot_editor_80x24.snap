@@ -4,9 +4,9 @@ expression: "render(&mut app, 80, 24)"
 ---
 Annorex · last reply · Claude Code (idle) · reply 1/1                 [ Send ▸ ]
  We change the login page.
- ┌ Comment · line 1 ─────────────────────────────────────────────────────────┐
+ ╭ Comment · line 1 ─────────────────────────────────────────────────────────╮
  │Which page?                                                                │
- └─────────────────────────────────────────────────────────── save ─ cancel ─┘
+ ╰─────────────────────────────────────────────────────────── save ─ cancel ─╯
 
 
 

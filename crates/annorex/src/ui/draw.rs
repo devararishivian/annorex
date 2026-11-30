@@ -8,7 +8,7 @@ use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use super::app::{App, BoxView, Confirm, Docked, Focus, ReplySource, Screen, StartView, match_ranges};
@@ -269,7 +269,11 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
                 None,
             );
             let rect = open_box(frame, app, area, body, candidates.len() + 2);
-            let block = Block::new().borders(Borders::ALL).title(" Sessions ");
+            let block = Block::new()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(focus_border(true))
+                .title(Span::styled(" Sessions ", BOLD));
             let inner = block.inner(rect);
             frame.render_widget(block, rect);
             draw_picker(frame, app, inner, &candidates, app.picker_index);
@@ -387,7 +391,11 @@ fn draw_help(frame: &mut Frame, area: Rect, app: &mut App) {
     frame.render_widget(Clear, rect);
     app.hits.push(area, Hit::BoxOutside);
     app.hits.push(rect, Hit::BoxInside);
-    let block = Block::default().borders(Borders::ALL).title(" Keys ").title_bottom(" any key closes ");
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .title(Span::styled(" Keys ", BOLD))
+        .title_bottom(" any key closes ");
     let inner = block.inner(rect);
     frame.render_widget(block, rect);
     if two {
@@ -558,6 +566,19 @@ fn draw_footer(
     }
 }
 
+/// The length in bytes of the key at the start of a hint: the first word, and the single characters
+/// that follow it (`a b c d note`).
+fn key_len(text: &str) -> usize {
+    let mut end = 0;
+    for (index, word) in text.split(' ').enumerate() {
+        if index > 0 && word.chars().count() != 1 {
+            break;
+        }
+        end += word.len() + usize::from(index > 0);
+    }
+    end.min(text.len())
+}
+
 /// One row of the footer: the left text, then the hints at the right end.
 fn draw_hint_row(
     frame: &mut Frame,
@@ -585,7 +606,10 @@ fn draw_hint_row(
             app.hits.push(Rect::new(x, area.y, width, 1), Hit::Hint(action));
         }
         x += width;
-        spans.push(Span::styled(text, dim));
+        // The key is bold and the word is normal.
+        let (key, word) = text.split_at(key_len(&text));
+        spans.push(Span::styled(key.to_owned(), BOLD));
+        spans.push(Span::raw(word.to_owned()));
     }
     frame.render_widget(Paragraph::new(Line::from(spans)), area);
 }
@@ -1279,8 +1303,16 @@ fn file_name(path: &Path) -> String {
     path.file_name().map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
 
+/// The border style of a part: the focus color when it has the focus.
+fn focus_border(focused: bool) -> Style {
+    if focused { Style::new().fg(FOCUS) } else { Style::new() }
+}
+
 fn draw_tree(frame: &mut Frame, app: &mut App, area: Rect, borders: Borders) {
-    let block = Block::new().borders(borders).title(" Tree ");
+    let block = Block::new()
+        .borders(borders)
+        .border_style(focus_border(app.focus == Focus::Tree))
+        .title(Span::styled(" Tree ", BOLD));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.width == 0 || inner.height == 0 {
@@ -1338,7 +1370,11 @@ fn draw_tree(frame: &mut Frame, app: &mut App, area: Rect, borders: Borders) {
 }
 
 fn draw_finder(frame: &mut Frame, app: &mut App, area: Rect) {
-    let block = Block::new().borders(Borders::ALL).title(" Find file ");
+    let block = Block::new()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(focus_border(true))
+        .title(Span::styled(" Find file ", BOLD));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.width == 0 || inner.height == 0 {
@@ -1374,7 +1410,11 @@ fn draw_reply_list(frame: &mut Frame, app: &mut App, area: Rect) {
         (true, false) => " Files ",
         (true, true) => " Documents ",
     };
-    let block = Block::new().borders(Borders::ALL).title(title);
+    let block = Block::new()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(focus_border(true))
+        .title(Span::styled(title, BOLD));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.width == 0 || inner.height == 0 {
@@ -1449,7 +1489,10 @@ fn kind_word(kind: Kind) -> &'static str {
 }
 
 fn draw_annotation_list(frame: &mut Frame, app: &mut App, area: Rect, borders: Borders) {
-    let block = Block::new().borders(borders).title(" Annotations ");
+    let block = Block::new()
+        .borders(borders)
+        .border_style(focus_border(app.focus == Focus::Rail))
+        .title(Span::styled(" Annotations ", BOLD));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.width == 0 || inner.height == 0 {
@@ -1584,7 +1627,11 @@ fn draw_editor(frame: &mut Frame, app: &mut App, area: Rect) {
     };
     frame.render_widget(Clear, rect);
     app.hits.push(rect, Hit::Editor);
-    let block = Block::new().borders(Borders::ALL).title(title);
+    let block = Block::new()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(focus_border(true))
+        .title(Span::styled(title, BOLD));
     frame.render_widget(Paragraph::new(lines).block(block), rect);
     draw_editor_buttons(frame, app, rect);
 }

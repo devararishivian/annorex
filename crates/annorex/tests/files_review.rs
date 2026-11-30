@@ -1087,15 +1087,15 @@ fn a_opens_the_list_at_110_columns() {
     assert!(!screen.contains(" e edit ─"), "no card rail at 110: {screen}");
 }
 
-/// The box whose top border starts with `┌` and `title`: column, row, width, height.
+/// The box whose top border starts with `╭` and `title`: column, row, width, height.
 fn box_of(screen: &str, title: &str) -> (usize, usize, usize, usize) {
     let lines: Vec<Vec<char>> = screen.lines().map(|line| line.chars().collect()).collect();
-    let needle: Vec<char> = format!("┌{title}").chars().collect();
+    let needle: Vec<char> = format!("╭{title}").chars().collect();
     for (y, line) in lines.iter().enumerate() {
         if let Some(x) = line.windows(needle.len()).position(|w| w == needle.as_slice()) {
-            let right = line.iter().skip(x).position(|&c| c == '┐').expect("right corner") + x;
+            let right = line.iter().skip(x).position(|&c| c == '╮').expect("right corner") + x;
             let bottom =
-                (y..lines.len()).find(|&row| lines[row].get(x) == Some(&'└')).expect("bottom corner");
+                (y..lines.len()).find(|&row| lines[row].get(x) == Some(&'╰')).expect("bottom corner");
             return (x, y, right - x + 1, bottom - y + 1);
         }
     }
@@ -1566,4 +1566,118 @@ fn the_quit_question_with_a_save_error_has_no_keep_button() {
     assert!(screen.contains("[s]") && screen.contains("[d]") && screen.contains("[esc]"), "{screen}");
     assert!(!screen.contains("[k]"), "{screen}");
     assert_eq!(press_key(&mut app, KeyCode::Char('k'), KeyModifiers::NONE), Effect::None);
+}
+
+/// The buffer of a render, to read the style of each cell.
+fn paint(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("terminal");
+    terminal.draw(|frame| draw(frame, app)).expect("draw");
+    terminal.backend().buffer().clone()
+}
+
+/// The first cell on `row` of the render whose text starts with `text`.
+fn find_cell(screen: &str, text: &str) -> (u16, u16) {
+    for (y, row) in screen.lines().enumerate() {
+        if let Some(byte) = row.find(text) {
+            let x = u16::try_from(row[..byte].width()).expect("x");
+            return (x, u16::try_from(y).expect("y"));
+        }
+    }
+    panic!("{text:?} not on the screen:\n{screen}");
+}
+
+fn corner(app: &mut App, width: u16, height: u16, title: &str) -> String {
+    let screen = render(app, width, height);
+    let (x, y) = find_cell(&screen, title);
+    paint(app, width, height).cell((x - 2, y)).expect("cell").symbol().to_owned()
+}
+
+#[test]
+fn floating_boxes_have_rounded_corners() {
+    let (_dir, mut app) = tree_app(&Config::default());
+    ctrl(&mut app, 'p');
+    assert_eq!(corner(&mut app, 80, 24, "Find file"), "╭", "the finder");
+    press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    press(&mut app, "?");
+    assert_eq!(corner(&mut app, 100, 40, "Keys"), "╭", "the help screen");
+    press(&mut app, "x");
+    let (_dir, mut app) = last_app();
+    app.set_replies(
+        (0..2).map(|n| Reply { id: format!("r{n}"), text: "text\n".to_owned(), at: None }).collect(),
+    );
+    press(&mut app, "p");
+    assert_eq!(corner(&mut app, 80, 24, "Documents"), "╭", "the reply list");
+    press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    press(&mut app, "jc");
+    assert_eq!(corner(&mut app, 80, 24, "Comment"), "╭", "the note editor");
+}
+
+#[test]
+fn docked_parts_keep_plain_borders() {
+    let (_dir, mut app) = tree_app(&Config::default());
+    press(&mut app, "T");
+    let screen = render(&mut app, 120, 40);
+    let (x, y) = find_cell(&screen, "Tree");
+    let buffer = paint(&mut app, 120, 40);
+    let mut border = 0;
+    for column in x..120 {
+        if buffer.cell((column, y + 2)).expect("cell").symbol() == "│" {
+            border += 1;
+        }
+    }
+    assert!(border > 0, "the tree border is a plain line:\n{screen}");
+    assert!(!screen.lines().any(|row| row.contains('╭') && row.contains("Tree")), "{screen}");
+}
+
+#[test]
+fn the_part_with_the_focus_has_a_focus_border() {
+    let (_dir, mut app) = tree_app(&Config::default());
+    press(&mut app, "T");
+    let screen = render(&mut app, 120, 40);
+    let (_, y) = find_cell(&screen, "Tree");
+    let border_x = |buffer: &ratatui::buffer::Buffer| {
+        (0..120u16)
+            .find(|x| buffer.cell((*x, y + 2)).is_some_and(|cell| cell.symbol() == "│"))
+            .expect("border")
+    };
+    let focused = paint(&mut app, 120, 40);
+    let x = border_x(&focused);
+    assert_eq!(focused.cell((x, y + 2)).expect("cell").fg, ratatui::style::Color::Cyan, "tree focused");
+    press_key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
+    let away = paint(&mut app, 120, 40);
+    assert_eq!(app.shown_file(), None);
+    assert_ne!(away.cell((x, y + 2)).expect("cell").fg, ratatui::style::Color::Cyan, "tree not focused");
+}
+
+#[test]
+fn panel_titles_are_bold() {
+    use ratatui::style::Modifier;
+    let (_dir, mut app) = tree_app(&Config::default());
+    press(&mut app, "T");
+    let screen = render(&mut app, 120, 40);
+    let (x, y) = find_cell(&screen, "Tree");
+    assert!(paint(&mut app, 120, 40).cell((x, y)).expect("cell").modifier.contains(Modifier::BOLD));
+    ctrl(&mut app, 'p');
+    let screen = render(&mut app, 120, 40);
+    let (x, y) = find_cell(&screen, "Find file");
+    assert!(paint(&mut app, 120, 40).cell((x, y)).expect("cell").modifier.contains(Modifier::BOLD));
+    press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    press(&mut app, "?");
+    let screen = render(&mut app, 120, 40);
+    let (x, y) = find_cell(&screen, "Keys");
+    assert!(paint(&mut app, 120, 40).cell((x, y)).expect("cell").modifier.contains(Modifier::BOLD));
+}
+
+#[test]
+fn footer_hint_keys_are_bold_and_words_are_not() {
+    use ratatui::style::Modifier;
+    let (_dir, mut app) = last_app();
+    let screen = render(&mut app, 120, 20);
+    let footer_row = u16::try_from(screen.lines().count() - 1).expect("row");
+    let row = footer(&screen).to_owned();
+    let byte = row.find("? help").expect("hint");
+    let x = u16::try_from(row[..byte].width()).expect("x");
+    let buffer = paint(&mut app, 120, 20);
+    assert!(buffer.cell((x, footer_row)).expect("cell").modifier.contains(Modifier::BOLD), "the key");
+    assert!(!buffer.cell((x + 2, footer_row)).expect("cell").modifier.contains(Modifier::BOLD), "the word");
 }

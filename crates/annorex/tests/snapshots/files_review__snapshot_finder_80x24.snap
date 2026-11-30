@@ -4,7 +4,7 @@ expression: "render(&mut app, 80, 24)"
 ---
 Annorex · files · Claude Code (idle) · no file open                   [ Send ▸ ]
 
-  ┌ Find file ───────────────────────────────────────────────────────────────┐
+  ╭ Find file ───────────────────────────────────────────────────────────────╮
   │> rs                                                                      │
   │  src/lib.rs                                                              │
   │  src/main.rs                                                             │
@@ -23,6 +23,6 @@ Annorex · files · Claude Code (idle) · no file open                   [ Send 
   │                                                                          │
   │                                                                          │
   │                                                                          │
-  └──────────────────────────────────────────────────────────────────────────┘
+  ╰──────────────────────────────────────────────────────────────────────────╯
 
                     type to filter · enter open · ctrl+n/ctrl+p move · esc close

@@ -240,7 +240,7 @@ fn thirty_rows() -> String {
 fn box_rows(screen: &str) -> (usize, usize) {
     let top = screen
         .lines()
-        .position(|line| line.contains('┌') && line.contains("Comment"))
+        .position(|line| line.contains('╭') && line.contains("Comment"))
         .unwrap_or_else(|| panic!("no box in\n{screen}"));
     (top, row_of(screen, " save "))
 }
@@ -1230,7 +1230,7 @@ fn many_paragraphs() -> String {
 fn editor_rows(screen: &str) -> (usize, usize) {
     let top = screen
         .lines()
-        .position(|line| line.contains('┌') && line.contains("Comment"))
+        .position(|line| line.contains('╭') && line.contains("Comment"))
         .unwrap_or_else(|| panic!("no editor in\n{screen}"));
     let bottom = row_of(screen, " save ");
     (top, bottom)
@@ -1245,7 +1245,7 @@ fn the_editor_opens_below_the_block_or_above_at_the_bottom() {
     assert_eq!(top, row_of(&screen, "paragraph 2") + 1, "below the block:\n{screen}");
     assert!(screen.lines().nth(bottom).is_some_and(|line| line.contains(" cancel ")), "{screen}");
     let box_line = screen.lines().nth(top).expect("top");
-    assert!(box_line.starts_with(" ┌"), "the box starts at the text column: {box_line:?}");
+    assert!(box_line.starts_with(" ╭"), "the box starts at the text column: {box_line:?}");
     press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     press(&mut app, "Gc");
     let screen = render(&mut app, 80, 24);

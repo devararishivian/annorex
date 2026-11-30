@@ -618,10 +618,10 @@ fn the_session_picker_is_a_centered_box() {
     let screen = render(&mut app, 80, 24);
     let lines: Vec<Vec<char>> = screen.lines().map(|line| line.chars().collect()).collect();
     let y =
-        lines.iter().position(|line| line.iter().collect::<String>().contains("┌ Sessions")).expect("box");
-    let x = lines[y].iter().position(|&c| c == '┌').expect("corner");
-    let right = lines[y].iter().position(|&c| c == '┐').expect("corner");
-    let bottom = (y..lines.len()).find(|&row| lines[row].get(x) == Some(&'└')).expect("bottom");
+        lines.iter().position(|line| line.iter().collect::<String>().contains("╭ Sessions")).expect("box");
+    let x = lines[y].iter().position(|&c| c == '╭').expect("corner");
+    let right = lines[y].iter().position(|&c| c == '╮').expect("corner");
+    let bottom = (y..lines.len()).find(|&row| lines[row].get(x) == Some(&'╰')).expect("bottom");
     assert!(x.abs_diff(80 - right - 1) <= 1, "{screen}");
     assert!((y - 1).abs_diff(23 - bottom - 1) <= 1, "{screen}");
     assert!(screen.contains("▸ updated just now · a"), "{screen}");
