@@ -1680,4 +1680,47 @@ fn footer_hint_keys_are_bold_and_words_are_not() {
     let buffer = paint(&mut app, 120, 20);
     assert!(buffer.cell((x, footer_row)).expect("cell").modifier.contains(Modifier::BOLD), "the key");
     assert!(!buffer.cell((x + 2, footer_row)).expect("cell").modifier.contains(Modifier::BOLD), "the word");
+    let (_dir, mut finder) = tree_app(&Config::default());
+    ctrl(&mut finder, 'p');
+    assert!(!footer_bold(&mut finder, 120, 20, "type to filter", 0), "a hint with no key has no bold");
+}
+
+/// True when the cell `offset` columns after the start of `text` in the footer is bold.
+fn footer_bold(app: &mut App, width: u16, height: u16, text: &str, offset: u16) -> bool {
+    let screen = render(app, width, height);
+    let rows: Vec<&str> = screen.lines().collect();
+    let (y, at) = (0..rows.len())
+        .rev()
+        .take(3)
+        .find_map(|y| rows[y].find(text).map(|at| (y, at)))
+        .unwrap_or_else(|| panic!("{text:?} is not in the footer:\n{screen}"));
+    let x = u16::try_from(rows[y][..at].width()).expect("x") + offset;
+    let buffer = paint(app, width, height);
+    let cell = buffer.cell((x, u16::try_from(y).expect("y"))).expect("cell");
+    cell.modifier.contains(ratatui::style::Modifier::BOLD)
+}
+
+#[test]
+fn a_footer_hint_without_a_key_has_no_bold() {
+    let (_dir, mut app) = tree_app(&Config::default());
+    ctrl(&mut app, 'p');
+    assert!(!footer_bold(&mut app, 120, 40, "type to filter", 0), "`type` is not a key");
+    assert!(footer_bold(&mut app, 120, 40, "enter open", 0), "the key");
+    assert!(!footer_bold(&mut app, 120, 40, "enter open", 6), "the word");
+}
+
+#[test]
+fn a_rebound_key_of_many_characters_in_a_hint_is_bold() {
+    let dir = tempfile::tempdir().expect("dir");
+    let file = dir.path().join("config.toml");
+    std::fs::write(&file, "[keys]\ncomment = \"ctrl+k\"\n").expect("config");
+    let config = Config::load(&file).expect("config");
+    let mut app = App::new(state(), Screen::Viewer, Vec::new(), &config).with_root(PathBuf::from("/work"));
+    app.open_file(loaded("a.md", "# Title\n\nalpha text\n"));
+    press(&mut app, "j");
+    let hint = "f ctrl+k d s note";
+    assert!(footer_bold(&mut app, 120, 40, hint, 2), "`ctrl+k` is bold");
+    assert!(footer_bold(&mut app, 120, 40, hint, 7), "the end of `ctrl+k` is bold");
+    assert!(footer_bold(&mut app, 120, 40, hint, 11), "`s` is bold");
+    assert!(!footer_bold(&mut app, 120, 40, hint, 13), "`note` is not bold");
 }

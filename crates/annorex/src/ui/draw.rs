@@ -30,7 +30,26 @@ use crate::safety::Safety;
 use crate::wrap::{VisualLine, fit, gutter_width};
 
 /// One hint of the footer: the action that a click does, when there is one, and the text.
-pub(super) type Hint = (Option<Action>, String);
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Hint {
+    pub(super) action: Option<Action>,
+    /// The key and the word: `c comment`.
+    pub(super) text: String,
+    /// The length in bytes of the key at the start of the text. It is 0 when the hint has no key.
+    pub(super) key: usize,
+}
+
+impl Hint {
+    /// A hint with a key and a word: `KEY WORD`.
+    fn new(action: Option<Action>, key: &str, word: &str) -> Self {
+        Self { action, text: format!("{key} {word}"), key: key.len() }
+    }
+
+    /// A hint with no key: `type to filter`.
+    fn words(text: &str) -> Self {
+        Self { action: None, text: text.to_owned(), key: 0 }
+    }
+}
 
 /// The most rows of the footer.
 const FOOTER_ROWS: u16 = 3;
@@ -56,12 +75,12 @@ fn thousands(number: usize) -> String {
 #[allow(clippy::too_many_lines, reason = "one list of hints for each mode")]
 pub(super) fn footer_hints(app: &App) -> Vec<Hint> {
     let k = |action| app.config.keys.label(action);
-    let hint = |action: Action, text: String| (Some(action), text);
-    let plain = |text: &str| (None, text.to_owned());
-    let help = hint(Action::Help, format!("{} help", k(Action::Help)));
+    let hint = |action: Action, key: &str, word: &str| Hint::new(Some(action), key, word);
+    let plain = |key: &str, word: &str| Hint::new(None, key, word);
+    let help = hint(Action::Help, &k(Action::Help), "help");
     let up_down = format!("{}/{}", k(Action::Down), k(Action::Up));
     let notes = format!(
-        "{} {} {} {} note",
+        "{} {} {} {}",
         k(Action::LooksGood),
         k(Action::Comment),
         k(Action::Delete),
@@ -70,22 +89,22 @@ pub(super) fn footer_hints(app: &App) -> Vec<Hint> {
     match &app.screen {
         Screen::Error(_) => {
             return vec![
-                hint(Action::Reload, format!("{} try again", k(Action::Reload))),
-                hint(Action::Quit, format!("{} quit", k(Action::Quit))),
+                hint(Action::Reload, &k(Action::Reload), "try again"),
+                hint(Action::Quit, &k(Action::Quit), "quit"),
             ];
         }
         Screen::Picker(_) => {
             return vec![
-                hint(Action::Down, format!("{up_down} move")),
-                plain("enter open"),
-                hint(Action::Quit, format!("{} quit", k(Action::Quit))),
+                hint(Action::Down, &up_down, "move"),
+                plain("enter", "open"),
+                hint(Action::Quit, &k(Action::Quit), "quit"),
             ];
         }
         Screen::Viewer => {}
     }
     if app.editor.is_some() {
-        let newline = if app.shift_enter { "shift+enter new line" } else { "ctrl+j new line" };
-        return vec![plain("enter save"), plain(newline), plain("esc cancel")];
+        let newline = if app.shift_enter { "shift+enter" } else { "ctrl+j" };
+        return vec![plain("enter", "save"), plain(newline, "new line"), plain("esc", "cancel")];
     }
     // The keys of the document on the screen: a file has the file keys, a reply has the reply keys.
     // With no document on the screen, the view that the viewer started as decides.
@@ -97,18 +116,18 @@ pub(super) fn footer_hints(app: &App) -> Vec<Hint> {
     // `S send`, `P paste`, and `Y copy` stay together in each footer that has them.
     let send_keys = || {
         [
-            hint(Action::Send, format!("{} send", k(Action::Send))),
-            hint(Action::Paste, format!("{} paste", k(Action::Paste))),
-            hint(Action::Copy, format!("{} copy", k(Action::Copy))),
+            hint(Action::Send, &k(Action::Send), "send"),
+            hint(Action::Paste, &k(Action::Paste), "paste"),
+            hint(Action::Copy, &k(Action::Copy), "copy"),
         ]
     };
     let lists = |out: &mut Vec<Hint>| {
         out.extend(send_keys());
-        out.push(hint(Action::Annotations, format!("{} notes", k(Action::Annotations))));
-        let list = hint(Action::Replies, format!("{} list", k(Action::Replies)));
-        let tree = hint(Action::Tree, format!("{} tree", k(Action::Tree)));
+        out.push(hint(Action::Annotations, &k(Action::Annotations), "notes"));
+        let list = hint(Action::Replies, &k(Action::Replies), "list");
+        let tree = hint(Action::Tree, &k(Action::Tree), "tree");
         if file_keys {
-            out.extend([tree, hint(Action::FindFile, format!("{} find", k(Action::FindFile))), list]);
+            out.extend([tree, hint(Action::FindFile, &k(Action::FindFile), "find"), list]);
         } else if app.has_root() {
             out.extend([list, tree]);
         } else {
@@ -118,91 +137,91 @@ pub(super) fn footer_hints(app: &App) -> Vec<Hint> {
     let mut out = match app.focus {
         Focus::Box if app.boxed == Some(BoxView::Finder) => {
             return vec![
-                plain("type to filter"),
-                plain("enter open"),
-                plain("ctrl+n/ctrl+p move"),
-                plain("esc close"),
+                Hint::words("type to filter"),
+                plain("enter", "open"),
+                plain("ctrl+n/ctrl+p", "move"),
+                plain("esc", "close"),
             ];
         }
         Focus::Box if app.start_box => {
-            vec![hint(Action::Down, format!("{up_down} move")), plain("enter open"), plain("esc quit")]
+            vec![hint(Action::Down, &up_down, "move"), plain("enter", "open"), plain("esc", "quit")]
         }
         Focus::Box => {
-            vec![hint(Action::Down, format!("{up_down} move")), plain("enter open"), plain("esc close")]
+            vec![hint(Action::Down, &up_down, "move"), plain("enter", "open"), plain("esc", "close")]
         }
         Focus::Tree => {
             let mut out = vec![
-                hint(Action::Down, format!("{up_down} move")),
-                plain("enter open"),
-                hint(Action::Left, format!("{}/{} close/open", k(Action::Left), k(Action::Right))),
-                hint(Action::Find, format!("{} filter", k(Action::Find))),
-                plain("esc back"),
-                hint(Action::Hidden, format!("{} hidden", k(Action::Hidden))),
+                hint(Action::Down, &up_down, "move"),
+                plain("enter", "open"),
+                hint(Action::Left, &format!("{}/{}", k(Action::Left), k(Action::Right)), "close/open"),
+                hint(Action::Find, &k(Action::Find), "filter"),
+                plain("esc", "back"),
+                hint(Action::Hidden, &k(Action::Hidden), "hidden"),
             ];
             // The send keys come after `esc back` and `. hidden`, so a narrow footer keeps the way back first.
             out.extend(send_keys());
-            out.push(hint(Action::Tree, format!("{} hide", k(Action::Tree))));
+            out.push(hint(Action::Tree, &k(Action::Tree), "hide"));
             out
         }
         Focus::Rail if let Some((count, remove)) = app.rail_hint => {
             let (action, verb) = if remove { (Action::Remove, "remove") } else { (Action::Edit, "edit") };
             return vec![
-                plain(&format!("{count} notes here")),
-                hint(Action::Down, "↑↓ choose".to_owned()),
-                hint(action, format!("{} {verb}", k(action))),
-                plain("esc back"),
+                Hint::words(&format!("{count} notes here")),
+                hint(Action::Down, "↑↓", "choose"),
+                hint(action, &k(action), verb),
+                plain("esc", "back"),
             ];
         }
         Focus::Rail => {
             let mut out = vec![
-                hint(Action::Down, format!("{up_down} note")),
-                plain("enter go"),
-                hint(Action::Edit, format!("{} edit", k(Action::Edit))),
-                hint(Action::Remove, format!("{} remove", k(Action::Remove))),
-                plain("esc back"),
+                hint(Action::Down, &up_down, "note"),
+                plain("enter", "go"),
+                hint(Action::Edit, &k(Action::Edit), "edit"),
+                hint(Action::Remove, &k(Action::Remove), "remove"),
+                plain("esc", "back"),
             ];
             out.extend(send_keys());
             out
         }
         Focus::Doc => match app.mode {
             Mode::Browse => {
-                let mut out = vec![hint(Action::Down, format!("{up_down} choose a block"))];
+                let mut out = vec![hint(Action::Down, &up_down, "choose a block")];
                 lists(&mut out);
                 out
             }
             Mode::Block(_) => {
-                let mut out = vec![hint(Action::Comment, notes)];
+                let mut out = vec![hint(Action::Comment, &notes, "note")];
                 lists(&mut out);
                 // A narrow footer keeps the essential hints first: the note keys and the send keys. The
                 // moves and the other hints follow, in order of use.
-                out.insert(4.min(out.len()), hint(Action::Down, format!("{up_down} block")));
-                out.insert(5.min(out.len()), plain("esc unselect"));
-                out.insert(6.min(out.len()), hint(Action::Select, format!("{} text", k(Action::Select))));
+                out.insert(4.min(out.len()), hint(Action::Down, &up_down, "block"));
+                out.insert(5.min(out.len()), plain("esc", "unselect"));
+                out.insert(6.min(out.len()), hint(Action::Select, &k(Action::Select), "text"));
                 out.insert(
                     7.min(out.len()),
-                    hint(Action::Edit, format!("{}/{} edit", k(Action::Edit), k(Action::Remove))),
+                    hint(Action::Edit, &format!("{}/{}", k(Action::Edit), k(Action::Remove)), "edit"),
                 );
                 // The least important hint: a narrow footer leaves it out first.
-                out.push(plain("enter actions"));
+                out.push(plain("enter", "actions"));
                 out
             }
             Mode::Text if app.selection.is_some() => {
                 let mut out = vec![
-                    hint(Action::Comment, notes),
-                    hint(Action::Select, format!("{} end", k(Action::Select))),
-                    plain("esc unselect"),
+                    hint(Action::Comment, &notes, "note"),
+                    hint(Action::Select, &k(Action::Select), "end"),
+                    plain("esc", "unselect"),
                 ];
                 out.extend(send_keys());
                 out
             }
             Mode::Text => {
                 let moves = [Action::Left, Action::Down, Action::Up, Action::Right].map(k).join("/");
-                let mut out = vec![hint(Action::Comment, notes)];
+                let mut out = vec![hint(Action::Comment, &notes, "note")];
                 lists(&mut out);
                 // The essential hints first, as in block mode.
-                out.insert(4.min(out.len()), hint(Action::Down, format!("{moves} move")));
-                out.insert(5.min(out.len()), hint(Action::Select, format!("{} select", k(Action::Select))));
-                out.insert(6.min(out.len()), plain("esc unselect"));
+                out.insert(4.min(out.len()), hint(Action::Down, &moves, "move"));
+                out.insert(5.min(out.len()), hint(Action::Select, &k(Action::Select), "select"));
+                out.insert(6.min(out.len()), plain("esc", "unselect"));
                 out
             }
         },
@@ -210,7 +229,7 @@ pub(super) fn footer_hints(app: &App) -> Vec<Hint> {
     out.push(help);
     // `q quit` ends the footer of the document views. The footer keeps it before all other hints.
     if matches!(app.focus, Focus::Doc | Focus::Tree | Focus::Rail) {
-        out.push(hint(Action::Quit, format!("{} quit", k(Action::Quit))));
+        out.push(hint(Action::Quit, &k(Action::Quit), "quit"));
     }
     out
 }
@@ -234,8 +253,8 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     // A long left text must not push `? help` and `q quit` out: the footer cuts the text instead.
     let kept_width: u16 = hints
         .iter()
-        .filter(|(action, _)| matches!(action, Some(Action::Help | Action::Quit)))
-        .map(|(_, text)| text_width(text) + text_width(HINT_GAP))
+        .filter(|hint| matches!(hint.action, Some(Action::Help | Action::Quit)))
+        .map(|hint| text_width(&hint.text) + text_width(HINT_GAP))
         .sum();
     let left_width =
         left.as_ref().map_or(0, |(text, _)| text_width(text).min(area.width.saturating_sub(kept_width + 2)));
@@ -500,24 +519,24 @@ fn flow_hints(width: u16, left: u16, hints: Vec<Hint>, max_rows: u16) -> Vec<Vec
     let used = if left == 0 { 0 } else { left + 2 };
     let gap = text_width(HINT_GAP);
     let (keep, rest): (Vec<Hint>, Vec<Hint>) =
-        hints.into_iter().partition(|(action, _)| matches!(action, Some(Action::Help | Action::Quit)));
+        hints.into_iter().partition(|hint| matches!(hint.action, Some(Action::Help | Action::Quit)));
     let mut room = width.saturating_sub(used);
     // `q quit` first, then `? help`: both stay while they fit. They show last, with `q quit` at the end.
     let mut kept: Vec<Hint> = Vec::new();
     let mut keep_hints = keep;
-    keep_hints.sort_by_key(|(action, _)| u8::from(*action == Some(Action::Help)));
+    keep_hints.sort_by_key(|hint| u8::from(hint.action == Some(Action::Help)));
     for hint in keep_hints {
-        let hint_width = text_width(&hint.1) + if kept.is_empty() { 0 } else { gap };
+        let hint_width = text_width(&hint.text) + if kept.is_empty() { 0 } else { gap };
         if hint_width <= room {
             room -= hint_width;
             kept.push(hint);
         }
     }
-    kept.sort_by_key(|(action, _)| u8::from(*action == Some(Action::Quit)));
+    kept.sort_by_key(|hint| u8::from(hint.action == Some(Action::Quit)));
     let mut rest = rest.into_iter().peekable();
     let mut bottom: Vec<Hint> = Vec::new();
-    while let Some(hint) = rest.next_if(|(_, text)| text_width(text) + gap <= room) {
-        room -= text_width(&hint.1) + gap;
+    while let Some(hint) = rest.next_if(|hint| text_width(&hint.text) + gap <= room) {
+        room -= text_width(&hint.text) + gap;
         bottom.push(hint);
     }
     bottom.extend(kept);
@@ -525,7 +544,7 @@ fn flow_hints(width: u16, left: u16, hints: Vec<Hint>, max_rows: u16) -> Vec<Vec
     let mut row: Vec<Hint> = Vec::new();
     let mut room = width;
     for hint in rest {
-        let hint_width = text_width(&hint.1);
+        let hint_width = text_width(&hint.text);
         if !row.is_empty() && hint_width + gap > room {
             rows.push(std::mem::take(&mut row));
             room = width;
@@ -566,19 +585,6 @@ fn draw_footer(
     }
 }
 
-/// The length in bytes of the key at the start of a hint: the first word, and the single characters
-/// that follow it (`a b c d note`).
-fn key_len(text: &str) -> usize {
-    let mut end = 0;
-    for (index, word) in text.split(' ').enumerate() {
-        if index > 0 && word.chars().count() != 1 {
-            break;
-        }
-        end += word.len() + usize::from(index > 0);
-    }
-    end.min(text.len())
-}
-
 /// One row of the footer: the left text, then the hints at the right end.
 fn draw_hint_row(
     frame: &mut Frame,
@@ -589,14 +595,14 @@ fn draw_hint_row(
 ) {
     let (left, left_style) = left.unwrap_or_default();
     let gap = text_width(HINT_GAP);
-    let hints_width: u16 = hints.iter().map(|(_, text)| text_width(text)).sum::<u16>()
+    let hints_width: u16 = hints.iter().map(|hint| text_width(&hint.text)).sum::<u16>()
         + gap * u16::try_from(hints.len().saturating_sub(1)).unwrap_or(0);
     let left = fit(&left, area.width.saturating_sub(hints_width + u16::from(hints_width > 0) * 2));
     let dim = DIM;
     let filler = usize::from(area.width.saturating_sub(text_width(&left) + hints_width));
     let mut spans = vec![Span::styled(left, left_style), Span::raw(" ".repeat(filler))];
     let mut x = area.right().saturating_sub(hints_width);
-    for (index, (action, text)) in hints.into_iter().enumerate() {
+    for (index, Hint { action, text, key }) in hints.into_iter().enumerate() {
         if index > 0 {
             spans.push(Span::styled(HINT_GAP, dim));
             x += gap;
@@ -607,7 +613,7 @@ fn draw_hint_row(
         }
         x += width;
         // The key is bold and the word is normal.
-        let (key, word) = text.split_at(key_len(&text));
+        let (key, word) = text.split_at(key.min(text.len()));
         spans.push(Span::styled(key.to_owned(), BOLD));
         spans.push(Span::raw(word.to_owned()));
     }
@@ -1727,19 +1733,20 @@ mod tests {
 
         /// `count` plain hints of eight columns, then `? help` and `q quit`.
         fn hints(count: usize) -> Vec<Hint> {
-            let mut out: Vec<Hint> = (0..count).map(|n| (None, format!("hint {n:>3}"))).collect();
-            out.push((Some(Action::Help), "? help".to_owned()));
-            out.push((Some(Action::Quit), "q quit".to_owned()));
+            let mut out: Vec<Hint> =
+                (0..count).map(|n| Hint::new(None, "hint", &format!("{n:>3}"))).collect();
+            out.push(Hint::new(Some(Action::Help), "?", "help"));
+            out.push(Hint::new(Some(Action::Quit), "q", "quit"));
             out
         }
 
         fn row_width(row: &[Hint]) -> u16 {
             let gaps = u16::try_from(row.len().saturating_sub(1)).unwrap_or(0) * text_width(HINT_GAP);
-            row.iter().map(|(_, text)| text_width(text)).sum::<u16>() + gaps
+            row.iter().map(|hint| text_width(&hint.text)).sum::<u16>() + gaps
         }
 
         fn texts(row: &[Hint]) -> Vec<&str> {
-            row.iter().map(|(_, text)| text.as_str()).collect()
+            row.iter().map(|hint| hint.text.as_str()).collect()
         }
 
         #[test]
@@ -1756,7 +1763,7 @@ mod tests {
             let rows = flow_hints(40, 0, hints(5), 3);
             assert_eq!(rows.len(), 2, "{rows:?}");
             let bottom = rows.last().expect("bottom row");
-            assert_eq!(bottom.last().map(|(_, text)| text.as_str()), Some("q quit"));
+            assert_eq!(bottom.last().map(|hint| hint.text.as_str()), Some("q quit"));
             assert_eq!(texts(bottom), ["hint   0", "hint   1", "? help", "q quit"]);
             assert_eq!(texts(&rows[0]), ["hint   2", "hint   3", "hint   4"]);
             assert!(rows.iter().all(|row| row_width(row) <= 40));
