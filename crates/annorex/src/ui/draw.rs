@@ -13,10 +13,11 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use super::app::{App, BoxView, Confirm, Docked, Focus, ReplySource, Screen, StartView, match_ranges};
 use super::bar::{draw_action_bar, shown_rows};
-use super::cards::{Side, draw_side, kind_color, range_style, rank, split_markers, word};
+use super::cards::{Side, draw_side, kind_color, range_style, rank, split_markers};
 use super::editor::MAX_ROWS;
 use super::focus::{Mode, View};
 use super::hits::Hit;
+use super::modal;
 use crate::agent::Agent;
 use crate::doc::{Doc, DocKind, DocSpan, SpanStyle};
 use crate::files::TREE_LIMIT;
@@ -227,7 +228,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         Layout::Single { .. } => app.focus == Focus::Tree,
         Layout::TooSmall => false,
     };
-    let left = footer_left(app, tree_shown, area.width);
+    let left = footer_left(app, tree_shown, area);
     let one_row = !viewer || asking || app.editor.is_some() || area.height < SINGLE_BELOW_HEIGHT;
     // A long left text must not push `? help` and `q quit` out: the footer cuts the text instead.
     let kept_width: u16 = hints
@@ -279,6 +280,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             if app.help_open {
                 draw_help(frame, area, app);
             }
+            modal::draw_question(frame, app, area);
         }
     }
 }
@@ -598,53 +600,20 @@ fn title_of(app: &App) -> &'static str {
 
 /// The question in the footer for a pending confirmation. The footer is `width` columns wide.
 fn prompt_text(app: &App, what: Confirm, width: u16) -> String {
-    match what {
-        Confirm::Annotation(id) => {
-            let annotation = app.review().and_then(|review| review.annotations.iter().find(|a| a.id == id));
-            let Some(annotation) = annotation else {
-                return "Remove this note? · y remove · n keep".to_owned();
-            };
-            // The first line of the note, or of the quote when the note has no text.
-            let text = if annotation.note.trim().is_empty() { &annotation.quote } else { &annotation.note };
-            let text = text.lines().next().unwrap_or_default().trim();
-            let head = format!("Remove this {}? \"", word(annotation.kind));
-            let tail = "\" · y remove · n keep";
-            let room = width.saturating_sub(text_width(&head) + text_width(tail));
-            format!("{head}{}{tail}", fit(text, room))
-        }
-        Confirm::Discard if app.review().is_none_or(Review::is_empty) => {
-            "Remove the draft file that Annorex cannot read? · y remove · n keep".to_owned()
-        }
-        Confirm::Discard if app.shown_file().is_some() => {
-            "Discard the notes of this file? · y discard · n keep".to_owned()
-        }
-        Confirm::Discard => "Discard the notes of this reply? · y discard · n keep".to_owned(),
-        Confirm::CloseFile => {
-            let path = app.shown_file().map_or_else(String::new, |path| path.display().to_string());
-            let tail = "? It has unsent notes · y close · n keep open";
-            // A long path gives way, so that the keys stay on the screen.
-            let room = width.saturating_sub(text_width("Close ") + text_width(tail));
-            format!("Close {}{tail}", fit(&path, room))
-        }
-        Confirm::Paste => "Paste without Enter? Annorex closes after · y paste · n cancel".to_owned(),
-        Confirm::Quit if app.unsent_file_count() > 1 => {
-            let count = app.unsent_file_count();
-            let files = "documents";
-            match &app.save_error {
-                Some(error) => format!(
-                    "Unsent notes in {count} {files} · The drafts cannot be saved: {error} · s send · d discard · esc back"
-                ),
-                None => format!(
-                    "Unsent notes in {count} {files} · s send · k keep the drafts · d discard · esc back"
-                ),
-            }
-        }
-        Confirm::Quit => match &app.save_error {
-            Some(error) => {
-                format!("Unsent notes · The draft cannot be saved: {error} · s send · d discard · esc back")
-            }
-            None => "Unsent notes · s send · k keep the draft · d discard · esc back".to_owned(),
-        },
+    let question = modal::question(app, what);
+    let (head, middle, tail) = modal::body_parts(app, what);
+    let tail = format!("{tail}{}", modal::footer_keys(&question.buttons)).replace('\n', " · ");
+    // A long note or path gives way, so that the keys stay on the screen.
+    let room = width.saturating_sub(text_width(&head) + text_width(&tail));
+    format!("{head}{}{tail}", fit(&middle, room))
+}
+
+impl App {
+    /// The open question as the footer shows it in a footer of `width` columns. The footer shows it
+    /// when the screen is too small for the question box.
+    #[doc(hidden)]
+    pub fn question_footer(&self, width: u16) -> Option<String> {
+        self.confirm.map(|what| prompt_text(self, what, width))
     }
 }
 
@@ -828,16 +797,18 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect, f
 }
 
 /// The left text of the footer: the question, the find input, the message, or the status of the
-/// document. `tree_shown` is true when the tree is on the screen. The screens Error and Picker have no
-/// left text.
-fn footer_left(app: &App, tree_shown: bool, width: u16) -> Option<(String, Style)> {
+/// document. `tree_shown` is true when the tree is on the screen. `screen` is the whole frame. The
+/// screens Error and Picker have no left text.
+fn footer_left(app: &App, tree_shown: bool, screen: Rect) -> Option<(String, Style)> {
     if !matches!(app.screen, Screen::Viewer) {
         return None;
     }
     let bold = Style::new().add_modifier(Modifier::BOLD);
+    // The question box shows the question when the screen is large enough for it.
     let question = app
         .confirm
-        .map(|what| prompt_text(app, what, width))
+        .filter(|_| !modal::fits(screen))
+        .map(|what| prompt_text(app, what, screen.width))
         .or_else(|| app.find_input.as_ref().map(|input| format!("/{input}")));
     if let Some(question) = question {
         return Some((question, bold));
@@ -1890,6 +1861,19 @@ mod tests {
         let visits = super::MATCH_VISITS.with(std::cell::Cell::get);
         let rows = app.cache.get(&app.doc, 120).len();
         assert!(visits <= 30_000 + rows, "{visits} match visits for 30000 matches and {rows} rows");
+    }
+
+    #[test]
+    fn the_footer_shows_the_question_only_when_the_box_cannot_show() {
+        let reply = Reply { id: "r".to_owned(), text: "alpha\n".to_owned(), at: None };
+        let state = AgentState { agent: None, safety: Safety::Clear { state: None } };
+        let mut app = App::new(state, Screen::Viewer, vec![reply], &Config::default());
+        app.confirm = Some(super::Confirm::Paste);
+        let question = "Paste without Enter? Annorex closes after · y paste · n cancel";
+        let small = super::footer_left(&app, false, super::Rect::new(0, 0, 29, 10)).expect("left");
+        assert_eq!(small.0, question);
+        let large = super::footer_left(&app, false, super::Rect::new(0, 0, 80, 24)).expect("left");
+        assert_ne!(large.0, question);
     }
 
     #[test]

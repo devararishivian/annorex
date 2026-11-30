@@ -110,6 +110,11 @@ fn wheel_up(app: &mut App, at: (u16, u16)) {
     app.handle_mouse(event(MouseEventKind::ScrollUp, at));
 }
 
+/// True when a row of the screen holds `text`.
+fn shows(buffer: &Buffer, text: &str) -> bool {
+    rows(buffer).iter().any(|row| row.contains(text))
+}
+
 fn footer(buffer: &Buffer) -> String {
     rows(buffer).last().cloned().unwrap_or_default()
 }
@@ -415,7 +420,7 @@ fn click_on_card_edit_and_remove() {
     let screen = frame(&mut app, WIDE);
     click(&mut app, find(&screen, "x remove"));
     let screen = frame(&mut app, WIDE);
-    assert!(footer(&screen).contains("Remove this comment? \"third\""), "{}", footer(&screen));
+    assert!(shows(&screen, "Remove this comment? \"third\""), "{}", rows(&screen).join("\n"));
     press(&mut app, "y");
     assert_eq!(app.review().expect("review").annotations.len(), 1);
 }
@@ -524,7 +529,7 @@ fn a_click_on_the_paste_hint_asks_first() {
     let screen = frame(&mut app, (200, 20));
     assert_eq!(click(&mut app, find(&screen, "P paste")), Effect::None);
     let screen = frame(&mut app, (200, 20));
-    assert!(footer(&screen).contains("Paste without Enter?"), "{}", footer(&screen));
+    assert!(shows(&screen, "Paste without Enter?"), "{}", rows(&screen).join("\n"));
 }
 
 #[test]
@@ -589,12 +594,12 @@ fn confirm_question_ignores_clicks() {
     let mut app = two_notes();
     press(&mut app, "x");
     let screen = frame(&mut app, WIDE);
-    assert!(footer(&screen).contains("y remove"));
+    assert!(shows(&screen, "[y] Remove"), "{}", rows(&screen).join("\n"));
     click(&mut app, find(&screen, "para one"));
     click(&mut app, find(&screen, "[ Send"));
     assert_eq!(app.mode(), Mode::Block(2));
     let screen = frame(&mut app, WIDE);
-    assert!(footer(&screen).contains("y remove"), "the question stays: {}", footer(&screen));
+    assert!(shows(&screen, "[y] Remove"), "the question stays: {}", rows(&screen).join("\n"));
 }
 
 #[test]

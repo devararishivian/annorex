@@ -146,8 +146,8 @@ fn the_close_question_cuts_the_name_and_keeps_the_keys() {
     app.open_file(loaded(&name, "# Title\n\nalpha text\n"));
     press(&mut app, "jcnote a\n");
     press(&mut app, "W");
-    let screen = render(&mut app, 80, 12);
-    assert!(screen.contains("? It has unsent notes · y close · n keep open"), "{screen}");
+    let footer = app.question_footer(80).expect("question");
+    assert!(footer.contains("? It has unsent notes · y close · n keep open"), "{footer}");
 }
 
 #[test]
@@ -155,7 +155,9 @@ fn closing_a_file_with_unsent_notes_asks() {
     let mut app = two_files();
     press(&mut app, "jcnote a\n");
     press(&mut app, "W");
-    assert!(render(&mut app, 120, 12).contains("Close a.md? It has unsent notes · y close · n keep open"));
+    assert!(render(&mut app, 120, 12).contains("Close a.md? It has unsent notes"));
+    let footer = app.question_footer(120).expect("question");
+    assert!(footer.contains("Close a.md? It has unsent notes · y close · n keep open"), "{footer}");
     press(&mut app, "n");
     assert_eq!(app.reply_ids().len(), 2);
     press(&mut app, "Wy");
@@ -210,8 +212,13 @@ fn quit_question_counts_files() {
     press(&mut app, "q");
     let screen = render(&mut app, 120, 12);
     assert!(
-        screen.contains("Unsent notes in 2 documents · s send · k keep the drafts · d discard · esc back"),
+        screen.contains("Unsent notes in 2 documents") && screen.contains("[k] Keep the drafts"),
         "{screen}"
+    );
+    let footer = app.question_footer(120).expect("question");
+    assert!(
+        footer.contains("Unsent notes in 2 documents · s send · k keep the drafts · d discard · esc back"),
+        "{footer}"
     );
     assert_eq!(press_key(&mut app, KeyCode::Char('d'), KeyModifiers::NONE), Effect::Discard);
     assert!(app.export().is_empty() && app.export_all().is_empty(), "d discards the notes of all files");
@@ -1504,4 +1511,59 @@ fn the_margin_shows_no_mark_for_a_whole_file_note() {
     let marks = screen.lines().filter(|line| line.contains('●') || line.contains('◆')).collect::<Vec<_>>();
     assert_eq!(marks.len(), 1, "{screen}");
     assert!(marks[0].contains("alpha text"), "{screen}");
+}
+
+/// The row and the column of the first cell of `text` on the screen.
+fn position_of(screen: &str, text: &str) -> (u16, u16) {
+    for (row, line) in screen.lines().enumerate() {
+        if let Some(at) = line.find(text) {
+            let column = line[..at].width();
+            return (u16::try_from(row).expect("row"), u16::try_from(column).expect("column"));
+        }
+    }
+    panic!("{text:?} is not on the screen:\n{screen}");
+}
+
+/// A press and a release of the left button at one cell.
+fn click(app: &mut App, column: u16, row: u16) {
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        app.handle_mouse(MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE });
+    }
+}
+
+#[test]
+fn the_close_question_is_a_box_with_buttons() {
+    let mut app = two_files();
+    press(&mut app, "jcnote\nW");
+    let screen = render(&mut app, 120, 40);
+    assert!(
+        screen.contains("Close file") && screen.contains("[y] Close") && screen.contains("[n] Keep open"),
+        "{screen}"
+    );
+    assert!(!in_footer(&screen, "y close"), "{screen}");
+}
+
+#[test]
+fn a_click_on_a_button_answers_and_a_click_outside_does_nothing() {
+    let mut app = two_files();
+    press(&mut app, "jcnote\nW");
+    let screen = render(&mut app, 120, 40);
+    let (row, column) = position_of(&screen, "[n] Keep open");
+    click(&mut app, 0, 0);
+    assert!(app.confirm_open());
+    click(&mut app, column + 1, row);
+    assert!(!app.confirm_open());
+    assert!(app.shown_file().is_some());
+}
+
+#[test]
+fn the_quit_question_with_a_save_error_has_no_keep_button() {
+    let mut app = two_files();
+    press(&mut app, "jcnote\n");
+    app.set_save_error(Some("disk full".to_owned()));
+    press(&mut app, "q");
+    let screen = render(&mut app, 40, 10);
+    assert!(screen.contains("[s]") && screen.contains("[d]") && screen.contains("[esc]"), "{screen}");
+    assert!(!screen.contains("[k]"), "{screen}");
+    assert_eq!(press_key(&mut app, KeyCode::Char('k'), KeyModifiers::NONE), Effect::None);
 }

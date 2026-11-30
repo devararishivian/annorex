@@ -53,10 +53,21 @@ enum Part {
 }
 
 impl App {
-    /// Handle one mouse event. A question or the find input takes no mouse event. The help screen
-    /// closes on any button. An open editor takes only its `save` and `cancel` buttons.
+    /// Handle one mouse event. A question takes only a left press on one of its buttons. The find
+    /// input takes no mouse event. The help screen closes on any button. An open editor takes only its
+    /// `save` and `cancel` buttons.
     pub fn handle_mouse(&mut self, event: MouseEvent) -> Effect {
-        if self.confirm.is_some() || self.find_input.is_some() {
+        if let Some(what) = self.confirm {
+            let hit = self.hits.at(event.column, event.row).copied();
+            return match (event.kind, hit) {
+                (MouseEventKind::Down(MouseButton::Left), Some(Hit::Answer(code))) => {
+                    self.status = None;
+                    self.confirm_key(KeyEvent::new(code, KeyModifiers::NONE), what)
+                }
+                _ => Effect::None,
+            };
+        }
+        if self.find_input.is_some() {
             return Effect::None;
         }
         let at = (event.column, event.row);

@@ -576,7 +576,7 @@ fn paste_asks_first() {
     use annorex::deliver::DeliveryMode;
     let mut app = annotated(Agent::ClaudeCode, Safety::Clear { state: Some("idle".to_owned()) });
     assert_eq!(press_key(&mut app, KeyCode::Char('P'), KeyModifiers::SHIFT), Effect::None);
-    assert!(render(&mut app, 120, 12).contains(PASTE_QUESTION));
+    assert!(question(&mut app, 120, 12).contains(PASTE_QUESTION));
     assert_eq!(
         press_key(&mut app, KeyCode::Char('y'), KeyModifiers::NONE),
         Effect::Send(DeliveryMode::PasteOnly)
@@ -587,7 +587,7 @@ fn paste_asks_first() {
 fn the_paste_question_fits_80_columns() {
     let mut app = annotated(Agent::ClaudeCode, Safety::Clear { state: Some("idle".to_owned()) });
     press_key(&mut app, KeyCode::Char('P'), KeyModifiers::SHIFT);
-    assert!(render(&mut app, 80, 12).contains(PASTE_QUESTION));
+    assert!(question(&mut app, 80, 12).contains(PASTE_QUESTION));
 }
 
 #[test]
@@ -597,7 +597,7 @@ fn paste_question_no_keeps_the_notes() {
     press_key(&mut app, KeyCode::Char('P'), KeyModifiers::SHIFT);
     assert_eq!(press_key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE), Effect::None);
     assert_eq!(app.export(), before);
-    assert!(!render(&mut app, 120, 12).contains(PASTE_QUESTION));
+    assert!(!question(&mut app, 120, 12).contains(PASTE_QUESTION));
 }
 
 #[test]
@@ -605,7 +605,7 @@ fn paste_with_nothing_to_send_does_not_ask() {
     let mut app = app("alpha beta\n");
     assert_eq!(press_key(&mut app, KeyCode::Char('P'), KeyModifiers::SHIFT), Effect::None);
     assert!(app.status().is_some_and(|text| text.contains("Nothing to send")), "{:?}", app.status());
-    assert!(!render(&mut app, 120, 12).contains(PASTE_QUESTION));
+    assert!(!question(&mut app, 120, 12).contains(PASTE_QUESTION));
 }
 
 #[test]
@@ -627,7 +627,7 @@ fn send_keys_work_in_the_card_rail() {
     assert!(screen.contains("esc back"), "the rail has the focus: {screen}");
     assert_eq!(press_key(&mut app, KeyCode::Char('Y'), KeyModifiers::SHIFT), Effect::Copy);
     assert_eq!(press_key(&mut app, KeyCode::Char('P'), KeyModifiers::SHIFT), Effect::None);
-    assert!(render(&mut app, 160, 30).contains(PASTE_QUESTION));
+    assert!(question(&mut app, 160, 30).contains(PASTE_QUESTION));
 }
 
 #[test]
@@ -639,7 +639,7 @@ fn send_keys_do_nothing_in_the_list_of_documents() {
     for c in ['S', 'P', 'Y'] {
         assert_eq!(press_key(&mut app, KeyCode::Char(c), KeyModifiers::SHIFT), Effect::None, "{c}");
     }
-    assert!(!render(&mut app, 120, 20).contains(PASTE_QUESTION));
+    assert!(!question(&mut app, 120, 20).contains(PASTE_QUESTION));
 }
 
 /// The footer: the last row of the screen.
@@ -779,7 +779,9 @@ fn quit_with_unsent_notes_asks_once() {
     let mut app = annotated(Agent::ClaudeCode, Safety::Clear { state: Some("idle".to_owned()) });
     assert_eq!(press_key(&mut app, KeyCode::Char('q'), KeyModifiers::NONE), Effect::None);
     let screen = render(&mut app, 120, 12);
-    assert!(screen.contains("Unsent notes · s send · k keep the draft · d discard · esc back"), "{screen}");
+    assert!(screen.contains("Unsent notes") && screen.contains("[k] Keep the draft"), "{screen}");
+    let footer = question(&mut app, 120, 12);
+    assert!(footer.contains("Unsent notes · s send · k keep the draft · d discard · esc back"), "{footer}");
     press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     assert!(!render(&mut app, 120, 12).contains("Unsent notes"));
     assert_eq!(press_key(&mut app, KeyCode::Char('q'), KeyModifiers::NONE), Effect::None);
@@ -828,7 +830,7 @@ fn quit_without_notes_does_not_ask() {
 fn discard_removes_the_review_after_y() {
     let mut app = annotated(Agent::ClaudeCode, Safety::Clear { state: Some("idle".to_owned()) });
     assert_eq!(press_key(&mut app, KeyCode::Char('X'), KeyModifiers::SHIFT), Effect::None);
-    assert!(render(&mut app, 120, 12).contains("Discard the notes of this reply? · y discard · n keep"));
+    assert!(question(&mut app, 120, 12).contains("Discard the notes of this reply? · y discard · n keep"));
     assert_eq!(press_key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE), Effect::None);
     assert!(app.review().is_some_and(|review| !review.is_empty()));
     press_key(&mut app, KeyCode::Char('X'), KeyModifiers::SHIFT);
@@ -966,7 +968,7 @@ fn x_removes_an_unreadable_draft_of_an_empty_review() {
     app.set_save_error(Some("the draft x.json cannot be read".to_owned()));
     press(&mut app, "X");
     assert!(
-        render(&mut app, 120, 12)
+        question(&mut app, 120, 12)
             .contains("Remove the draft file that Annorex cannot read? · y remove · n keep")
     );
     assert_eq!(press_key(&mut app, KeyCode::Char('y'), KeyModifiers::NONE), Effect::Discard);
@@ -1453,7 +1455,7 @@ fn x_asks_then_removes_it() {
     let mut app = app("# Plan\n\nWe change the login page.\n\nThe end.\n");
     press(&mut app, "jcfirst\n");
     press(&mut app, "x");
-    assert!(render(&mut app, 80, 24).contains("Remove this comment? \"first\" · y remove · n keep"));
+    assert!(question(&mut app, 80, 24).contains("Remove this comment? \"first\" · y remove · n keep"));
     press(&mut app, "n");
     assert_eq!(app.review().expect("review").annotations.len(), 1, "n keeps it");
     assert_eq!(app.status(), Some("kept"));
@@ -1992,6 +1994,13 @@ fn active_card_text(app: &mut App) -> String {
     rows[title + 1].to_owned()
 }
 
+/// Render the screen, then give the open question as a footer of `width` columns shows it. The text is
+/// empty when no question is open.
+fn question(app: &mut App, width: u16, height: u16) -> String {
+    render(app, width, height);
+    app.question_footer(width).unwrap_or_default()
+}
+
 fn last_row(app: &mut App, width: u16, height: u16) -> String {
     render(app, width, height).lines().last().unwrap_or_default().to_owned()
 }
@@ -2002,7 +2011,7 @@ fn the_remove_key_with_one_note_asks_at_once() {
     press(&mut app, "jcfirst\n");
     render(&mut app, 120, 40);
     press(&mut app, "x");
-    let footer = last_row(&mut app, 120, 40);
+    let footer = question(&mut app, 120, 40);
     assert!(footer.contains("Remove this comment? \"first\" · y remove · n keep"), "{footer}");
 }
 
@@ -2045,7 +2054,7 @@ fn a_removal_in_the_rail_keeps_the_rail_on_the_next_note_at_that_place() {
     press(&mut app, "xj");
     assert!(active_card_text(&mut app).contains("middle"));
     press(&mut app, "x");
-    let footer = last_row(&mut app, 120, 40);
+    let footer = question(&mut app, 120, 40);
     assert!(footer.contains("Remove this comment? \"middle\" · y remove · n keep"), "{footer}");
     press(&mut app, "y");
     let notes: Vec<String> =
@@ -2096,7 +2105,7 @@ fn the_question_cuts_a_long_note_to_fit_the_footer() {
     press_key(&mut app, KeyCode::Char('j'), KeyModifiers::CONTROL);
     press(&mut app, "second line\n");
     press(&mut app, "x");
-    let footer = last_row(&mut app, 80, 24);
+    let footer = question(&mut app, 80, 24);
     assert!(footer.contains("…\" · y remove · n keep"), "{footer}");
     assert!(!footer.contains("second line"));
 }
@@ -2106,7 +2115,7 @@ fn the_question_shows_the_quote_of_a_note_without_text() {
     let mut app = app(bar_text());
     press(&mut app, "jf");
     press(&mut app, "x");
-    let footer = last_row(&mut app, 80, 24);
+    let footer = question(&mut app, 80, 24);
     assert!(footer.contains("Remove this looks good? \"We change the login page.\""), "{footer}");
 }
 
@@ -2207,4 +2216,13 @@ fn the_edit_flow_never_lands_on_a_note_without_text() {
     assert!(active_card_text(&mut app).contains("second"), "down skips the looks good note");
     press(&mut app, "e");
     assert_eq!(app.editor().expect("editor").text, "second");
+}
+
+#[test]
+fn snapshot_remove_question_80x24() {
+    let mut app = app("We change the login page.\n\n- one\n- two\n");
+    press(&mut app, "wwvllllc");
+    press(&mut app, "Which page?\n");
+    press(&mut app, "ax");
+    insta::assert_snapshot!(render(&mut app, 80, 24));
 }

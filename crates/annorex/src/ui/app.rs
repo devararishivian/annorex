@@ -1174,6 +1174,12 @@ impl App {
         self.save_error = error;
     }
 
+    /// True while a question waits for its answer.
+    #[doc(hidden)]
+    pub fn confirm_open(&self) -> bool {
+        self.confirm.is_some()
+    }
+
     /// The draft of the reply on the screen: the review, the open editor, and the send time.
     pub fn draft(&self, agent: Agent, session: &str) -> Option<Draft> {
         self.draft_of(self.shown_id.as_deref()?, agent, session)
@@ -1849,7 +1855,7 @@ impl App {
         }
     }
 
-    fn confirm_key(&mut self, key: KeyEvent, what: Confirm) -> Effect {
+    pub(super) fn confirm_key(&mut self, key: KeyEvent, what: Confirm) -> Effect {
         let code = plain(key);
         match what {
             Confirm::Quit => match code {

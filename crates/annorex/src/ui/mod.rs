@@ -7,6 +7,7 @@ mod draw;
 mod editor;
 mod focus;
 mod hits;
+mod modal;
 mod mouse;
 mod tree;
 

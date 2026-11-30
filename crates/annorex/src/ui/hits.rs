@@ -2,6 +2,7 @@
 //!
 //! Each draw clears the map and pushes the areas that it draws. Mouse handling reads the map.
 
+use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Position, Rect};
 
 use crate::keys::Action;
@@ -31,6 +32,8 @@ pub(crate) enum Hit {
     EditorCancel,
     BoxInside,
     BoxOutside,
+    /// A button of the question box. A click acts as the key.
+    Answer(KeyCode),
     /// The docked tree, the side annotation list, and the card rail. A row or a card lies over it.
     /// A click there does nothing, and the wheel scrolls the part.
     TreePane,

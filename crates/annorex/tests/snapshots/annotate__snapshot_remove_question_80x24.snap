@@ -1,0 +1,28 @@
+---
+source: crates/annorex/tests/annotate.rs
+expression: "render(&mut app, 80, 24)"
+---
+Claude Code (idle) · reply 1/1 · unsent 1             [ Send 1 → Claude Code ▸ ]
+┌ Annotations ─────────────────────────────────────────────────────────────────┐
+│▸ 1  l.1  comment                                                             │
+│    Which page?                                                               │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│       ╭ Remove note ─────────────────────────────────────────────────╮       │
+│       │ Remove this comment? "Which page?"                           │       │
+│       │                                                              │       │
+│       │ [y] Remove  [n] Keep                                         │       │
+│       ╰──────────────────────────────────────────────────────────────╯       │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+1 note
