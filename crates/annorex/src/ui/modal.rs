@@ -14,7 +14,7 @@ use super::cards::{word, wrap_text};
 use super::draw::centered_box;
 use super::hits::Hit;
 use super::theme::{BOLD, DANGER, WARN};
-use crate::review::Review;
+use crate::review::{Review, Scope};
 
 /// The smallest area that shows the box. A smaller area keeps the question in the footer.
 const MIN_WIDTH: u16 = 30;
@@ -44,6 +44,10 @@ pub(super) fn body_parts(app: &App, what: Confirm) -> (String, String, String) {
         Confirm::Annotation(id) => {
             let annotation = app.review().and_then(|review| review.annotations.iter().find(|a| a.id == id));
             let Some(annotation) = annotation else { return plain("Remove this note?") };
+            // A whole-file note has no quote: the question names the whole file.
+            if annotation.scope == Scope::File && annotation.note.trim().is_empty() {
+                return plain(&format!("Remove this {}? the whole file", word(annotation.kind)));
+            }
             // The first line of the note, or of the quote when the note has no text.
             let text = if annotation.note.trim().is_empty() { &annotation.quote } else { &annotation.note };
             let text = text.lines().next().unwrap_or_default().trim();

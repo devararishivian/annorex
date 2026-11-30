@@ -1724,3 +1724,53 @@ fn a_rebound_key_of_many_characters_in_a_hint_is_bold() {
     assert!(footer_bold(&mut app, 120, 40, hint, 11), "`s` is bold");
     assert!(!footer_bold(&mut app, 120, 40, hint, 13), "`note` is not bold");
 }
+
+#[test]
+fn x_on_a_whole_file_note_in_the_rail_names_the_whole_file() {
+    let mut app = two_files();
+    press(&mut app, "Ff");
+    let _ = render(&mut app, 120, 30);
+    press(&mut app, "a");
+    let _ = render(&mut app, 120, 30);
+    press(&mut app, "x");
+    let screen = render(&mut app, 120, 30);
+    assert!(screen.contains("Remove this looks good? the whole file"), "{screen}");
+    assert!(!screen.contains("\"\""), "no empty quote: {screen}");
+    let footer = app.question_footer(120).expect("question");
+    assert!(footer.starts_with("Remove this looks good? the whole file · y remove"), "{footer}");
+    press(&mut app, "y");
+    assert_eq!(app.export(), "");
+}
+
+#[test]
+fn x_on_a_whole_file_note_in_the_list_names_the_whole_file() {
+    let mut app = two_files();
+    press(&mut app, "Fd");
+    let _ = render(&mut app, 110, 30);
+    press(&mut app, "a");
+    let _ = render(&mut app, 110, 30);
+    press(&mut app, "x");
+    let screen = render(&mut app, 110, 30);
+    assert!(screen.contains("Remove this remove? the whole file"), "{screen}");
+    press(&mut app, "y");
+    assert_eq!(app.export(), "");
+}
+
+#[test]
+fn e_on_a_whole_file_comment_in_the_rail_edits_it() {
+    let mut app = two_files();
+    press(&mut app, "Fcall good\n");
+    let _ = render(&mut app, 120, 30);
+    press(&mut app, "a");
+    let _ = render(&mut app, 120, 30);
+    press(&mut app, "e");
+    let screen = render(&mut app, 120, 30);
+    assert!(screen.contains("Comment · whole file"), "{screen}");
+    press(&mut app, " now\n");
+    let text = app.export();
+    assert!(
+        text.contains("## Annotation 1 (whole file)\nComment on: the whole file\n> all good now\n"),
+        "{text}"
+    );
+    assert_eq!(text.matches("## Annotation").count(), 1, "{text}");
+}
