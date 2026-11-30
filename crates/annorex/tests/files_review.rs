@@ -1279,6 +1279,7 @@ fn restored_editor_follows_moved_text() {
         general: false,
         annotation: None,
         quote: Some("TARGET".to_owned()),
+        scope: annorex::review::Scope::Range,
     });
     app.restore("file:a.txt", draft);
     press(&mut app, "\n");
@@ -1304,6 +1305,7 @@ fn restored_editor_drops_when_its_text_is_gone() {
         general: false,
         annotation: None,
         quote: quote.map(str::to_owned),
+        scope: annorex::review::Scope::Range,
     };
     draft.editing = Some(editing(Some("GONE")));
     app.restore("file:a.txt", draft.clone());

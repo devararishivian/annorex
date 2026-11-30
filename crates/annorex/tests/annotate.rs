@@ -1826,6 +1826,7 @@ fn a_send_that_took_some_documents_keeps_the_others() {
         general: false,
         annotation: None,
         quote: Some("second".to_owned()),
+        scope: annorex::review::Scope::Range,
     });
     store.save(&parked).expect("save");
     app.restore("r2", store.load(&key_of("r2")).expect("load").expect("draft"));

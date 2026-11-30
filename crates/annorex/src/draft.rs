@@ -58,6 +58,9 @@ pub struct Editing {
     /// The text under `range` when the draft was saved. A draft of an older release has none.
     #[serde(default)]
     pub quote: Option<String>,
+    /// What the editor covers. A draft of an older release covers a range.
+    #[serde(default)]
+    pub scope: crate::review::Scope,
 }
 
 /// The review of one document and its state.
@@ -399,6 +402,13 @@ mod tests {
     }
 
     #[test]
+    fn an_editing_without_a_scope_reads_as_range() {
+        let old = r#"{"kind":"Comment","range":{"start":1,"end":4},"text":"t","label":null}"#;
+        let editing: Editing = serde_json::from_str(old).expect("old editing");
+        assert_eq!(editing.scope, crate::review::Scope::Range);
+    }
+
+    #[test]
     fn old_file_name_still_loads() {
         let (_dir, store) = store();
         let draft = draft_with_comment("r1", "alpha beta gamma\n");
@@ -457,6 +467,7 @@ mod tests {
             general: false,
             annotation: None,
             quote: None,
+            scope: crate::review::Scope::Range,
         });
         store.save(&draft).expect("save");
         assert_eq!(store.load(&draft.key).expect("load"), Some(draft));
@@ -692,6 +703,7 @@ mod tests {
             general: false,
             annotation: None,
             quote: None,
+            scope: crate::review::Scope::Range,
         });
         store.save(&editing).expect("save");
         // All sent, but a general note is unsent: kept.
@@ -729,6 +741,7 @@ mod tests {
             general: false,
             annotation: None,
             quote: None,
+            scope: crate::review::Scope::Range,
         });
         store.save_in_progress(&open).expect("in progress");
         let loaded = store.load(&key("r2")).expect("load").expect("kept");

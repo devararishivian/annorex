@@ -14,7 +14,17 @@ pub enum Kind {
     LooksGood,
 }
 
-/// One note on a range of the source of a document.
+/// What an annotation covers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Scope {
+    /// A range of the text.
+    #[default]
+    Range,
+    /// The whole file. The range is empty and the note has no place in the text.
+    File,
+}
+
+/// One note on a range of the source of a document, or on the whole file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Annotation {
     pub id: u64,
@@ -29,6 +39,9 @@ pub struct Annotation {
     pub label: Option<String>,
     /// True when the quote no longer stands at `range` in the document.
     pub detached: bool,
+    /// What the annotation covers. An older annotation covers a range.
+    #[serde(default)]
+    pub scope: Scope,
     /// When a send or a paste took this annotation. A change of the annotation clears it.
     #[serde(default)]
     pub sent_at: Option<String>,
@@ -76,6 +89,26 @@ impl Review {
             replacement: (kind == Kind::Replace).then(String::new),
             label: None,
             detached: false,
+            scope: Scope::Range,
+            sent_at: None,
+        });
+        id
+    }
+
+    /// Add an annotation on the whole file. It has no range and no quote. Returns the id.
+    pub fn add_file(&mut self, kind: Kind) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.annotations.push(Annotation {
+            id,
+            kind,
+            range: 0..0,
+            quote: String::new(),
+            note: String::new(),
+            replacement: None,
+            label: None,
+            detached: false,
+            scope: Scope::File,
             sent_at: None,
         });
         id
@@ -124,13 +157,13 @@ impl Review {
 
     /// The annotations whose range contains `offset`, in document order.
     pub fn at(&self, offset: usize) -> Vec<&Annotation> {
-        self.in_order().into_iter().filter(|a| a.range.contains(&offset)).collect()
+        self.in_order().into_iter().filter(|a| a.scope == Scope::Range && a.range.contains(&offset)).collect()
     }
 
-    /// All annotations by `range.start`, then by id.
+    /// The whole-file annotations first, then the others by `range.start`, then by id.
     pub fn in_order(&self) -> Vec<&Annotation> {
         let mut out: Vec<&Annotation> = self.annotations.iter().collect();
-        out.sort_by_key(|a| (a.range.start, a.id));
+        out.sort_by_key(|a| (a.scope != Scope::File, a.range.start, a.id));
         out
     }
 
@@ -141,7 +174,7 @@ impl Review {
     /// Check each annotation against the document after a load. When `source[range]` is not the
     /// quote, move the range to the first match of the quote. With no match, set `detached`.
     pub fn reanchor(&mut self, source: &str) {
-        for annotation in &mut self.annotations {
+        for annotation in self.annotations.iter_mut().filter(|a| a.scope == Scope::Range) {
             if let Some(range) = reanchor_quote(&annotation.quote, source, &annotation.range) {
                 annotation.range = range;
                 annotation.detached = false;
@@ -196,7 +229,21 @@ fn quoted(word: &str, text: &str) -> String {
     format!("{word}\n{fence}\n{text}\n{fence}")
 }
 
+/// The first line of a block for a whole-file annotation.
+fn whole_file(annotation: &Annotation) -> String {
+    match annotation.kind {
+        Kind::LooksGood => "Looks good: the whole file".to_owned(),
+        Kind::Delete => "Remove: the whole file".to_owned(),
+        Kind::Comment | Kind::Replace => "Comment on: the whole file".to_owned(),
+    }
+}
+
 fn block(number: usize, section: &Section<'_>, annotation: &Annotation) -> String {
+    if annotation.scope == Scope::File {
+        let mut lines = vec![format!("## Annotation {number} (whole file)"), whole_file(annotation)];
+        lines.extend(tail(annotation));
+        return lines.join("\n");
+    }
     let place = if annotation.detached {
         "text not found".to_owned()
     } else {
@@ -219,6 +266,13 @@ fn block(number: usize, section: &Section<'_>, annotation: &Annotation) -> Strin
             lines.push(quoted("With:", annotation.replacement.as_deref().unwrap_or_default()));
         }
     }
+    lines.extend(tail(annotation));
+    lines.join("\n")
+}
+
+/// The label line and the note lines of a block.
+fn tail(annotation: &Annotation) -> Vec<String> {
+    let mut lines = Vec::new();
     if let Some(label) = &annotation.label {
         lines.push(format!("Label: {label}"));
     }
@@ -231,7 +285,7 @@ fn block(number: usize, section: &Section<'_>, annotation: &Annotation) -> Strin
                 .map(|line| if line.is_empty() { ">".to_owned() } else { format!("> {line}") }),
         );
     }
-    lines.join("\n")
+    lines
 }
 
 /// The Markdown that goes to the agent: the general note under a `# Note` heading, as a quote,
@@ -253,7 +307,7 @@ pub fn export(note: &str, sections: &[Section<'_>]) -> String {
     for section in sections.iter().filter(|section| !section.annotations.is_empty()) {
         parts.push(format!("# Annotations on {}", section.name));
         let mut ordered = section.annotations.clone();
-        ordered.sort_by_key(|a| (a.range.start, a.id));
+        ordered.sort_by_key(|a| (a.scope != Scope::File, a.range.start, a.id));
         for (index, annotation) in ordered.into_iter().enumerate() {
             parts.push(block(index + 1, section, annotation));
         }
@@ -578,5 +632,56 @@ mod tests {
     #[test]
     fn nothing_to_export_gives_an_empty_text() {
         assert_eq!(export("", &[]), "");
+    }
+
+    #[test]
+    fn export_of_whole_file_notes_comes_first() {
+        let source = "alpha\nbeta\n";
+        let mut review = Review::default();
+        let line = review.add(source, Kind::Comment, 6..10);
+        review.update(line, |a| a.note = "why".to_owned());
+        let good = review.add_file(Kind::LooksGood);
+        review.update(good, |a| a.note = "fine".to_owned());
+        review.add_file(Kind::Delete);
+        let text = export_one("", source, &review);
+        assert!(
+            text.starts_with(
+                "# Annotations on last reply\n\n\
+                 ## Annotation 1 (whole file)\nLooks good: the whole file\n> fine\n\n\
+                 ## Annotation 2 (whole file)\nRemove: the whole file\n\n\
+                 ## Annotation 3 (line 2)\nComment on: \"beta\"\n> why\n"
+            ),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn whole_file_comment_and_label() {
+        let mut review = Review::default();
+        let id = review.add_file(Kind::Comment);
+        review.update(id, |a| a.label = Some("must fix".to_owned()));
+        let text = export_one("", "x\n", &review);
+        assert!(
+            text.contains("## Annotation 1 (whole file)\nComment on: the whole file\nLabel: must fix\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_whole_file_note_is_not_at_any_offset_and_never_detaches() {
+        let mut review = Review::default();
+        let id = review.add_file(Kind::LooksGood);
+        assert_eq!(review.at(0).len(), 0);
+        review.reanchor("completely new text\n");
+        let note = review.annotations.iter().find(|a| a.id == id).expect("note");
+        assert!(!note.detached);
+        assert_eq!(note.scope, Scope::File);
+    }
+
+    #[test]
+    fn old_annotation_reads_as_range_scope() {
+        let json = r#"{"id":1,"kind":"Comment","range":{"start":0,"end":5},"quote":"alpha","note":"n","replacement":null,"label":null,"detached":false}"#;
+        let a: Annotation = serde_json::from_str(json).expect("old annotation");
+        assert_eq!(a.scope, Scope::Range);
     }
 }

@@ -100,6 +100,7 @@ impl Editor {
             general: self.general,
             annotation: None,
             quote: None,
+            scope: crate::review::Scope::Range,
         }
     }
 
