@@ -196,12 +196,6 @@ const MOVED_TEXT: &str = "The text under your note is gone after the new read, s
 /// The footer message when the whole-file key finds no file on the screen.
 const FILE_NOTES_ONLY: &str = "whole-file notes are for files";
 
-/// True when the editor of a draft has a place in the text: it is not the general note and not a
-/// note on the whole file.
-fn has_place(editing: &Editing) -> bool {
-    !editing.general && editing.scope == Scope::Range
-}
-
 /// The state of the viewer.
 #[derive(Debug)]
 #[allow(clippy::struct_excessive_bools, reason = "independent flags of the viewer state")]
@@ -997,7 +991,7 @@ impl App {
                 review.reanchor(new);
             }
             // A general note and a note on the whole file have no text to follow.
-            let lost = self.parked.get_mut(id).filter(|editing| has_place(editing)).is_some_and(|editing| {
+            let lost = self.parked.get_mut(id).filter(|editing| editing.has_place()).is_some_and(|editing| {
                 match reanchor_range(old, new, &editing.range) {
                     Some(range) => {
                         editing.range = range;
@@ -1014,7 +1008,7 @@ impl App {
                 let moved = self
                     .editor
                     .as_ref()
-                    .filter(|editor| !editor.general && editor.scope == Scope::Range)
+                    .filter(|editor| editor.has_place())
                     .map(|editor| reanchor_range(old, new, &editor.range));
                 match moved {
                     Some(Some(range)) => {
@@ -1212,8 +1206,7 @@ impl App {
 
     /// The state of an editor for a draft, with the text under its range in the shown document.
     fn editing_of(&self, editor: &Editor) -> Editing {
-        let placed = !editor.general && editor.scope == Scope::Range;
-        let quote = placed.then(|| self.doc.source.get(editor.range.clone()).map(str::to_owned));
+        let quote = editor.has_place().then(|| self.doc.source.get(editor.range.clone()).map(str::to_owned));
         Editing { annotation: self.editing_id, quote: quote.flatten(), ..editor.to_editing() }
     }
 
@@ -1221,11 +1214,13 @@ impl App {
     /// editor that was open.
     pub fn restore(&mut self, reply_id: &str, draft: Draft) {
         let Draft { mut review, mut editing, sent_at, .. } = draft;
+        // A whole file has no replace: only a changed draft file can hold one, and the editor goes.
+        editing.take_if(|open| open.scope == Scope::File && open.kind == Kind::Replace);
         if let Some(reply) = self.replies.iter().find(|reply| reply.id == reply_id) {
             let source = sanitize(&reply.text);
             review.reanchor(&source);
             // The document can have changed since the save: follow the text under the editor.
-            if let Some(open) = editing.as_mut().filter(|open| has_place(open)) {
+            if let Some(open) = editing.as_mut().filter(|open| open.has_place()) {
                 let moved =
                     open.quote.as_deref().and_then(|quote| reanchor_quote(quote, &source, &open.range));
                 if let Some(range) = moved {

@@ -1774,3 +1774,36 @@ fn e_on_a_whole_file_comment_in_the_rail_edits_it() {
     );
     assert_eq!(text.matches("## Annotation").count(), 1, "{text}");
 }
+
+#[test]
+fn a_restored_whole_file_replace_editor_is_dropped() {
+    use annorex::draft::{Draft, DraftKey, Editing};
+    use annorex::review::{Kind, Scope};
+    let draft = |kind| {
+        let mut draft = Draft::new(
+            DraftKey { agent: Agent::ClaudeCode, session: "s".to_owned(), document: "file:a.txt".to_owned() },
+            "a.txt",
+        );
+        draft.editing = Some(Editing {
+            kind,
+            range: 0..0,
+            text: "new text".to_owned(),
+            label: None,
+            general: false,
+            annotation: None,
+            quote: None,
+            scope: Scope::File,
+        });
+        draft
+    };
+    let mut app = files_app();
+    app.open_file(loaded("a.txt", "x\nx\n"));
+    app.restore("file:a.txt", draft(Kind::Replace));
+    assert!(app.editor().is_none(), "a whole file has no replace");
+    press(&mut app, "\n");
+    assert_eq!(app.export(), "");
+    app.restore("file:a.txt", draft(Kind::Comment));
+    assert!(app.editor().is_some(), "a whole-file comment comes back");
+    press(&mut app, "\n");
+    assert!(app.export().contains("Comment on: the whole file\n> new text\n"), "{}", app.export());
+}

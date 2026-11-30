@@ -25,6 +25,19 @@ pub enum EditorResult {
     Cancel,
 }
 
+/// True when an editor has a place in the text: it is not the general note and not a note on the
+/// whole file.
+fn placed(general: bool, scope: Scope) -> bool {
+    !general && scope == Scope::Range
+}
+
+impl Editing {
+    /// True when the editor of a draft has a place in the text. See [`Editor::has_place`].
+    pub(crate) fn has_place(&self) -> bool {
+        placed(self.general, self.scope)
+    }
+}
+
 /// An annotation that the user writes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Editor {
@@ -100,6 +113,12 @@ impl Editor {
             top: 0,
             area: Rect::ZERO,
         }
+    }
+
+    /// True when the editor has a place in the text: it is not the general note and not a note on
+    /// the whole file.
+    pub(crate) fn has_place(&self) -> bool {
+        placed(self.general, self.scope)
     }
 
     /// The state that a draft keeps.

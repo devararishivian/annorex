@@ -1605,8 +1605,7 @@ fn draw_editor(frame: &mut Frame, app: &mut App, area: Rect) {
     }
     let shown = lines.len();
     let height = u16::try_from(shown + 2).unwrap_or(u16::MAX).min(area.height);
-    let placed = !editor.general && editor.scope == Scope::Range;
-    let anchor = if placed { shown_rows(app, &editor.range) } else { None };
+    let anchor = if editor.has_place() { shown_rows(app, &editor.range) } else { None };
     let y = editor_top(area, height, anchor);
     let rect = Rect::new(area.x, y, area.width, height);
     if let Some(open) = app.editor.as_mut() {
