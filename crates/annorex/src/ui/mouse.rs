@@ -57,12 +57,12 @@ impl App {
     /// input takes no mouse event. The help screen closes on any button. An open editor takes only its
     /// `save` and `cancel` buttons.
     pub fn handle_mouse(&mut self, event: MouseEvent) -> Effect {
-        if let Some(what) = self.confirm {
+        if self.confirm.is_some() {
             let hit = self.hits.at(event.column, event.row).copied();
             return match (event.kind, hit) {
+                // A click on a button is the same as its key.
                 (MouseEventKind::Down(MouseButton::Left), Some(Hit::Answer(code))) => {
-                    self.status = None;
-                    self.confirm_key(KeyEvent::new(code, KeyModifiers::NONE), what)
+                    self.handle_key(KeyEvent::new(code, KeyModifiers::NONE))
                 }
                 _ => Effect::None,
             };

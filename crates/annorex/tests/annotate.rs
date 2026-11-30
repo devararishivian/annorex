@@ -2226,3 +2226,41 @@ fn snapshot_remove_question_80x24() {
     press(&mut app, "ax");
     insta::assert_snapshot!(render(&mut app, 80, 24));
 }
+
+/// A press and a release of the left button on the first cell of `text` on the screen.
+fn click_on(app: &mut App, width: u16, height: u16, text: &str) {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let screen = render(app, width, height);
+    let (row, column) = screen
+        .lines()
+        .enumerate()
+        .find_map(|(row, line)| line.find(text).map(|at| (row, line[..at].width())))
+        .unwrap_or_else(|| panic!("{text:?} is not on the screen:\n{screen}"));
+    let (row, column) = (u16::try_from(row).expect("row"), u16::try_from(column).expect("column"));
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        app.handle_mouse(MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE });
+    }
+}
+
+#[test]
+fn a_click_on_a_question_button_gives_the_same_footer_as_its_key() {
+    let mut footers = Vec::new();
+    for by_click in [false, true] {
+        let mut app = three_notes_on_one_block();
+        render(&mut app, 120, 40);
+        press(&mut app, "x");
+        assert!(last_row(&mut app, 120, 40).contains("3 notes here"));
+        click_on(&mut app, 120, 40, "x remove");
+        assert!(app.confirm_open(), "the card button asks");
+        if by_click {
+            click_on(&mut app, 120, 40, "[y] Remove");
+        } else {
+            press(&mut app, "y");
+        }
+        assert!(!app.confirm_open());
+        assert_eq!(app.annotation_count(), 2);
+        footers.push(last_row(&mut app, 120, 40));
+    }
+    assert!(!footers[1].contains("notes here"), "{}", footers[1]);
+    assert_eq!(footers[0], footers[1], "a click and a key give the same footer");
+}

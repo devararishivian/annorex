@@ -2752,6 +2752,55 @@ mod tests {
         assert!(app.poll_background(), "the notice changes the screen");
     }
 
+    /// Draw at 120x40, then press and release the left button on the first cell of `text`.
+    fn click_on(app: &mut App, text: &str) {
+        use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).expect("terminal");
+        terminal.draw(|frame| crate::ui::draw(frame, app)).expect("draw");
+        let buffer = terminal.backend().buffer();
+        let rows: Vec<String> =
+            (0..40).map(|y| (0..120).map(|x| buffer[(x, y)].symbol().to_owned()).collect()).collect();
+        let (row, column) = rows
+            .iter()
+            .enumerate()
+            .find_map(|(row, line)| line.find(text).map(|at| (row, line[..at].chars().count())))
+            .expect("text on the screen");
+        let (row, column) = (u16::try_from(row).expect("row"), u16::try_from(column).expect("column"));
+        for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+            app.handle_mouse(MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE });
+        }
+    }
+
+    #[test]
+    fn a_click_on_a_question_button_clears_the_rail_hint_as_its_key_does() {
+        let state = |by_click: bool| {
+            let mut app = app();
+            app.set_replies(vec![Reply { id: "r1".to_owned(), text: "alpha beta\n".to_owned(), at: None }]);
+            for keys in ["jcfirst", "cmiddle", "cthird"] {
+                for c in keys.chars() {
+                    app.handle_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+                }
+                app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            }
+            app.handle_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+            assert_eq!(app.rail_hint, Some((3, true)));
+            // The remove button of the card asks. A click does not go through the keys.
+            click_on(&mut app, "x remove");
+            assert!(app.confirm.is_some());
+            if by_click {
+                click_on(&mut app, "[y] Remove");
+            } else {
+                app.handle_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+            }
+            assert!(app.confirm.is_none());
+            (app.rail_hint, app.rail_scope.clone(), app.focus)
+        };
+        let by_key = state(false);
+        assert_eq!(by_key.0, None, "the key clears the rail hint");
+        assert_eq!(state(true), by_key, "a click and a key give the same state");
+    }
+
     #[test]
     fn a_poll_keeps_the_rail_scope_of_an_unchanged_reply() {
         let reply = |text: &str| Reply { id: "r1".to_owned(), text: text.to_owned(), at: None };
