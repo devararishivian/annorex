@@ -133,7 +133,7 @@ pub(super) fn layout_cards(notes: &[(u64, u16, u16)], rail: Rect) -> Vec<(u64, R
 }
 
 /// Wrap `text` to `width` columns at the spaces. A word longer than the width breaks anywhere.
-fn wrap_text(text: &str, width: usize) -> Vec<String> {
+pub(super) fn wrap_text(text: &str, width: usize) -> Vec<String> {
     let width = width.max(1);
     let mut out = Vec::new();
     for line in text.trim_end().split('\n') {

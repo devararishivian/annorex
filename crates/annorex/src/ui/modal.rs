@@ -7,10 +7,10 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Padding, Paragraph};
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 
 use super::app::{App, Confirm};
-use super::cards::word;
+use super::cards::{word, wrap_text};
 use super::draw::centered_box;
 use super::hits::Hit;
 use crate::review::Review;
@@ -137,7 +137,7 @@ pub(super) fn draw_question(frame: &mut Frame, app: &mut App, area: Rect) -> boo
     let width = MAX_WIDTH.min(area.width - 4);
     // The borders and one column of space on each side.
     let inner_width = width - 4;
-    let body = wrap(&question.body, inner_width);
+    let body = wrap_text(&question.body, usize::from(inner_width));
     let rows = button_rows(&question.buttons, inner_width);
     let body_rows = u16::try_from(body.len()).unwrap_or(u16::MAX);
     let button_count = u16::try_from(rows.len()).unwrap_or(u16::MAX);
@@ -216,42 +216,9 @@ fn button_rows(buttons: &[(KeyCode, &'static str)], width: u16) -> Vec<Vec<(KeyC
     rows
 }
 
-/// The lines of `text` in at most `width` columns. Words go to the next line when they do not fit;
-/// a word wider than a line breaks at the edge.
-fn wrap(text: &str, width: u16) -> Vec<String> {
-    let width = usize::from(width.max(1));
-    let mut lines = Vec::new();
-    for paragraph in text.split('\n') {
-        let mut line = String::new();
-        for part in paragraph.split(' ') {
-            let gap = usize::from(!line.is_empty());
-            if !line.is_empty() && line.width() + gap + part.width() > width {
-                lines.push(std::mem::take(&mut line));
-            } else if gap == 1 {
-                line.push(' ');
-            }
-            for c in part.chars() {
-                if line.width() + c.width().unwrap_or(0) > width {
-                    lines.push(std::mem::take(&mut line));
-                }
-                line.push(c);
-            }
-        }
-        lines.push(line);
-    }
-    lines
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn wrap_breaks_at_spaces_and_inside_long_words() {
-        assert_eq!(wrap("one two three", 7), ["one two", "three"]);
-        assert_eq!(wrap("abcdefghij", 4), ["abcd", "efgh", "ij"]);
-        assert_eq!(wrap("a\nb", 10), ["a", "b"]);
-    }
 
     #[test]
     fn buttons_flow_into_rows() {
