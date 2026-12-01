@@ -9,8 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ### Added
 
-- Notes on the whole file. Press `F` in file mode. The export has the lines `## Annotation N (whole file)` and
-  `Looks good: the whole file`, `Comment on: the whole file`, or `Remove: the whole file`.
+- Notes on the whole file. Press `F` in file mode, or click the footer hint `F whole file`. A dialog opens with the
+  buttons `[f] Looks good`, `[c] Comment`, `[d] Remove`, and `[esc] Cancel`. The export has the lines
+  `## Annotation N (whole file)` and `Looks good: the whole file`, `Comment on: the whole file`, or
+  `Remove: the whole file`.
+- Messages show in a toast at the top right of the document column. An info or a warning closes after 3 seconds. An
+  error stays until a key or a click. Any key closes the toast and still acts. A click closes it.
 
 ### Changed
 

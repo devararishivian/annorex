@@ -345,9 +345,11 @@ the list. A note that you edited during the preview stays with its reply.
 
 ### Note on the whole file
 
-In file mode, press `F` to write a note on the whole file. A strip shows with three items: `f` looks good, `c` comment,
-and `d` remove. It has no replace. `f` and `d` save at once. `c` opens the note box. Press `esc` to close the strip.
-Outside file mode, `F` shows `whole-file notes are for files` in the footer.
+In file mode, press `F` to write a note on the whole file. The footer shows the hint `F whole file`, and a click on it
+does the same. A dialog opens in the center with the title `Note on the whole file` and the path of the file. It has
+four buttons: `[f] Looks good`, `[c] Comment`, `[d] Remove`, and `[esc] Cancel`. There is no replace. `f` and `d` save
+at once. `c` opens the note box. A click on a button does the same as its key. Any other key closes the dialog.
+Outside file mode, `F` shows the message `whole-file notes are for files`.
 
 A whole-file note has no range and no quote. In the export, the notes on the whole file come first in the section of
 the file.
@@ -412,6 +414,15 @@ footer shows the keys of the current mode. The note keys and `S send`, `P paste`
 flow onto up to three rows. The footer has one row when the window has fewer than 16 rows. It also has one row while a
 question, the find input, or the note box is open. Annorex leaves out the hints that do not fit, from the end. `? help`
 and `q quit` stay while they fit.
+
+### Messages
+
+A message shows in a toast: a small box at the top right of the document column. The toast has a level. An info
+message tells that an action worked. A warning tells that Annorex refused or changed an action. An error tells that
+something failed. An info or a warning toast closes after 3 seconds. An error toast stays until you press a key or
+click. Any key closes the toast, and the key still does its action. A click on the toast closes it. The footer keeps the
+status of the document, the find input, `draft not saved: ...`, the notice of the file tree limit, and the guide of
+the card rail.
 
 The card rail marks one active note. When the document has the focus, it is the first note at the focus. When the rail
 has the focus, it is the note under the rail cursor. The active card has a thick border, a filled title bar, and the sign
@@ -516,7 +527,7 @@ Press any key to close it. The action name in the configuration file is `help`. 
 3. Press `S` or click the send button in the header. The button shows `[ Send N → agent ▸ ]`, with N the number of
    notes. After the agent got the message, Annorex deletes the notes that the send took from their drafts and closes.
    `P` asks first. After the paste, Annorex closes and keeps the notes as sent. When Enter was held, Annorex stays
-   open and keeps the notes as sent. If the send fails, Annorex stays open and keeps the drafts. The footer shows the
+   open and keeps the notes as sent. If the send fails, Annorex stays open and keeps the drafts. A toast shows the
    reason. `S`, `P`, and `Y` work in the document, the file tree, and the list of notes, but not in the note box.
 
 The export is Markdown. Without a general note, it starts with `# Annotations on last reply`. For an older reply, the
@@ -526,11 +537,11 @@ numbers, the quoted source text, and your note as a quote. The text before the q
 `Remove this:`, or `Looks good:`. A note on the whole file has the heading `## Annotation N (whole file)`. Its first
 line is `Looks good: the whole file`, `Comment on: the whole file`, or `Remove: the whole file`.
 
-Annorex does not add a second identical note. The note must match in kind, range, label, and text. The footer says
+Annorex does not add a second identical note. The note must match in kind, range, label, and text. A toast says
 `Already saved.`
 
 A send gives only the notes that Annorex did not send before. After you change a sent note, it counts as new. `Y`
-always copies all notes. If no note is new, the footer says `Nothing to send: no annotations yet.`
+always copies all notes. If no note is new, a toast says `Nothing to send: no annotations yet.`
 
 ### How a send works
 
@@ -549,19 +560,19 @@ Annorex never sends again automatically. If a step before the paste fails, Annor
 An idle agent starts to work on the notes. When the agent is busy, it still gets the message. Claude Code queues the
 message. Pi, OpenCode, Codex CLI, and OhMyPi use it to steer the current task.
 
-`S` refuses to send when the agent shows a dialog, such as a permission prompt. The footer says
+`S` refuses to send when the agent shows a dialog, such as a permission prompt. A toast says
 `Not sent: the agent shows a permission dialog. Your notes are kept.` Your notes stay in the draft.
 
-Annorex sends and pastes only when the agent process owns its Rex status record. Otherwise it refuses. The footer says
+Annorex sends and pastes only when the agent process owns its Rex status record. Otherwise it refuses. A toast says
 `Not sent: the agent has not reported its state yet; wait until it is ready. Your notes are kept.` This happens while
 the agent starts or shows a prompt that it does not report. Wait until the agent is ready, then press `S` again.
 
-If the agent opens a dialog after the paste, Annorex does not press Enter. The footer says
+If the agent opens a dialog after the paste, Annorex does not press Enter. A toast says
 `Pasted, but Enter was held`. The notes are in the input box of the agent. Annorex stays open and marks the notes as
 sent. Answer the dialog, then press Enter in the agent pane.
 
 When Annorex cannot send, use `P` or `Y`. `P` pastes the notes into the input box of the agent and does not press
-Enter. `Y` copies the notes with an OSC 52 sequence and with `pbcopy`. If only the OSC 52 part works, the footer says
+Enter. `Y` copies the notes with an OSC 52 sequence and with `pbcopy`. If only the OSC 52 part works, a toast says
 so. `P` and `Y` do not close Annorex.
 
 ### Quit

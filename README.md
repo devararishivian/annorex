@@ -212,8 +212,8 @@ the selection and show the action bar. The action bar has the four note types. Y
 3. Choose a file in the tree and press `enter`. Or press `ctrl+p` and type a part of its name.
 4. Annotate the file with the same keys as a reply.
 5. Open more files in the same way. Press `[` or `]` to go to the previous or the next open file.
-6. To write a note on the whole file, press `F`. Then press `f` to mark it as good, `c` to comment, or `d` to mark
-   it for removal. The export says `the whole file` for these notes.
+6. To write a note on the whole file, press `F`. A dialog opens. Press `f` to mark the file as good, `c` to comment,
+   or `d` to mark it for removal. The export says `the whole file` for these notes.
 
 The tree puts the files that the agent changed since your last prompt at the top, marked with `*`. When the agent
 changes an open file, a banner shows. Press `r` to read the file again. Your notes move with their text.
@@ -235,7 +235,7 @@ notes. When the agent is busy, Claude Code queues the message. Pi, OpenCode, Cod
 current task. The send button shows `queued` or `steers` while the agent works.
 
 After a successful send, Annorex closes. The sent notes leave the draft on disk, and Annorex deletes an empty draft.
-If the send fails, Annorex stays open, keeps your notes, and shows the reason in the footer. If a dialog opens after
+If the send fails, Annorex stays open, keeps your notes, and shows the reason in a message. If a dialog opens after
 the paste, Annorex does not press Enter. Annorex then stays open and marks the notes as sent. Answer the dialog, then
 press Enter in the agent pane.
 
@@ -258,7 +258,7 @@ Press `?` in Annorex to see all keys. This table gives the main keys.
 | `enter`             | Show the action bar for the focused block                                 |
 | `f` / `d`           | Note: looks good or remove. Both save at once and need no text            |
 | `c` / `s`           | Note: comment or replace. Both open the note box                          |
-| `F`                 | Note on the whole file (file mode only): `f`, `c`, or `d`                 |
+| `F`                 | Note on the whole file (file mode only): a dialog with `f`, `c`, `d`               |
 | `e` / `x`           | Edit or delete the note at the focus                                      |
 | `S`                 | Send the notes to the agent                                               |
 | `M`                 | Write a general note, then send                                           |
