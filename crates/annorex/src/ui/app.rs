@@ -12,6 +12,7 @@ use super::editor::{Editor, EditorResult};
 use super::focus::Mode;
 use super::hits::HitMap;
 use super::mouse::{Scroll, Tops};
+use super::toast::{Level, Toast};
 use super::tree::{Finder, Tree};
 use crate::agent::Agent;
 use crate::config::Config;
@@ -184,16 +185,16 @@ pub(crate) enum Selection {
     Lines { anchor: usize },
 }
 
-/// The footer message when a note key finds no text, in block mode and in text mode.
+/// The toast message when a note key finds no text, in block mode and in text mode.
 const NOTHING_TO_ANNOTATE: &str = "nothing to annotate";
 
-/// The footer message when a note key finds no focused block in block mode.
+/// The toast message when a note key finds no focused block in block mode.
 const CHOOSE_A_BLOCK: &str = "choose a block first (j/k or a click)";
 
-/// The footer message when the text under a note is gone after a new read.
+/// The toast message when the text under a note is gone after a new read.
 const MOVED_TEXT: &str = "The text under your note is gone after the new read, so the editor closed.";
 
-/// The footer message when the whole-file key finds no file on the screen.
+/// The toast message when the whole-file key finds no file on the screen.
 const FILE_NOTES_ONLY: &str = "whole-file notes are for files";
 
 /// The state of the viewer.
@@ -240,8 +241,8 @@ pub struct App {
     /// The help screen is open. Any key closes it.
     pub help_open: bool,
     pub(crate) query: Option<String>,
-    /// A message for the footer.
-    pub(crate) status: Option<String>,
+    /// The message in the toast. One toast at a time.
+    pub(crate) toast: Option<Toast>,
     /// The height of the document area in the last frame.
     pub(crate) page: usize,
     /// The clickable areas of the last frame.
@@ -358,7 +359,7 @@ impl App {
             find_input: None,
             help_open: false,
             query: None,
-            status: None,
+            toast: None,
             page: 20,
             hits: HitMap::default(),
             last_click: None,
@@ -469,7 +470,7 @@ impl App {
             return Effect::None;
         }
         if self.files.len() >= MAX_OPEN_FILES {
-            self.status = Some("Too many open files. Close one with W.".to_owned());
+            self.notify(Level::Warning, "Too many open files. Close one with W.");
             return Effect::None;
         }
         self.files.insert(
@@ -549,7 +550,7 @@ impl App {
         }
     }
 
-    /// Read a file of the work directory and show it. A failure goes to the footer.
+    /// Read a file of the work directory and show it. A failure goes to the toast.
     pub(super) fn open_path(&mut self, relative: &Path) -> Effect {
         let Some(root) = self.root.clone() else { return Effect::None };
         match crate::files::load(&root, relative) {
@@ -559,7 +560,7 @@ impl App {
                 if self.replies.len() > before { Effect::FileOpened } else { Effect::None }
             }
             Err(error) => {
-                self.status = Some(error.to_string());
+                self.notify(Level::Error, error.to_string());
                 Effect::None
             }
         }
@@ -754,9 +755,9 @@ impl App {
             Ok(loaded) => self.reload_file(&id, loaded),
             Err(crate::files::FileError::NotFound(_) | crate::files::FileError::NotAFile(_)) => {
                 self.changes.insert(id, ChangeKind::Deleted);
-                self.status = Some("The file is gone. Your notes are kept.".to_owned());
+                self.notify(Level::Warning, "The file is gone. Your notes are kept.");
             }
-            Err(error) => self.status = Some(error.to_string()),
+            Err(error) => self.notify(Level::Error, error.to_string()),
         }
     }
 
@@ -803,8 +804,10 @@ impl App {
         }
         match self.review() {
             Some(review) if review.has_unsent() && self.save_error.is_some() => {
-                self.status =
-                    Some("Not closed: the draft cannot be saved, so the notes would be lost.".to_owned());
+                self.notify(
+                    Level::Error,
+                    "Not closed: the draft cannot be saved, so the notes would be lost.",
+                );
             }
             Some(review) if review.has_unsent() => self.confirm = Some(Confirm::CloseFile),
             _ => self.close_shown(),
@@ -921,7 +924,7 @@ impl App {
     }
 
     /// Move the selection of the shown reply to its text in the new source. `old` is the range of the
-    /// selection before the change. A selection whose text is gone ends, and the footer says so.
+    /// selection before the change. A selection whose text is gone ends, and the toast says so.
     fn follow_selection(
         &mut self,
         old: Option<(String, Range<usize>)>,
@@ -940,7 +943,7 @@ impl App {
         let Some(moved) = reanchor_range(old_source, new_source, &range) else {
             self.selection = None;
             self.bar_open = false;
-            self.status = Some(MOVED_TEXT.to_owned());
+            self.notify(Level::Warning, MOVED_TEXT);
             return;
         };
         let last = self.doc.source.get(..moved.end).and_then(|head| head.char_indices().next_back());
@@ -980,7 +983,7 @@ impl App {
     }
 
     /// Put the annotations, the open editor, and the parked editors of changed replies on their
-    /// quoted text again. An editor whose text is gone closes, and the footer says so.
+    /// quoted text again. An editor whose text is gone closes, and the toast says so.
     fn place_again(&mut self, changed: &[(String, String, String)]) {
         if !changed.is_empty() {
             self.rail_hint = None;
@@ -1002,7 +1005,7 @@ impl App {
             });
             if lost {
                 self.parked.remove(id);
-                self.status = Some(MOVED_TEXT.to_owned());
+                self.notify(Level::Warning, MOVED_TEXT);
             }
             if self.shown_id.as_deref() == Some(id.as_str()) {
                 let moved = self
@@ -1019,7 +1022,7 @@ impl App {
                     Some(None) => {
                         self.editor = None;
                         self.editing_id = None;
-                        self.status = Some(MOVED_TEXT.to_owned());
+                        self.notify(Level::Warning, MOVED_TEXT);
                     }
                     None => {}
                 }
@@ -1075,9 +1078,30 @@ impl App {
         &self.reply_source
     }
 
-    /// Show a message in the footer until the next key.
-    pub fn set_status(&mut self, message: String) {
-        self.status = Some(message);
+    /// Show a message in the toast. Other modules give the level from the result that they know.
+    pub fn set_status(&mut self, level: Level, message: String) {
+        self.notify(level, message);
+    }
+
+    /// Show a message in the toast. It replaces the toast on the screen.
+    pub fn notify(&mut self, level: Level, text: impl Into<String>) {
+        self.toast = Some(Toast { level, text: text.into(), shown_at: Instant::now() });
+    }
+
+    /// Close the toast when its time is over at `now`. True when it closed a toast, so the screen
+    /// must be drawn again.
+    pub fn expire_toast(&mut self, now: Instant) -> bool {
+        let expired = self.toast.as_ref().is_some_and(|toast| toast.expired(now));
+        if expired {
+            self.toast = None;
+        }
+        expired
+    }
+
+    /// The toast on the screen.
+    #[doc(hidden)]
+    pub fn toast(&self) -> Option<&Toast> {
+        self.toast.as_ref()
     }
 
     /// The selected reply (0 is the newest) and the number of replies.
@@ -1148,9 +1172,9 @@ impl App {
         self.editor.as_ref()
     }
 
-    /// The message of the footer.
+    /// The text of the toast.
     pub fn status(&self) -> Option<&str> {
-        self.status.as_deref()
+        self.toast.as_ref().map(|toast| toast.text.as_str())
     }
 
     /// True when the app already has a review for the reply `id`.
@@ -1227,7 +1251,7 @@ impl App {
                     open.range = range;
                 } else {
                     editing = None;
-                    self.status = Some(MOVED_TEXT.to_owned());
+                    self.notify(Level::Warning, MOVED_TEXT);
                 }
             }
         }
@@ -1291,7 +1315,7 @@ impl App {
     /// it does nothing, so a paste never works as a list of commands.
     pub fn handle_paste(&mut self, text: &str) -> Effect {
         let Some(editor) = &mut self.editor else { return Effect::None };
-        self.status = None;
+        self.toast = None;
         editor.insert_str(&sanitize(text));
         Effect::SaveDraft
     }
@@ -1302,6 +1326,8 @@ impl App {
         }
         // A key brings the views that the wheel scrolled back to their focus.
         self.scroll = Scroll::default();
+        // Any key closes the toast. The key still does its normal action.
+        self.toast = None;
         if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
             // Like `q`: an open editor closes first, the first press asks about unsent notes, the
             // second press quits. The draft stays on disk.
@@ -1317,7 +1343,6 @@ impl App {
             self.file_dialog = false;
             return self.request_quit();
         }
-        self.status = None;
         if self.focus != Focus::Rail {
             self.rail_scope = None;
         }
@@ -1660,7 +1685,7 @@ impl App {
         self.show_hidden = !self.show_hidden;
         self.start_scan();
         let text = if self.show_hidden { "hidden files shown" } else { "hidden files hidden" };
-        self.status = Some(text.to_owned());
+        self.notify(Level::Info, text);
     }
 
     fn tree_key(&mut self, key: KeyEvent) -> Effect {
@@ -1834,7 +1859,7 @@ impl App {
             return;
         }
         match self.listed_place() {
-            None => self.status = Some("the text of this annotation was not found".to_owned()),
+            None => self.notify(Level::Warning, "the text of this annotation was not found"),
             Some(start) => {
                 self.cursor = start;
                 self.snap_cursor();
@@ -1877,7 +1902,7 @@ impl App {
             Confirm::Annotation(id) => {
                 self.confirm = None;
                 if code != KeyCode::Char('y') {
-                    self.status = Some("kept".to_owned());
+                    self.notify(Level::Info, "kept");
                     return Effect::None;
                 }
                 let Some(reply) = self.shown_id.clone() else { return Effect::None };
@@ -2000,7 +2025,7 @@ impl App {
         Some(match action {
             Action::Send => self.request_send(DeliveryMode::Send),
             Action::Paste if self.export().is_empty() => {
-                self.status = Some(self.nothing_to_send());
+                self.notify(Level::Warning, self.nothing_to_send());
                 Effect::None
             }
             Action::Paste => {
@@ -2015,7 +2040,7 @@ impl App {
     /// Send or paste the export, when there is something to send.
     pub(super) fn request_send(&mut self, mode: DeliveryMode) -> Effect {
         if self.export().is_empty() {
-            self.status = Some(self.nothing_to_send());
+            self.notify(Level::Warning, self.nothing_to_send());
             return Effect::None;
         }
         Effect::Send(mode)
@@ -2241,7 +2266,7 @@ impl App {
             .or_else(|| self.doc.lines.get(self.cursor_line()).map(|line| line.source.clone()))
     }
 
-    /// The footer message when a note key finds no range: ask for a block when there are blocks
+    /// The toast message when a note key finds no range: ask for a block when there are blocks
     /// but none has the focus.
     fn no_range_message(&self) -> &'static str {
         if self.mode == Mode::Browse && !self.doc.blocks.is_empty() {
@@ -2251,22 +2276,22 @@ impl App {
         }
     }
 
-    /// True, with the footer message, when block mode has no focus and the keys of a note cannot act.
+    /// True, with the toast message, when block mode has no focus and the keys of a note cannot act.
     fn needs_a_block(&mut self) -> bool {
         let needs = self.mode == Mode::Browse && !self.doc.blocks.is_empty();
         if needs {
-            self.status = Some(CHOOSE_A_BLOCK.to_owned());
+            self.notify(Level::Warning, CHOOSE_A_BLOCK);
         }
         needs
     }
 
     /// The whole-file key: open the dialog for a whole-file note. Without a file on the screen, the
-    /// footer says why not.
+    /// toast says why not.
     fn begin_file_note(&mut self) {
         if self.shown_file().is_some() {
             self.file_dialog = true;
         } else {
-            self.status = Some(FILE_NOTES_ONLY.to_owned());
+            self.notify(Level::Warning, FILE_NOTES_ONLY);
         }
     }
 
@@ -2298,7 +2323,7 @@ impl App {
             return Effect::SaveDraft;
         }
         let Some(range) = self.action_range().filter(|range| !range.is_empty()) else {
-            self.status = Some(self.no_range_message().to_owned());
+            self.notify(Level::Warning, self.no_range_message());
             return Effect::None;
         };
         self.editor = Some(Editor::new(kind, range));
@@ -2321,7 +2346,7 @@ impl App {
             Scope::File => 0..0,
             Scope::Range => {
                 let Some(range) = self.action_range().filter(|range| !range.is_empty()) else {
-                    self.status = Some(self.no_range_message().to_owned());
+                    self.notify(Level::Warning, self.no_range_message());
                     return Effect::None;
                 };
                 range
@@ -2336,7 +2361,7 @@ impl App {
                 && a.label.is_none()
                 && a.note.is_empty()
         }) {
-            self.status = Some("Already saved.".to_owned());
+            self.notify(Level::Warning, "Already saved.");
         } else {
             match scope {
                 Scope::File => review.add_file(kind),
@@ -2408,7 +2433,7 @@ impl App {
             ids = editable;
         }
         match ids.as_slice() {
-            [] => self.status = Some("no note here".to_owned()),
+            [] => self.notify(Level::Warning, "no note here"),
             [id] => return self.act_on_note(*id, remove),
             [first, ..] => {
                 self.open_rail(Some(*first));
@@ -2450,11 +2475,11 @@ impl App {
         };
         match annotation.kind {
             Kind::LooksGood => {
-                self.status = Some("Looks good has no text.".to_owned());
+                self.notify(Level::Warning, "Looks good has no text.");
                 return Effect::None;
             }
             Kind::Delete => {
-                self.status = Some("Remove has no text.".to_owned());
+                self.notify(Level::Warning, "Remove has no text.");
                 return Effect::None;
             }
             Kind::Comment | Kind::Replace => {}
@@ -2497,7 +2522,7 @@ impl App {
             }
             EditorResult::Save => {
                 if let Some(problem) = editor.problem() {
-                    self.status = Some(problem.to_owned());
+                    self.notify(Level::Warning, problem);
                     return Effect::None;
                 }
                 if editor.general {
@@ -2518,7 +2543,7 @@ impl App {
         editor.text.trim().clone_into(&mut review.note);
         self.sent.remove(&reply);
         if self.export().is_empty() {
-            self.status = Some(self.nothing_to_send());
+            self.notify(Level::Warning, self.nothing_to_send());
             return Effect::SaveDraft;
         }
         Effect::SendWithNote
@@ -2550,11 +2575,11 @@ impl App {
         }) {
             if existing.is_some() {
                 // An edit: keep the editor and its text, so the user can change it.
-                self.status = Some("Another note has this text.".to_owned());
+                self.notify(Level::Warning, "Another note has this text.");
                 self.editor = Some(editor);
                 self.editing_id = existing;
             } else {
-                self.status = Some("Already saved.".to_owned());
+                self.notify(Level::Warning, "Already saved.");
                 self.selection = None;
             }
             return;
@@ -2602,7 +2627,7 @@ impl App {
         let Some(query) = self.query.clone() else { return };
         let count = self.doc.lines.len();
         if count == 0 {
-            self.status = Some("no match".to_owned());
+            self.notify(Level::Warning, "no match");
             return;
         }
         let start = self.cursor_line();
@@ -2616,7 +2641,7 @@ impl App {
             });
         match found {
             Some(index) => self.find_at(index, &query),
-            None => self.status = Some("no match".to_owned()),
+            None => self.notify(Level::Warning, "no match"),
         }
     }
 

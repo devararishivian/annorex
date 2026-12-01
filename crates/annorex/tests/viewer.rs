@@ -9,7 +9,7 @@ use annorex::agent::Agent;
 use annorex::config::Config;
 use annorex::replies::{Candidate, Reply, SessionRef};
 use annorex::safety::Safety;
-use annorex::ui::{AgentState, App, Effect, Screen, draw};
+use annorex::ui::{AgentState, App, Effect, Level, Screen, draw};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -209,7 +209,11 @@ fn find_without_match_says_no_match() {
     let mut app = viewer();
     press(&mut app, "/zzzz-nothing\n");
     let screen = render(&mut app, 80, 24);
-    assert!(screen.lines().last().expect("footer").contains("no match"), "{screen}");
+    assert!(!screen.lines().last().expect("footer").contains("no match"), "{screen}");
+    assert!(
+        screen.lines().nth(2).is_some_and(|row| row.contains("\u{2502}no match\u{2502}")),
+        "the toast: {screen}"
+    );
 }
 
 #[test]
@@ -705,11 +709,14 @@ fn the_last_block_stays_on_the_screen_above_a_taller_footer() {
 }
 
 #[test]
-fn long_status_keeps_help_and_quit() {
+fn a_long_message_wraps_in_the_toast_and_the_footer_keeps_help_and_quit() {
     let mut app = viewer();
-    app.set_status("x".repeat(200));
+    app.set_status(Level::Info, "x".repeat(200));
     let screen = render(&mut app, 80, 24);
     let footer = screen.lines().last().unwrap_or_default().to_owned();
     assert!(footer.contains("? help") && footer.contains("q quit"), "{footer}");
-    assert!(footer.contains('\u{2026}'), "{footer}");
+    assert!(!footer.contains('x'), "{footer}");
+    // The toast is 50 columns at most: 48 columns of text in each full row.
+    let rows = screen.lines().filter(|row| row.contains(&"x".repeat(48))).count();
+    assert_eq!(rows, 4, "{screen}");
 }

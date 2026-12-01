@@ -10,6 +10,7 @@ use unicode_width::UnicodeWidthStr;
 use super::app::{App, BoxView, Effect, Focus, ReplySource, Screen, Selection, is_word};
 use super::focus::{Mode, Move};
 use super::hits::Hit;
+use super::toast::Level;
 use crate::deliver::DeliveryMode;
 use crate::doc::joins;
 use crate::keys::Action;
@@ -137,7 +138,11 @@ impl App {
             .take()
             .is_some_and(|(time, x, y)| (x, y) == (column, row) && time.elapsed() <= DOUBLE_CLICK);
         self.drag = None;
-        self.status = None;
+        // A click on the toast only closes it. Any other click also closes it and then acts.
+        let closed = self.toast.take().is_some();
+        if closed && hit == Some(Hit::Toast) {
+            return Effect::None;
+        }
         // A press closes the action strip, except on the strip itself. A press on an item acts on
         // the selection first.
         if !matches!(hit, Some(Hit::Bar | Hit::Action(_))) {
@@ -317,7 +322,7 @@ impl App {
                 let block = self.doc.block_near(start).unwrap_or(0);
                 self.focus_block(block);
             }
-            None => self.status = Some("the text of this annotation was not found".to_owned()),
+            None => self.notify(Level::Warning, "the text of this annotation was not found"),
         }
     }
 

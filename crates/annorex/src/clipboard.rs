@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use crate::ui::App;
+use crate::ui::{App, Level};
 
 /// A place that takes text.
 pub trait Clipboard {
@@ -110,22 +110,24 @@ impl<W: Write> Clipboard for SystemClipboard<W> {
     }
 }
 
-/// Copy the notes of the reply on the screen. The footer tells the result.
+/// Copy the notes of the reply on the screen. The toast tells the result.
 pub fn copy_review(app: &mut App, clipboard: &mut impl Clipboard) {
     let count = app.annotation_count();
     let text = app.export_all();
     if text.is_empty() {
-        app.set_status("Nothing to copy: no annotations yet.".to_owned());
+        app.set_status(Level::Warning, "Nothing to copy: no annotations yet.".to_owned());
         return;
     }
-    let message = match clipboard.copy(&text) {
-        Ok(()) => format!("Copied {count} annotation{}.", if count == 1 { "" } else { "s" }),
-        Err(error) if error.terminal_sent => {
-            format!("Copied through the terminal only ({}). The terminal may ignore it.", error.message)
-        }
-        Err(error) => format!("Copy failed: {}", error.message),
+    let (level, message) = match clipboard.copy(&text) {
+        Ok(()) => (Level::Info, format!("Copied {count} annotation{}.", if count == 1 { "" } else { "s" })),
+        // The terminal got the text, but the clipboard program failed.
+        Err(error) if error.terminal_sent => (
+            Level::Warning,
+            format!("Copied through the terminal only ({}). The terminal may ignore it.", error.message),
+        ),
+        Err(error) => (Level::Error, format!("Copy failed: {}", error.message)),
     };
-    app.set_status(message);
+    app.set_status(level, message);
 }
 
 #[cfg(test)]

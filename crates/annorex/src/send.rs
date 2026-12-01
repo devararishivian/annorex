@@ -4,12 +4,12 @@ use std::time::Duration;
 
 use crate::deliver::{DeliverError, DeliveryMode, Outcome, RexApi, Sleeper, deliver};
 use crate::draft::{Draft, DraftError, DraftStore};
-use crate::ui::App;
+use crate::ui::{App, Level};
 
 /// The limit of the delivery (spec §7.4). Annorex cannot see the input box of the agent.
 const PROMPT_LIMIT: &str = "If the agent prompt had text, the notes joined it.";
 
-/// What `send_review` did. The strings are the messages of the footer.
+/// What `send_review` did. The strings are the messages of the toast.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SendResult {
     /// The paste and the Enter key were written.
@@ -64,24 +64,30 @@ pub fn apply_result(app: &mut App, result: SendResult, now: &str) -> bool {
         SendResult::Sent | SendResult::Pasted => {
             let word = if result == SendResult::Sent { "Sent" } else { "Pasted" };
             app.finish_send(now);
-            app.set_status(format!("{word}. {PROMPT_LIMIT}"));
+            app.set_status(Level::Info, format!("{word}. {PROMPT_LIMIT}"));
             app.close_after_send();
             true
         }
         SendResult::Held(message) => {
             // The notes are in the input box of the agent. Stay open so the message shows.
             app.finish_send(now);
-            app.set_status(message);
+            app.set_status(Level::Warning, message);
             app.cancel_pending_quit();
             true
         }
         SendResult::Nothing => {
-            app.set_status("Nothing to send: no annotations yet.".to_owned());
+            app.set_status(Level::Warning, "Nothing to send: no annotations yet.".to_owned());
             app.cancel_pending_quit();
             false
         }
-        SendResult::Refused(message) | SendResult::Failed(message) => {
-            app.set_status(message);
+        SendResult::Refused(message) => {
+            // The agent shows a dialog: Annorex keeps the notes. Nothing failed.
+            app.set_status(Level::Warning, message);
+            app.cancel_pending_quit();
+            false
+        }
+        SendResult::Failed(message) => {
+            app.set_status(Level::Error, message);
             app.cancel_pending_quit();
             false
         }

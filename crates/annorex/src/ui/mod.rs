@@ -10,6 +10,7 @@ mod hits;
 mod modal;
 mod mouse;
 mod theme;
+mod toast;
 mod tree;
 
 pub use app::{AgentState, App, Effect, ReplySource, Screen, StartView, file_id};
@@ -17,3 +18,4 @@ pub use draw::draw;
 pub use editor::{Editor, EditorResult};
 pub use focus::Mode;
 pub use mouse::{DOUBLE_CLICK, WHEEL_LINES};
+pub use toast::{Level, TOAST_LIFE, Toast};

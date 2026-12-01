@@ -19,6 +19,7 @@ use super::focus::{Mode, View};
 use super::hits::Hit;
 use super::modal;
 use super::theme::{BOLD, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED};
+use super::toast;
 use crate::agent::Agent;
 use crate::doc::{Doc, DocKind, DocSpan, SpanStyle};
 use crate::files::TREE_LIMIT;
@@ -304,8 +305,12 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             draw_footer(frame, app, footer, left, rows);
         }
         Screen::Viewer => {
-            draw_viewer(frame, app, layout, header, footer);
+            let doc_area = draw_viewer(frame, app, layout, header, footer);
             draw_footer(frame, app, footer, left, rows);
+            // The toast lies over the document. The help, the dialog, and the question lie over it.
+            if let Some(doc_area) = doc_area {
+                toast::draw(frame, app, doc_area);
+            }
             if app.help_open {
                 draw_help(frame, area, app);
             }
@@ -700,8 +705,9 @@ fn doc_status(app: &App) -> String {
     if place.is_empty() { notes } else { format!("{place} · {notes}") }
 }
 
+/// Put the parts of the viewer on the screen. Returns the document area, where the toast goes.
 #[allow(clippy::too_many_lines, reason = "one place that puts the parts of the viewer on the screen")]
-fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect, footer: Rect) {
+fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect, footer: Rect) -> Option<Rect> {
     let position = position_text(app);
     let state = app.state.header_text();
     let base = format!("Annorex · {} · {state} · {position}", title_of(app));
@@ -739,7 +745,7 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect, f
     let (body, tree, rail) = match layout {
         Layout::Single { doc, .. } => (doc, None, None),
         Layout::Wide { doc, tree, rail, .. } => (doc, tree, rail),
-        Layout::TooSmall => return,
+        Layout::TooSmall => return None,
     };
     let narrow = matches!(layout, Layout::Single { .. });
     if tree.is_some() {
@@ -761,6 +767,7 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect, f
         Some(list) => Rect { width: doc_area.width - list.width, ..doc_area },
         None => doc_area,
     };
+    let toast_area = doc_area;
     let (doc_area, side) = match rail {
         // The rail starts at the first document row, so a card lines up with its note.
         Some(rail) => (doc_area, Side::Rail(Rect { y: doc_area.y, height: doc_area.height, ..rail })),
@@ -831,11 +838,12 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect, f
             BoxView::Finder => draw_finder(frame, app, rect),
         }
     }
+    Some(toast_area)
 }
 
-/// The left text of the footer: the question, the find input, the message, or the status of the
-/// document. `tree_shown` is true when the tree is on the screen. `screen` is the whole frame. The
-/// screens Error and Picker have no left text.
+/// The left text of the footer: the question, the find input, a state that lasts, or the status of
+/// the document. The toast shows the messages. `tree_shown` is true when the tree is on the screen.
+/// `screen` is the whole frame. The screens Error and Picker have no left text.
 fn footer_left(app: &App, tree_shown: bool, screen: Rect) -> Option<(String, Style)> {
     if !matches!(app.screen, Screen::Viewer) {
         return None;
@@ -850,14 +858,10 @@ fn footer_left(app: &App, tree_shown: bool, screen: Rect) -> Option<(String, Sty
     if let Some(question) = question {
         return Some((question, bold));
     }
-    let message = app
-        .status
-        .clone()
-        .or_else(|| app.save_error.as_ref().map(|error| format!("draft not saved: {error}")))
-        .or_else(|| {
-            (tree_shown && app.tree.is_truncated())
-                .then(|| format!("The tree shows the first {} entries.", thousands(TREE_LIMIT)))
-        });
+    let message = app.save_error.as_ref().map(|error| format!("draft not saved: {error}")).or_else(|| {
+        (tree_shown && app.tree.is_truncated())
+            .then(|| format!("The tree shows the first {} entries.", thousands(TREE_LIMIT)))
+    });
     Some(match message {
         Some(message) => (message, bold),
         None => (doc_status(app), DIM),

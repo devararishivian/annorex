@@ -2093,7 +2093,9 @@ fn n_esc_and_another_key_keep_the_note_and_say_kept() {
         press_key(&mut app, key, KeyModifiers::NONE);
         assert_eq!(app.annotation_count(), 1, "{key:?} keeps the note");
         assert_eq!(app.status(), Some("kept"), "{key:?}");
-        assert!(last_row(&mut app, 80, 24).contains("kept"));
+        let screen = render(&mut app, 80, 24);
+        assert!(screen.contains("\u{256d} i ") && screen.contains("kept"), "the toast says it: {screen}");
+        assert!(!last_row(&mut app, 80, 24).contains("kept"), "{screen}");
     }
 }
 

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use annorex_hosts::roots::Roots;
 use ratatui::DefaultTerminal;
@@ -27,7 +27,7 @@ use crate::replies::{
 use crate::rex::{Rex, RexError, Runner, SystemRunner};
 use crate::safety::{Safety, check};
 use crate::send::{SendResult, apply_result, save_after_send, send_review};
-use crate::ui::{AgentState, App, Effect, ReplySource, Screen, StartView, draw};
+use crate::ui::{AgentState, App, Effect, Level, ReplySource, Screen, StartView, draw};
 use crate::update;
 
 /// The longest wait for an event before the loop draws again.
@@ -122,6 +122,8 @@ pub fn run_loop(
             redraw = true;
         }
         redraw |= app.poll_background();
+        // An info or a warning toast closes by itself.
+        redraw |= app.expire_toast(Instant::now());
         if stop.load(Ordering::SeqCst) {
             return Ok(());
         }
@@ -378,7 +380,7 @@ impl<R: Runner> Viewer<'_, R> {
             app.open_tree();
         }
         if !problems.is_empty() {
-            app.set_status(problems.join("; "));
+            app.set_status(Level::Error, problems.join("; "));
         }
         app
     }
@@ -471,7 +473,7 @@ impl<R: Runner> Viewer<'_, R> {
     }
 
     /// Load the draft of each document that the app has no review for. A draft that cannot be read
-    /// stays on disk and shows in the footer.
+    /// stays on disk and shows in the toast.
     fn restore_drafts(&self, app: &mut App) {
         for id in app.reply_ids() {
             if !app.has_review(&id) {
@@ -486,7 +488,7 @@ impl<R: Runner> Viewer<'_, R> {
         match store.load(&key) {
             Ok(Some(draft)) => app.restore(id, draft),
             Ok(None) => {}
-            Err(error @ DraftError::Unreadable { .. }) => app.set_status(error.to_string()),
+            Err(error @ DraftError::Unreadable { .. }) => app.set_status(Level::Error, error.to_string()),
             Err(error) => app.set_save_error(Some(error.to_string())),
         }
     }
@@ -593,15 +595,15 @@ impl<R: Runner> Viewer<'_, R> {
             Some(session) if self.state.agent != Some(Agent::ClaudeCode) => read_session(session),
             _ => {
                 if let Err(message) = self.locate() {
-                    app.set_status(message);
+                    app.set_status(Level::Error, message);
                     return;
                 }
                 self.find_replies()
             }
         };
         match result {
-            // Keep the reply on the screen. The footer tells why the reload failed.
-            (ReplySource::Missing(message), _) if showing => app.set_status(message),
+            // Keep the reply on the screen. The toast tells why the reload failed.
+            (ReplySource::Missing(message), _) if showing => app.set_status(Level::Error, message),
             (reply_source, replies) => {
                 app.cache.clear();
                 show(app, reply_source, replies);

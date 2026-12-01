@@ -9,7 +9,7 @@ use annorex::config::Config;
 use annorex::files::{LoadedFile, Stamp};
 use annorex::replies::Reply;
 use annorex::safety::Safety;
-use annorex::ui::{AgentState, App, Effect, Screen, StartView, draw};
+use annorex::ui::{AgentState, App, Effect, Level, Screen, StartView, draw};
 use annorex::watch::{Change, ChangeKind};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -268,6 +268,14 @@ fn last_app() -> (tempfile::TempDir, App) {
 /// The last row of a render: the footer.
 fn footer(screen: &str) -> &str {
     screen.lines().last().unwrap_or_default()
+}
+
+/// True when `text` is in the toast: a row of a box above the footer, and not in the footer.
+fn in_toast(screen: &str, text: &str) -> bool {
+    let rows: Vec<&str> = screen.lines().collect();
+    let body = &rows[..rows.len().saturating_sub(3)];
+    !in_footer(screen, text)
+        && body.iter().any(|row| row.find(text).is_some_and(|at| row[..at].contains('\u{2502}')))
 }
 
 /// True when `text` is in one of the three rows that the footer can have.
@@ -1316,12 +1324,14 @@ fn restored_editor_drops_when_its_text_is_gone() {
     draft.editing = Some(editing(Some("GONE")));
     app.restore("file:a.txt", draft.clone());
     assert!(app.editor().is_none(), "the editor closes when the quote is gone");
-    assert!(render(&mut app, 100, 12).contains("gone after the new read"), "quote gone");
+    let screen = render(&mut app, 100, 12);
+    assert!(in_toast(&screen, "The text under your note is gone"), "quote gone: {screen}");
     press(&mut app, "j");
     draft.editing = Some(editing(None));
     app.restore("file:a.txt", draft);
     assert!(app.editor().is_none(), "the editor closes when the draft has no quote");
-    assert!(render(&mut app, 100, 12).contains("gone after the new read"));
+    let screen = render(&mut app, 100, 12);
+    assert!(in_toast(&screen, "The text under your note is gone"), "{screen}");
 }
 
 /// Wait for the scan that a key started.
@@ -1518,7 +1528,8 @@ fn shift_f_in_the_last_reply_view_only_shows_a_message() {
     let (_dir, mut app) = last_app_with(1);
     press(&mut app, "\nF"); // choose the reply in the start list, then F
     assert_eq!(app.export(), "");
-    assert!(in_footer(&render(&mut app, 120, 40), "whole-file notes are for files"));
+    let screen = render(&mut app, 120, 40);
+    assert!(in_toast(&screen, "whole-file notes are for files"), "{screen}");
 }
 
 #[test]
@@ -1526,7 +1537,8 @@ fn a_second_whole_file_looks_good_is_already_saved() {
     let mut app = two_files();
     press(&mut app, "FfFf");
     assert_eq!(app.export().matches("(whole file)").count(), 1);
-    assert!(in_footer(&render(&mut app, 120, 40), "Already saved."));
+    let screen = render(&mut app, 120, 40);
+    assert!(in_toast(&screen, "Already saved."), "{screen}");
 }
 
 #[test]
@@ -1878,4 +1890,89 @@ fn a_restored_whole_file_replace_editor_is_dropped() {
     assert!(app.editor().is_some(), "a whole-file comment comes back");
     press(&mut app, "\n");
     assert!(app.export().contains("Comment on: the whole file\n> new text\n"), "{}", app.export());
+}
+
+#[test]
+fn shift_f_in_the_last_reply_view_shows_a_warning_toast_at_the_top_right() {
+    let (_dir, mut app) = last_app_with(1);
+    press(&mut app, "\nF");
+    let toast = app.toast().expect("a toast");
+    assert_eq!((toast.level, toast.text.as_str()), (Level::Warning, "whole-file notes are for files"));
+    let screen = render(&mut app, 120, 40);
+    let rows: Vec<&str> = screen.lines().collect();
+    // The top border is on the first row below the header, and it has the sign of a warning.
+    assert!(rows[1].contains("\u{256d} ! "), "{screen}");
+    let (row, column) = position_of(&screen, "whole-file notes are for files");
+    assert_eq!(row, 2, "{screen}");
+    // The text plus the border, at the right of the document area.
+    assert!(column > 40, "the toast is at the right: {screen}");
+    assert!(rows[2].ends_with("\u{2502}"), "{screen}");
+    assert!(!in_footer(&screen, "whole-file notes"), "the footer does not show it: {screen}");
+}
+
+#[test]
+fn a_key_closes_the_toast_and_still_acts() {
+    let mut app = two_files();
+    press(&mut app, "FfFf");
+    assert!(app.toast().is_some());
+    press(&mut app, "j");
+    assert!(app.toast().is_none(), "the key closes the toast");
+    let screen = render(&mut app, 120, 40);
+    assert!(!screen.contains("Already saved."), "{screen}");
+    assert!(footer(&screen).contains("block 1/"), "`j` still moves: {screen}");
+}
+
+#[test]
+fn a_click_on_the_toast_closes_it() {
+    let mut app = two_files();
+    press(&mut app, "FfFf");
+    let screen = render(&mut app, 120, 40);
+    let before = footer(&screen).to_owned();
+    let (row, column) = position_of(&screen, "Already saved.");
+    click(&mut app, column, row);
+    assert!(app.toast().is_none(), "the click closes the toast");
+    let screen = render(&mut app, 120, 40);
+    assert!(!screen.contains("Already saved."), "{screen}");
+    assert_eq!(footer(&screen), before, "the click does nothing else");
+}
+
+#[test]
+fn a_new_message_replaces_the_toast() {
+    let mut app = two_files();
+    app.notify(Level::Info, "first message");
+    app.notify(Level::Error, "second message");
+    let toast = app.toast().expect("a toast");
+    assert_eq!((toast.level, toast.text.as_str()), (Level::Error, "second message"));
+    let screen = render(&mut app, 120, 40);
+    assert!(in_toast(&screen, "second message") && !screen.contains("first message"), "{screen}");
+    assert!(screen.contains("\u{256d} \u{2715} "), "the sign of an error: {screen}");
+}
+
+#[test]
+fn a_question_box_draws_over_the_toast() {
+    let mut app = two_files();
+    press(&mut app, "jcnote\nW");
+    assert!(app.confirm_open());
+    // A long error wraps to many rows, so the toast reaches the question box.
+    app.notify(Level::Error, "x".repeat(800));
+    let screen = render(&mut app, 120, 24);
+    assert!(screen.contains("xxxx"), "the toast shows: {screen}");
+    let (row, _) = position_of(&screen, "Close file");
+    let title = screen.lines().nth(usize::from(row)).expect("row");
+    let after = &title[title.find("Close file").expect("title")..];
+    assert!(
+        after.contains('\u{256e}') && !after[..after.find('\u{256e}').expect("corner")].contains('x'),
+        "{screen}"
+    );
+    assert!(screen.contains("[y] Close") && screen.contains("[n] Keep open"), "{screen}");
+}
+
+#[test]
+fn the_footer_keeps_draft_not_saved() {
+    let mut app = two_files();
+    app.set_save_error(Some("disk full".to_owned()));
+    app.notify(Level::Info, "Copied 1 annotation.");
+    let screen = render(&mut app, 120, 40);
+    assert!(in_footer(&screen, "draft not saved: disk full"), "{screen}");
+    assert!(in_toast(&screen, "Copied 1 annotation."), "{screen}");
 }

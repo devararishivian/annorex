@@ -39,6 +39,8 @@ pub(crate) enum Hit {
     TreePane,
     NotesPane,
     RailPane,
+    /// The toast. A click closes it and does nothing else.
+    Toast,
 }
 
 /// The areas of the last frame, in the order of drawing.
