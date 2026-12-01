@@ -268,9 +268,9 @@ pub struct App {
     /// block mode, and the `v` or `V` that ends a selection open it. Each other key in the
     /// document, a press of the mouse, and another document close it.
     pub(crate) bar_open: bool,
-    /// The action strip is for the whole file: the whole-file key opened it. Each key in the
-    /// document and a press of the mouse outside the strip clear it, the same as `bar_open`.
-    pub(crate) file_strip: bool,
+    /// The dialog for a whole-file note shows: the whole-file key or its hint opened it. The next
+    /// key closes it. Only the note keys and the dialog buttons act while it shows.
+    pub(crate) file_dialog: bool,
     pub(crate) editor: Option<Editor>,
     /// True when the terminal reports `shift+enter` as its own key. The tui sets it at start. The
     /// footer of the note box then names `shift+enter` and not `ctrl+j`.
@@ -372,7 +372,7 @@ impl App {
             sent: HashMap::new(),
             selection: None,
             bar_open: false,
-            file_strip: false,
+            file_dialog: false,
             editor: None,
             shift_enter: false,
             editing_id: None,
@@ -1118,7 +1118,7 @@ impl App {
             self.editing_id = None;
             self.selection = None;
             self.bar_open = false;
-            self.file_strip = false;
+            self.file_dialog = false;
             self.mode = Mode::Browse;
             self.cursor = self.block_start(0).unwrap_or(self.cursor);
             self.confirm = None;
@@ -1314,6 +1314,7 @@ impl App {
                 return Effect::Quit;
             }
             self.confirm = None;
+            self.file_dialog = false;
             return self.request_quit();
         }
         self.status = None;
@@ -1332,6 +1333,9 @@ impl App {
         if self.find_input.is_some() {
             self.find_key(key);
             return Effect::None;
+        }
+        if self.file_dialog {
+            return self.file_dialog_key(key);
         }
         if self.help_open {
             self.help_open = false;
@@ -1396,17 +1400,8 @@ impl App {
         // Each key closes the action strip: a move, `esc`, a note key, and a key that opens a part.
         // The keys that end a selection open it again. The help screen only covers it.
         let strip_was_open = std::mem::take(&mut self.bar_open);
-        let file_strip = std::mem::take(&mut self.file_strip);
-        match self.action_of(key) {
-            Some(Action::Help) => {
-                self.bar_open = strip_was_open;
-                self.file_strip = file_strip;
-            }
-            // The note keys read the flag of the file strip, and clear it.
-            Some(Action::Comment | Action::LooksGood | Action::Delete | Action::Replace) => {
-                self.file_strip = file_strip && strip_was_open;
-            }
-            _ => {}
+        if self.action_of(key) == Some(Action::Help) {
+            self.bar_open = strip_was_open;
         }
         // `esc` with nothing selected and nothing focused is the top level: it quits, like `q`.
         if key.code == KeyCode::Esc && self.mode == Mode::Browse && !strip_was_open {
@@ -2265,24 +2260,36 @@ impl App {
         needs
     }
 
-    /// The whole-file key: open the action strip for the whole file. Without a file on the screen,
-    /// the footer says why not.
+    /// The whole-file key: open the dialog for a whole-file note. Without a file on the screen, the
+    /// footer says why not.
     fn begin_file_note(&mut self) {
         if self.shown_file().is_some() {
-            self.bar_open = true;
-            self.file_strip = true;
+            self.file_dialog = true;
         } else {
             self.status = Some(FILE_NOTES_ONLY.to_owned());
         }
     }
 
-    /// A note key or a strip item: open the editor of a new note. With the file strip, the note is
+    /// A key while the whole-file dialog shows. The keys of looks good and remove save the note,
+    /// and the comment key opens the editor. Each other key only closes the dialog.
+    fn file_dialog_key(&mut self, key: KeyEvent) -> Effect {
+        let effect = match self.action_of(key) {
+            Some(Action::LooksGood) => self.add_instant(Kind::LooksGood),
+            Some(Action::Delete) => self.add_instant(Kind::Delete),
+            Some(Action::Comment) => self.begin_new(Kind::Comment),
+            _ => Effect::None,
+        };
+        self.file_dialog = false;
+        effect
+    }
+
+    /// A note key or a strip item: open the editor of a new note. With the file dialog, the note is
     /// on the whole file, and a replace does nothing.
     pub(super) fn begin_new(&mut self, kind: Kind) -> Effect {
         if self.shown_id.is_none() {
             return Effect::None;
         }
-        if std::mem::take(&mut self.file_strip) {
+        if std::mem::take(&mut self.file_dialog) {
             if kind == Kind::Replace {
                 return Effect::None;
             }
@@ -2306,10 +2313,10 @@ impl App {
 
     /// `f` and `d`: a note without text on the current range. It is saved at once and no box opens.
     /// The strip closes and the selection ends.
-    /// With the file strip, the note is on the whole file.
+    /// With the file dialog, the note is on the whole file.
     pub(super) fn add_instant(&mut self, kind: Kind) -> Effect {
         let Some(reply) = self.shown_id.clone() else { return Effect::None };
-        let scope = if std::mem::take(&mut self.file_strip) { Scope::File } else { Scope::Range };
+        let scope = if std::mem::take(&mut self.file_dialog) { Scope::File } else { Scope::Range };
         let range = match scope {
             Scope::File => 0..0,
             Scope::Range => {

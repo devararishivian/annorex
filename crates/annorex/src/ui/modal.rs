@@ -1,10 +1,10 @@
-//! The questions: a box with a title, a text, and a button for each answer. A click on a button acts
-//! as its key. In a small area the question stays in the footer.
+//! The questions and the whole-file dialog: a box with a title, a text, and a button for each
+//! answer. A click on a button acts as its key. In a small area a question stays in the footer.
 
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Padding, Paragraph};
 use unicode_width::UnicodeWidthStr;
@@ -13,8 +13,10 @@ use super::app::{App, Confirm};
 use super::cards::{word, wrap_text};
 use super::draw::centered_box;
 use super::hits::Hit;
-use super::theme::{BOLD, DANGER, WARN};
-use crate::review::{Review, Scope};
+use super::theme::{BOLD, DANGER, FOCUS, WARN};
+use crate::keys::Action;
+use crate::review::{Kind, Review, Scope};
+use crate::wrap::fit;
 
 /// The smallest area that shows the box. A smaller area keeps the question in the footer.
 const MIN_WIDTH: u16 = 30;
@@ -126,6 +128,20 @@ pub(super) fn footer_keys(buttons: &[(KeyCode, &'static str)]) -> String {
     out
 }
 
+/// One button of a box: the key, the word, and the target of a click.
+struct Button {
+    key: String,
+    label: &'static str,
+    hit: Hit,
+}
+
+impl Button {
+    /// A button that acts as the key `code`.
+    fn answer(code: KeyCode, label: &'static str) -> Self {
+        Self { key: key_name(code), label, hit: Hit::Answer(code) }
+    }
+}
+
 /// True when `area` is large enough for the box.
 pub(super) fn fits(area: Rect) -> bool {
     area.width >= MIN_WIDTH && area.height >= MIN_HEIGHT
@@ -139,11 +155,54 @@ pub(super) fn draw_question(frame: &mut Frame, app: &mut App, area: Rect) -> boo
         return false;
     }
     let question = question(app, what);
-    let width = MAX_WIDTH.min(area.width - 4);
-    // The borders and one column of space on each side.
-    let inner_width = width - 4;
-    let body = wrap_text(&question.body, usize::from(inner_width));
-    let rows = button_rows(&question.buttons, inner_width);
+    let body = wrap_text(&question.body, usize::from(inner_width(area)));
+    let buttons = question.buttons.iter().map(|&(code, label)| Button::answer(code, label)).collect();
+    let color = if question.danger { DANGER } else { WARN };
+    draw_box(frame, app, area, question.title, body, buttons, color);
+    true
+}
+
+/// Draw the dialog for a whole-file note when it is open. The text is the path of the file, cut to
+/// one row. The note buttons show the bound keys.
+pub(super) fn draw_file_dialog(frame: &mut Frame, app: &mut App, area: Rect) {
+    if !app.file_dialog || !fits(area) {
+        return;
+    }
+    let path = app.shown_file().map_or_else(String::new, |path| path.display().to_string());
+    let body = vec![fit(&path, inner_width(area))];
+    let keys = &app.config.keys;
+    let note = |action, kind, label| Button { key: keys.label(action), label, hit: Hit::Action(kind) };
+    let buttons = vec![
+        note(Action::LooksGood, Kind::LooksGood, "Looks good"),
+        note(Action::Comment, Kind::Comment, "Comment"),
+        note(Action::Delete, Kind::Delete, "Remove"),
+        Button::answer(KeyCode::Esc, "Cancel"),
+    ];
+    draw_box(frame, app, area, "Note on the whole file", body, buttons, FOCUS);
+}
+
+/// The columns of the box in `area`, with its borders.
+fn box_width(area: Rect) -> u16 {
+    MAX_WIDTH.min(area.width.saturating_sub(4))
+}
+
+/// The columns of the text in the box: the borders and one column of space on each side.
+fn inner_width(area: Rect) -> u16 {
+    box_width(area).saturating_sub(4)
+}
+
+/// Draw a box in the middle of `area` with a dim area behind it. The box has the `title`, the rows
+/// of `body`, an empty row, and the buttons.
+fn draw_box(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    title: &str,
+    body: Vec<String>,
+    buttons: Vec<Button>,
+    color: Color,
+) {
+    let rows = button_rows(buttons, inner_width(area));
     let body_rows = u16::try_from(body.len()).unwrap_or(u16::MAX);
     let button_count = u16::try_from(rows.len()).unwrap_or(u16::MAX);
     // The borders, the text, an empty row, and the buttons.
@@ -157,15 +216,14 @@ pub(super) fn draw_question(frame: &mut Frame, app: &mut App, area: Rect) -> boo
             }
         }
     }
-    let rect = centered_box(area, width, height);
+    let rect = centered_box(area, box_width(area), height);
     frame.render_widget(Clear, rect);
-    let color = if question.danger { DANGER } else { WARN };
     let block = Block::new()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .padding(Padding::horizontal(1))
         .border_style(Style::new().fg(color))
-        .title(Span::styled(format!(" {} ", question.title), BOLD));
+        .title(Span::styled(format!(" {title} "), BOLD));
     let inner = block.inner(rect);
     frame.render_widget(block, rect);
     app.hits.push(rect, Hit::BoxInside);
@@ -173,47 +231,45 @@ pub(super) fn draw_question(frame: &mut Frame, app: &mut App, area: Rect) -> boo
     let button_top = inner.bottom().saturating_sub(button_count).max(inner.y);
     let text = Rect::new(inner.x, inner.y, inner.width, button_top - inner.y);
     frame.render_widget(Paragraph::new(body.into_iter().map(Line::from).collect::<Vec<_>>()), text);
-    let bold = BOLD;
     for (index, row) in rows.iter().enumerate() {
         let y = button_top + u16::try_from(index).unwrap_or(u16::MAX);
         if y >= inner.bottom() {
             break;
         }
         let mut x = inner.x;
-        for &(code, label) in row {
-            let key = format!("[{}]", key_name(code));
-            let button = Line::from(vec![Span::styled(key, bold), Span::raw(format!(" {label}"))]);
-            let cells = button_width(code, label).min(inner.right().saturating_sub(x));
+        for button in row {
+            let key = format!("[{}]", button.key);
+            let line = Line::from(vec![Span::styled(key, BOLD), Span::raw(format!(" {}", button.label))]);
+            let cells = button_width(button).min(inner.right().saturating_sub(x));
             let at = Rect::new(x, y, cells, 1);
-            frame.render_widget(Paragraph::new(button), at);
-            app.hits.push(at, Hit::Answer(code));
+            frame.render_widget(Paragraph::new(line), at);
+            app.hits.push(at, button.hit);
             x = x.saturating_add(cells).saturating_add(BUTTON_GAP);
             if x >= inner.right() {
                 break;
             }
         }
     }
-    true
 }
 
 /// The columns of one button: `[y] Close`.
-fn button_width(code: KeyCode, label: &str) -> u16 {
-    let width = key_name(code).width() + label.width() + 3;
+fn button_width(button: &Button) -> u16 {
+    let width = button.key.width() + button.label.width() + 3;
     u16::try_from(width).unwrap_or(u16::MAX)
 }
 
 /// The buttons in rows of at most `width` columns, in order.
-fn button_rows(buttons: &[(KeyCode, &'static str)], width: u16) -> Vec<Vec<(KeyCode, &'static str)>> {
+fn button_rows(buttons: Vec<Button>, width: u16) -> Vec<Vec<Button>> {
     let mut rows = Vec::new();
-    let mut row: Vec<(KeyCode, &'static str)> = Vec::new();
+    let mut row: Vec<Button> = Vec::new();
     let mut used = 0u16;
-    for &(code, label) in buttons {
-        let cells = button_width(code, label);
+    for button in buttons {
+        let cells = button_width(&button);
         if !row.is_empty() && used + BUTTON_GAP + cells > width {
             rows.push(std::mem::take(&mut row));
         }
         used = if row.is_empty() { cells } else { used + BUTTON_GAP + cells };
-        row.push((code, label));
+        row.push(button);
     }
     if !row.is_empty() {
         rows.push(row);
@@ -227,9 +283,14 @@ mod tests {
 
     #[test]
     fn buttons_flow_into_rows() {
-        let buttons = [(KeyCode::Char('s'), "Send"), (KeyCode::Char('k'), "Keep the drafts")];
-        assert_eq!(button_rows(&buttons, 40).len(), 1);
-        assert_eq!(button_rows(&buttons, 20).len(), 2);
+        let buttons = || {
+            vec![
+                Button::answer(KeyCode::Char('s'), "Send"),
+                Button::answer(KeyCode::Char('k'), "Keep the drafts"),
+            ]
+        };
+        assert_eq!(button_rows(buttons(), 40).len(), 1);
+        assert_eq!(button_rows(buttons(), 20).len(), 2);
     }
 
     #[test]

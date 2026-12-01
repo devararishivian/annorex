@@ -415,9 +415,10 @@ fn the_footer_follows_the_document_on_the_screen() {
     let screen = render(&mut app, 120, 20);
     let footer_row = footer(&screen);
     assert!(
-        footer_row.contains("S send · P paste · Y copy · a notes · T tree · ctrl+p find · p list · ? help"),
+        footer_row.contains("F whole file · S send · P paste · Y copy · a notes · T tree"),
         "{footer_row}"
     );
+    assert!(in_footer(&screen, "ctrl+p find · p list"), "{screen}");
     // The files view with a reply on the screen shows the reply keys.
     let (_dir, app) = tree_app(&Config::default());
     let mut app = app.with_start_view(StartView::Files);
@@ -443,10 +444,8 @@ fn the_files_view_starts_on_the_tree_and_shows_the_file_keys() {
     let screen = render(&mut app, 120, 20);
     assert!(screen.contains("Tree") && screen.contains("alpha text"), "{screen}");
     let footer = footer(&screen);
-    assert!(
-        footer.contains("S send · P paste · Y copy · a notes · T tree · ctrl+p find · p list · ? help"),
-        "{footer}"
-    );
+    assert!(footer.contains("F whole file · S send · P paste · Y copy · a notes · T tree"), "{footer}");
+    assert!(in_footer(&screen, "ctrl+p find · p list"), "{screen}");
 }
 
 #[test]
@@ -1394,43 +1393,116 @@ fn shift_f_then_c_opens_the_editor_for_the_whole_file() {
 }
 
 #[test]
-fn the_file_strip_shows_three_items_and_the_label() {
+fn the_file_footer_shows_the_whole_file_hint() {
     let mut app = two_files();
-    press(&mut app, "F");
-    let screen = render(&mut app, 120, 40);
-    let strip = screen.lines().find(|line| line.contains("whole file")).expect("the strip row");
-    assert!(
-        strip.contains("looks good") && strip.contains("comment") && strip.contains("remove"),
-        "{screen}"
-    );
-    assert!(!strip.contains("replace"), "{screen}");
+    assert!(in_footer(&render(&mut app, 160, 40), "F whole file"), "{}", render(&mut app, 160, 40));
+    let (_dir, mut app) = last_app_with(1);
+    press(&mut app, "\n"); // choose the reply in the start list
+    let screen = render(&mut app, 160, 40);
+    assert!(!in_footer(&screen, "whole file"), "no hint in the last reply view: {screen}");
+}
+
+/// The row of the dialog title on a render, when the dialog shows.
+fn dialog_row(screen: &str) -> Option<usize> {
+    screen.lines().position(|line| line.contains("Note on the whole file"))
 }
 
 #[test]
-fn a_click_on_a_file_strip_item_makes_a_whole_file_note() {
+fn shift_f_opens_a_centered_dialog() {
     let mut app = two_files();
     press(&mut app, "F");
     let screen = render(&mut app, 120, 40);
-    let (row, line) =
-        screen.lines().enumerate().find(|(_, line)| line.contains("whole file")).expect("the strip row");
-    let column = line.find("remove").map(|at| line[..at].width()).expect("remove item");
-    let click = |kind| MouseEvent {
-        kind,
-        column: u16::try_from(column).expect("column"),
-        row: u16::try_from(row).expect("row"),
-        modifiers: KeyModifiers::NONE,
-    };
-    app.handle_mouse(click(MouseEventKind::Down(MouseButton::Left)));
-    app.handle_mouse(click(MouseEventKind::Up(MouseButton::Left)));
+    for text in
+        ["Note on the whole file", "a.md", "[f] Looks good", "[c] Comment", "[d] Remove", "[esc] Cancel"]
+    {
+        assert!(screen.contains(text), "{text:?} is missing: {screen}");
+    }
+    let title = dialog_row(&screen).expect("the dialog");
+    assert!((15..20).contains(&title), "the dialog is in the middle: {screen}");
+    assert!(screen.lines().nth(title + 1).is_some_and(|line| line.contains("a.md")), "the path: {screen}");
+    // Only the dialog names the whole file: the strip on the top row is gone.
+    let named = screen.lines().filter(|line| line.contains("whole file")).count();
+    assert_eq!(named, 1, "{screen}");
+    assert!(!in_footer(&screen, "help") && !in_footer(&screen, "quit"), "no hints: {screen}");
+}
+
+#[test]
+fn esc_closes_the_dialog_without_a_note() {
+    let mut app = two_files();
+    press(&mut app, "F");
+    assert_eq!(press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE), Effect::None, "esc does not quit");
+    let screen = render(&mut app, 120, 40);
+    assert_eq!(dialog_row(&screen), None, "{screen}");
+    assert!(!app.confirm_open(), "no quit question");
+    press(&mut app, "f");
+    assert_eq!(app.export(), "", "the next key makes no whole-file note");
+}
+
+#[test]
+fn another_key_closes_the_dialog_without_a_note() {
+    let mut app = two_files();
+    press(&mut app, "F");
+    press(&mut app, "j");
+    let screen = render(&mut app, 120, 40);
+    assert_eq!(dialog_row(&screen), None, "{screen}");
+    assert!(in_footer(&screen, "choose a block"), "the move did nothing: {screen}");
+    press(&mut app, "F?");
+    let screen = render(&mut app, 120, 40);
+    assert_eq!(dialog_row(&screen), None, "{screen}");
+    assert!(!screen.contains("Keys"), "the help key only closes the dialog: {screen}");
+    assert_eq!(app.export(), "");
+}
+
+#[test]
+fn a_click_on_a_dialog_button_makes_the_note() {
+    let mut app = two_files();
+    press(&mut app, "F");
+    let (row, column) = position_of(&render(&mut app, 120, 40), "[f] Looks good");
+    click(&mut app, column + 1, row);
     assert!(
-        app.export().contains("## Annotation 1 (whole file)\nRemove: the whole file\n"),
+        app.export().contains("## Annotation 1 (whole file)\nLooks good: the whole file\n"),
         "{}",
         app.export()
     );
+    assert_eq!(dialog_row(&render(&mut app, 120, 40)), None);
 }
 
 #[test]
-fn replace_after_shift_f_makes_no_note_and_a_move_ends_the_file_strip() {
+fn a_click_on_cancel_closes_the_dialog() {
+    let mut app = two_files();
+    press(&mut app, "F");
+    let screen = render(&mut app, 120, 40);
+    // A click outside the dialog does nothing: the dialog stays.
+    let (row, column) = position_of(&screen, "Title");
+    click(&mut app, column, row);
+    let screen = render(&mut app, 120, 40);
+    assert!(dialog_row(&screen).is_some(), "{screen}");
+    let (row, column) = position_of(&screen, "[esc] Cancel");
+    click(&mut app, column + 2, row);
+    let screen = render(&mut app, 120, 40);
+    assert_eq!(dialog_row(&screen), None, "{screen}");
+    assert!(!app.confirm_open(), "cancel does not quit");
+    assert_eq!(app.export(), "");
+}
+
+#[test]
+fn a_click_on_the_whole_file_hint_opens_the_dialog() {
+    let mut app = two_files();
+    let (row, column) = position_of(&render(&mut app, 160, 40), "F whole file");
+    click(&mut app, column, row);
+    let screen = render(&mut app, 160, 40);
+    assert!(dialog_row(&screen).is_some(), "{screen}");
+}
+
+#[test]
+fn snapshot_whole_file_dialog_120x40() {
+    let mut app = two_files();
+    press(&mut app, "F");
+    insta::assert_snapshot!(render(&mut app, 120, 40));
+}
+
+#[test]
+fn replace_after_shift_f_makes_no_note_and_a_move_closes_the_dialog() {
     let mut app = two_files();
     press(&mut app, "Fs");
     assert_eq!(app.export(), "");

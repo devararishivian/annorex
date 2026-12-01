@@ -1,6 +1,5 @@
 //! The action strip: a short row with an item for each note type. It floats beside a finished
-//! selection: one row above its first row, else one row below its last row. The strip for the
-//! whole file shows on the top row of the document.
+//! selection: one row above its first row, else one row below its last row.
 
 use std::ops::Range;
 
@@ -25,9 +24,6 @@ const ITEMS: [(Action, Kind, &str); 4] = [
     (Action::Delete, Kind::Delete, "remove"),
     (Action::Replace, Kind::Replace, "replace"),
 ];
-
-/// The label at the start of the strip for the whole file.
-const FILE_LABEL: &str = "whole file";
 
 /// The half blocks that end the strip on the left and on the right.
 const LEFT_CAP: &str = "\u{2590}";
@@ -95,8 +91,7 @@ pub(super) fn strip_rect(area: Rect, width: u16, first: usize, last: usize, col:
 
 /// True when the strip does not show: no finished selection, an editor, the
 /// help screen, a question, or the find input is open, another part has the focus (the tree, the
-/// rail, a list, or a box), or the document is empty. The strip for the whole file needs no
-/// block.
+/// rail, a list, or a box), or the document is empty.
 fn hidden(app: &App) -> bool {
     !app.bar_open
         || app.editor.is_some()
@@ -105,28 +100,21 @@ fn hidden(app: &App) -> bool {
         || app.find_input.is_some()
         || app.focus != Focus::Doc
         || app.shown_id.is_none()
-        || (app.doc.blocks.is_empty() && !app.file_strip)
+        || app.doc.blocks.is_empty()
 }
 
 /// Draw the action strip beside the range of a note after a finished selection: the selection in
-/// text mode, or the whole focused block after `enter` in block mode. The strip for the whole file
-/// goes on the top row, starts with its label, and has no replace item. `area` is the text area of the document: it starts at
-/// the text column. The items that do not fit are left out from the end. It returns the rect of the strip when it shows.
+/// text mode, or the whole focused block after `enter` in block mode. `area` is the text area of
+/// the document: it starts at the text column. The items that do not fit are left out from the end. It returns the rect of the strip when it shows.
 pub(super) fn draw_action_bar(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Rect> {
     if hidden(app) || area.width == 0 || area.height == 0 {
         return None;
     }
-    let file = app.file_strip;
-    let place = if file {
-        None
-    } else {
-        let range = app.action_range().filter(|range| !range.is_empty())?;
-        Some(shown_place(app, &range)?)
-    };
+    let range = app.action_range().filter(|range| !range.is_empty())?;
+    let (first, last, col) = shown_place(app, &range)?;
     let item_style = |kind: Kind| Style::new().fg(kind_color(kind)).bg(STRIP).add_modifier(Modifier::BOLD);
     let items: Vec<(Kind, Line)> = ITEMS
         .into_iter()
-        .filter(|&(_, kind, _)| !(file && kind == Kind::Replace))
         .map(|(action, kind, word)| {
             let text = format!("{} {} {word}", app.config.keys.label(action), icon(kind));
             (kind, Line::from(Span::styled(text, item_style(kind))))
@@ -134,10 +122,8 @@ pub(super) fn draw_action_bar(frame: &mut Frame, area: Rect, app: &mut App) -> O
         .collect();
     let widths: Vec<u16> =
         items.iter().map(|(_, line)| u16::try_from(line.width()).unwrap_or(u16::MAX)).collect();
-    // The label of the strip for the whole file, and the gap after it.
-    let label_cells = if file { u16::try_from(FILE_LABEL.width()).unwrap_or(0) + GAP } else { 0 };
     // The caps and the space inside each cap.
-    let frame_cells = 4u16 + label_cells;
+    let frame_cells = 4u16;
     let mut count = items.len();
     let total = |count: usize| -> u32 {
         let gaps = u32::try_from(count.saturating_sub(1)).unwrap_or(0) * u32::from(GAP);
@@ -150,10 +136,7 @@ pub(super) fn draw_action_bar(frame: &mut Frame, area: Rect, app: &mut App) -> O
         return None;
     }
     let width = u16::try_from(total(count)).ok()?;
-    let rect = match place {
-        Some((first, last, col)) => strip_rect(area, width, first, last, col)?,
-        None => Rect::new(area.x, area.y, width.min(area.width), 1),
-    };
+    let rect = strip_rect(area, width, first, last, col)?;
     frame.render_widget(Clear, rect);
     let buffer = frame.buffer_mut();
     buffer.set_style(Rect { x: rect.x + 1, width: rect.width - 2, ..rect }, Style::new().bg(STRIP));
@@ -163,11 +146,6 @@ pub(super) fn draw_action_bar(frame: &mut Frame, area: Rect, app: &mut App) -> O
     // The whole strip belongs to the bar: a click between two items must not reach the text below.
     app.hits.push(rect, Hit::Bar);
     let mut x = rect.x + 2;
-    if file {
-        let label = Style::new().bg(STRIP).add_modifier(Modifier::BOLD);
-        frame.buffer_mut().set_string(x, rect.y, FILE_LABEL, label);
-        x += label_cells;
-    }
     for ((kind, line), width) in items.iter().zip(widths).take(count) {
         frame.buffer_mut().set_line(x, rect.y, line, width);
         app.hits.push(Rect::new(x, rect.y, width, 1), Hit::Action(*kind));

@@ -226,6 +226,10 @@ pub(super) fn footer_hints(app: &App) -> Vec<Hint> {
             }
         },
     };
+    // In file mode the whole-file key is the second hint, so a narrow footer keeps it.
+    if app.focus == Focus::Doc && app.shown_file().is_some() {
+        out.insert(1.min(out.len()), hint(Action::FileNote, &k(Action::FileNote), "whole file"));
+    }
     out.push(help);
     // `q quit` ends the footer of the document views. The footer keeps it before all other hints.
     if matches!(app.focus, Focus::Doc | Focus::Tree | Focus::Rail) {
@@ -240,8 +244,9 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
     // The footer comes first: its hints decide how many rows it needs.
     let viewer = matches!(app.screen, Screen::Viewer);
-    let asking = viewer && (app.confirm.is_some() || app.find_input.is_some());
-    // A question and the find input take the keys, so the footer shows no hints with them.
+    let asking = viewer && (app.confirm.is_some() || app.find_input.is_some() || app.file_dialog);
+    // A question, the whole-file dialog, and the find input take the keys, so the footer shows no
+    // hints with them.
     let hints = if asking { Vec::new() } else { footer_hints(app) };
     let tree_shown = match compute(area, app.has_root(), app.tree_open, 1) {
         Layout::Wide { tree, .. } => tree.is_some(),
@@ -304,6 +309,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             if app.help_open {
                 draw_help(frame, area, app);
             }
+            modal::draw_file_dialog(frame, app, area);
             modal::draw_question(frame, app, area);
         }
     }

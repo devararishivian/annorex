@@ -1,0 +1,44 @@
+---
+source: crates/annorex/tests/files_review.rs
+expression: "render(&mut app, 120, 40)"
+---
+Annorex · files · Claude Code (idle) · file 2/2                                                               [ Send ▸ ]
+ Tree                      │ Title
+Scanning…                  │
+                           │ alpha text
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │╭ Note on the whole file ──────────────────────────────────────╮
+                           ││ a.md                                                         │
+                           ││                                                              │
+                           ││ [f] Looks good  [c] Comment  [d] Remove  [esc] Cancel        │
+                           │╰──────────────────────────────────────────────────────────────╯
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+                           │
+block -/2

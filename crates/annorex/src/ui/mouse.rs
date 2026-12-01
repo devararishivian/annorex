@@ -53,7 +53,8 @@ enum Part {
 }
 
 impl App {
-    /// Handle one mouse event. A question takes only a left press on one of its buttons. The find
+    /// Handle one mouse event. A question and the whole-file dialog take only a left press on one of
+    /// their buttons. The find
     /// input takes no mouse event. The help screen closes on any button. An open editor takes only its
     /// `save` and `cancel` buttons.
     pub fn handle_mouse(&mut self, event: MouseEvent) -> Effect {
@@ -63,6 +64,24 @@ impl App {
                 // A click on a button is the same as its key.
                 (MouseEventKind::Down(MouseButton::Left), Some(Hit::Answer(code))) => {
                     self.handle_key(KeyEvent::new(code, KeyModifiers::NONE))
+                }
+                _ => Effect::None,
+            };
+        }
+        if self.file_dialog {
+            let hit = self.hits.at(event.column, event.row).copied();
+            return match (event.kind, hit) {
+                (MouseEventKind::Down(MouseButton::Left), Some(Hit::Answer(code))) => {
+                    self.handle_key(KeyEvent::new(code, KeyModifiers::NONE))
+                }
+                // A note button acts as its key, also when the user unbound the key.
+                (MouseEventKind::Down(MouseButton::Left), Some(Hit::Action(kind))) => {
+                    let effect = match kind {
+                        Kind::LooksGood | Kind::Delete => self.add_instant(kind),
+                        _ => self.begin_new(kind),
+                    };
+                    self.file_dialog = false;
+                    effect
                 }
                 _ => Effect::None,
             };
@@ -120,10 +139,9 @@ impl App {
         self.drag = None;
         self.status = None;
         // A press closes the action strip, except on the strip itself. A press on an item acts on
-        // the selection, or on the whole file, first.
+        // the selection first.
         if !matches!(hit, Some(Hit::Bar | Hit::Action(_))) {
             self.bar_open = false;
-            self.file_strip = false;
         }
         if let Some(editor) = self.editor.as_mut() {
             return match hit {
