@@ -1,7 +1,7 @@
 //! Helpers of the live tests: the Rex session, the three agents, and the cleanup.
 //!
-//! The models: Claude Code `claude-haiku-5-5`; Pi and `OpenCode`
-//! `antigravity/gemini-3.8-flash-low` on `OmniRoute`. The cleanup removes the Rex session, the
+//! The model of each agent comes from an environment variable (see `live_model`). Without it, the
+//! agent uses its own default model. The cleanup removes the Rex session, the
 //! temporary directories, and the sessions that the agents stored for those directories, also
 //! when a test fails.
 //!
@@ -30,10 +30,30 @@ use annorex_hosts::pi;
 use annorex_hosts::roots::Roots;
 use annorex_hosts::{Role, opencode};
 
-pub(crate) const CLAUDE_MODEL: &str = "claude-haiku-5-5";
-pub(crate) const PI_MODEL: &str = "omni/antigravity/gemini-3.8-flash-low";
-pub(crate) const OPENCODE_CONFIG: &str =
-    r#"{"$schema":"https://opencode.ai/config.json","model":"omniroute/antigravity/gemini-3.8-flash-low"}"#;
+/// The environment variables that give the model of each agent in the live tests.
+pub(crate) const CLAUDE_MODEL_VAR: &str = "ANNOREX_LIVE_CLAUDE_MODEL";
+pub(crate) const PI_MODEL_VAR: &str = "ANNOREX_LIVE_PI_MODEL";
+pub(crate) const OPENCODE_MODEL_VAR: &str = "ANNOREX_LIVE_OPENCODE_MODEL";
+
+/// The model of an agent from the environment variable `var`. `None` when the variable is not set
+/// or empty: then the agent uses its own default model.
+pub(crate) fn live_model(var: &str) -> Option<String> {
+    std::env::var(var).ok().filter(|model| !model.trim().is_empty())
+}
+
+/// The arguments that choose the model of an agent: `--model MODEL`, or nothing.
+fn model_args(var: &str) -> Vec<String> {
+    live_model(var).map(|model| vec!["--model".to_owned(), model]).unwrap_or_default()
+}
+
+/// The text of `opencode.json` for a live test: the model from the environment, if set.
+fn opencode_config() -> String {
+    let schema = r#""$schema":"https://opencode.ai/config.json""#;
+    match live_model(OPENCODE_MODEL_VAR) {
+        Some(model) => format!("{{{schema},\"model\":{}}}", serde_json::Value::String(model)),
+        None => format!("{{{schema}}}"),
+    }
+}
 /// The folder that holds every agent folder of the live tests. It uses the real path, because
 /// `/tmp` is a link and Claude Code keys the trust on the real path.
 pub(crate) const LIVE_ROOT: &str = "/private/tmp/annorex-live";
@@ -202,7 +222,7 @@ pub(crate) fn trust_live_root(rex: &Rex<SystemRunner>, session: &str, anchor_blo
     if live_root_trusted() {
         return;
     }
-    let split = rex_json(&[
+    let mut args: Vec<String> = [
         "split",
         "-s",
         session,
@@ -214,9 +234,11 @@ pub(crate) fn trust_live_root(rex: &Rex<SystemRunner>, session: &str, anchor_blo
         "--json",
         "--",
         "claude",
-        "--model",
-        CLAUDE_MODEL,
-    ]);
+    ]
+    .map(String::from)
+    .to_vec();
+    args.extend(model_args(CLAUDE_MODEL_VAR));
+    let split = rex_json(&args.iter().map(String::as_str).collect::<Vec<_>>());
     let block = split["block_ids"][0].as_str().expect("block id").to_owned();
     let shown = wait_until(Duration::from_secs(30), || {
         if state(rex, &block).is_some() {
@@ -257,12 +279,12 @@ pub(crate) fn start_agents(start: Instant, cleanup: &mut Cleanup) -> (String, Ve
     }
     let command = |agent: Agent, cwd: &Path| -> Vec<String> {
         match agent {
-            Agent::ClaudeCode => vec!["claude".into(), "--model".into(), CLAUDE_MODEL.into()],
-            Agent::Pi => vec!["pi".into(), "--model".into(), PI_MODEL.into()],
+            Agent::ClaudeCode => [vec!["claude".into()], model_args(CLAUDE_MODEL_VAR)].concat(),
+            Agent::Pi => [vec!["pi".into()], model_args(PI_MODEL_VAR)].concat(),
             Agent::Codex => vec!["codex".into()],
             Agent::OhMyPi => vec!["omp".into()],
             Agent::OpenCode => {
-                std::fs::write(cwd.join("opencode.json"), OPENCODE_CONFIG).expect("opencode.json");
+                std::fs::write(cwd.join("opencode.json"), opencode_config()).expect("opencode.json");
                 vec!["opencode".into()]
             }
         }

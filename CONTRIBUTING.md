@@ -46,6 +46,11 @@ Before you run a live test, make sure of these points:
 2. The agents that the test uses are installed. Some tests also make model calls. Read the comment at the top of the
    test file.
 3. The environment variable `ANNOREX_LIVE=1` is set.
+4. Optional: these environment variables choose the model of each agent. Without them, each agent uses its own default
+   model.
+   - `ANNOREX_LIVE_CLAUDE_MODEL` for Claude Code.
+   - `ANNOREX_LIVE_PI_MODEL` for Pi.
+   - `ANNOREX_LIVE_OPENCODE_MODEL` for OpenCode.
 
 Run one live test with this command. Replace `live_layer` with the name of the test file.
 

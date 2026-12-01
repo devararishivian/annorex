@@ -7,8 +7,8 @@
 //! ANNOREX_LIVE=1 cargo test -p annorex --test live_delivery -- --ignored --nocapture
 //! ```
 //!
-//! The models: Claude Code `claude-haiku-5-5`; Pi and `OpenCode`
-//! `antigravity/gemini-3.8-flash-low` on `OmniRoute`. The test removes the Rex session, the
+//! The model of each agent comes from an environment variable (see the file `common/mod.rs`).
+//! The test removes the Rex session, the
 //! temporary directories, and the sessions that the agents stored for those directories, also
 //! when it fails.
 
