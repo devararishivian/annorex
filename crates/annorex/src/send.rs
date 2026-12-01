@@ -71,7 +71,8 @@ pub fn apply_result(app: &mut App, result: SendResult, now: &str) -> bool {
         SendResult::Held(message) => {
             // The notes are in the input box of the agent. Stay open so the message shows.
             app.finish_send(now);
-            app.set_status(Level::Warning, message);
+            // The message is an instruction, so it stays until a key or a click.
+            app.notify_sticky(Level::Warning, message);
             app.cancel_pending_quit();
             true
         }
@@ -317,5 +318,9 @@ mod tests {
         let held = SendResult::Held("Pasted, but Enter was held.".to_owned());
         assert!(apply_result(&mut app, held, "2026-11-16T12:00:00Z"));
         assert!(!app.should_exit(), "the message of the held Enter must show");
+        let toast = app.toast().expect("a toast");
+        assert_eq!(toast.level, Level::Warning);
+        let shown = toast.shown_at;
+        assert!(!app.expire_toast(shown + Duration::from_secs(60)), "the message stays");
     }
 }

@@ -211,7 +211,7 @@ fn find_without_match_says_no_match() {
     let screen = render(&mut app, 80, 24);
     assert!(!screen.lines().last().expect("footer").contains("no match"), "{screen}");
     assert!(
-        screen.lines().nth(2).is_some_and(|row| row.contains("\u{2502}no match\u{2502}")),
+        screen.lines().nth(2).is_some_and(|row| row.contains("\u{2502} no match \u{2502}")),
         "the toast: {screen}"
     );
 }
@@ -716,7 +716,7 @@ fn a_long_message_wraps_in_the_toast_and_the_footer_keeps_help_and_quit() {
     let footer = screen.lines().last().unwrap_or_default().to_owned();
     assert!(footer.contains("? help") && footer.contains("q quit"), "{footer}");
     assert!(!footer.contains('x'), "{footer}");
-    // The toast is 50 columns at most: 48 columns of text in each full row.
-    let rows = screen.lines().filter(|row| row.contains(&"x".repeat(48))).count();
+    // The toast is 50 columns at most: 46 columns of text in each full row.
+    let rows = screen.lines().filter(|row| row.contains(&"x".repeat(46))).count();
     assert_eq!(rows, 4, "{screen}");
 }

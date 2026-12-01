@@ -7,7 +7,7 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Padding, Paragraph};
-use unicode_width::UnicodeWidthStr;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use super::app::{App, Confirm};
 use super::cards::{word, wrap_text};
@@ -16,7 +16,6 @@ use super::hits::Hit;
 use super::theme::{BOLD, DANGER, FOCUS, WARN};
 use crate::keys::Action;
 use crate::review::{Kind, Review, Scope};
-use crate::wrap::fit;
 
 /// The smallest area that shows the box. A smaller area keeps the question in the footer.
 const MIN_WIDTH: u16 = 30;
@@ -169,7 +168,7 @@ pub(super) fn draw_file_dialog(frame: &mut Frame, app: &mut App, area: Rect) {
         return;
     }
     let path = app.shown_file().map_or_else(String::new, |path| path.display().to_string());
-    let body = vec![fit(&path, inner_width(area))];
+    let body = vec![fit_end(&path, inner_width(area))];
     let keys = &app.config.keys;
     let note = |action, kind, label| Button { key: keys.label(action), label, hit: Hit::Action(kind) };
     let buttons = vec![
@@ -179,6 +178,26 @@ pub(super) fn draw_file_dialog(frame: &mut Frame, app: &mut App, area: Rect) {
         Button::answer(KeyCode::Esc, "Cancel"),
     ];
     draw_box(frame, app, area, "Note on the whole file", body, buttons, FOCUS);
+}
+
+/// `text` cut to `width` columns from the start, so that its end stays. A cut starts with `…`.
+fn fit_end(text: &str, width: u16) -> String {
+    let width = usize::from(width);
+    if text.width() <= width {
+        return text.to_owned();
+    }
+    let mut tail = Vec::new();
+    let mut used = 0;
+    for ch in text.chars().rev() {
+        let cell = UnicodeWidthChar::width(ch).unwrap_or(0);
+        if used + cell + 1 > width {
+            break;
+        }
+        used += cell;
+        tail.push(ch);
+    }
+    tail.push('\u{2026}');
+    tail.iter().rev().collect()
 }
 
 /// The columns of the box in `area`, with its borders.

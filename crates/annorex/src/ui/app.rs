@@ -1085,7 +1085,12 @@ impl App {
 
     /// Show a message in the toast. It replaces the toast on the screen.
     pub fn notify(&mut self, level: Level, text: impl Into<String>) {
-        self.toast = Some(Toast { level, text: text.into(), shown_at: Instant::now() });
+        self.toast = Some(Toast { level, text: text.into(), shown_at: Instant::now(), sticky: false });
+    }
+
+    /// Show a message that stays until a key or a click, like an error, with the look of `level`.
+    pub fn notify_sticky(&mut self, level: Level, text: impl Into<String>) {
+        self.toast = Some(Toast { level, text: text.into(), shown_at: Instant::now(), sticky: true });
     }
 
     /// Close the toast when its time is over at `now`. True when it closed a toast, so the screen

@@ -1512,6 +1512,21 @@ fn snapshot_whole_file_dialog_120x40() {
 }
 
 #[test]
+fn a_long_path_in_the_dialog_keeps_its_file_name() {
+    let mut app = files_app();
+    let path = "crates/annorex/tests/snapshots/very/deep/folder/files_review__snapshot_whole_file_dialog_120x40.snap";
+    app.open_file(loaded(path, "text\n"));
+    press(&mut app, "F");
+    let screen = render(&mut app, 120, 40);
+    assert!(
+        screen.contains("\u{2026}")
+            && screen.contains("/files_review__snapshot_whole_file_dialog_120x40.snap \u{2502}"),
+        "{screen}"
+    );
+    assert!(!screen.contains("crates/annorex"), "the start is cut: {screen}");
+}
+
+#[test]
 fn replace_after_shift_f_makes_no_note_and_a_move_closes_the_dialog() {
     let mut app = two_files();
     press(&mut app, "Fs");
@@ -1975,4 +1990,24 @@ fn the_footer_keeps_draft_not_saved() {
     let screen = render(&mut app, 120, 40);
     assert!(in_footer(&screen, "draft not saved: disk full"), "{screen}");
     assert!(in_toast(&screen, "Copied 1 annotation."), "{screen}");
+}
+
+#[test]
+fn a_held_warning_stays_until_a_key_and_keeps_the_warning_look() {
+    let (_dir, mut app) = last_app_with(1);
+    app.notify_sticky(Level::Warning, "Pasted, but Enter was held.");
+    let shown = app.toast().expect("a toast").shown_at;
+    assert!(!app.expire_toast(shown + std::time::Duration::from_secs(60)), "no close by time");
+    let screen = render(&mut app, 120, 40);
+    assert!(screen.lines().nth(1).is_some_and(|row| row.contains("\u{256d} ! ")), "{screen}");
+    press(&mut app, "j");
+    assert!(app.toast().is_none(), "a key closes it");
+}
+
+#[test]
+fn the_toast_has_one_cell_of_padding_inside_the_border() {
+    let (_dir, mut app) = last_app_with(1);
+    app.notify(Level::Info, "hello");
+    let screen = render(&mut app, 120, 40);
+    assert!(screen.lines().nth(2).is_some_and(|row| row.ends_with("\u{2502} hello \u{2502}")), "{screen}");
 }

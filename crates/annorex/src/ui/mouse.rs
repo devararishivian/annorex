@@ -55,9 +55,8 @@ enum Part {
 
 impl App {
     /// Handle one mouse event. A question and the whole-file dialog take only a left press on one of
-    /// their buttons. The find
-    /// input takes no mouse event. The help screen closes on any button. An open editor takes only its
-    /// `save` and `cancel` buttons.
+    /// their buttons. The find input takes no mouse event. The help screen closes on any button. An
+    /// open editor takes only its `save` and `cancel` buttons.
     pub fn handle_mouse(&mut self, event: MouseEvent) -> Effect {
         if self.confirm.is_some() {
             let hit = self.hits.at(event.column, event.row).copied();
