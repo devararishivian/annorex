@@ -348,7 +348,7 @@ the list. A note that you edited during the preview stays with its reply.
 In file mode, press `F` to write a note on the whole file. The footer shows the hint `F whole file`, and a click on it
 does the same. A dialog opens in the center with the title `Note on the whole file` and the path of the file. It has
 four buttons: `[f] Looks good`, `[c] Comment`, `[d] Remove`, and `[esc] Cancel`. There is no replace. `f` and `d` save
-at once. `c` opens the note box. A click on a button does the same as its key. Any other key closes the dialog.
+at once. `c` opens the note box in the center of the screen. A click on a button does the same as its key. Any other key closes the dialog.
 Outside file mode, `F` shows the message `whole-file notes are for files`.
 
 A whole-file note has no range and no quote. In the export, the notes on the whole file come first in the section of
@@ -357,7 +357,8 @@ the file.
 ### The note box
 
 The note box is a floating box below the block, or above it when there is no room below. The title names the kind and
-the line, for example `Comment · line 20`. An empty box shows a dim hint. It has the buttons `save` and `cancel`.
+the line, for example `Comment · line 20`. The note box of a whole-file note is in the center of the screen, with the
+title `Comment · whole file`. An empty box shows a dim hint. It has the buttons `save` and `cancel`.
 
 `enter` saves the note. A new line needs `shift+enter` when the terminal supports it. Otherwise, use `ctrl+j`. The
 footer shows the key that works. `alt+enter` also adds a new line. `esc` cancels.

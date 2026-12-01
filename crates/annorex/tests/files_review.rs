@@ -1512,6 +1512,32 @@ fn snapshot_whole_file_dialog_120x40() {
 }
 
 #[test]
+fn the_whole_file_editor_opens_in_the_middle() {
+    let mut app = two_files();
+    press(&mut app, "Fc");
+    let screen = render(&mut app, 120, 40);
+    let lines: Vec<&str> = screen.lines().collect();
+    let top = lines.iter().position(|line| line.contains(" Comment · whole file ")).expect(&screen);
+    let bottom = (top + 1..lines.len()).find(|&row| lines[row].contains('\u{256f}')).expect(&screen);
+    // The box has the width of the dialog (64 columns) and its middle is the middle of the screen.
+    let row = lines[top];
+    let left = row.chars().position(|c| c == '\u{256d}').expect(row);
+    let right = row.chars().position(|c| c == '\u{256e}').expect(row);
+    assert_eq!(right - left + 1, 64, "{screen}");
+    assert_eq!(left, (120 - 64) / 2, "{screen}");
+    let middle = usize::midpoint(top, bottom);
+    assert!(middle.abs_diff(20) <= 1, "the box is in the middle rows: {top}..{bottom}\n{screen}");
+}
+
+#[test]
+fn snapshot_whole_file_editor_120x40() {
+    let mut app = two_files();
+    press(&mut app, "Fc");
+    press(&mut app, "needs a summary");
+    insta::assert_snapshot!(render(&mut app, 120, 40));
+}
+
+#[test]
 fn a_long_path_in_the_dialog_keeps_its_file_name() {
     let mut app = files_app();
     let path = "crates/annorex/tests/snapshots/very/deep/folder/files_review__snapshot_whole_file_dialog_120x40.snap";

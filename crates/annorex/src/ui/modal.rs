@@ -201,13 +201,25 @@ fn fit_end(text: &str, width: u16) -> String {
 }
 
 /// The columns of the box in `area`, with its borders.
-fn box_width(area: Rect) -> u16 {
+pub(super) fn box_width(area: Rect) -> u16 {
     MAX_WIDTH.min(area.width.saturating_sub(4))
 }
 
 /// The columns of the text in the box: the borders and one column of space on each side.
 fn inner_width(area: Rect) -> u16 {
     box_width(area).saturating_sub(4)
+}
+
+/// Make `area` dim: the area behind a box in the middle.
+pub(super) fn dim(frame: &mut Frame, area: Rect) {
+    let buffer = frame.buffer_mut();
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            if let Some(cell) = buffer.cell_mut((x, y)) {
+                cell.modifier.insert(Modifier::DIM);
+            }
+        }
+    }
 }
 
 /// Draw a box in the middle of `area` with a dim area behind it. The box has the `title`, the rows
@@ -226,15 +238,7 @@ fn draw_box(
     let button_count = u16::try_from(rows.len()).unwrap_or(u16::MAX);
     // The borders, the text, an empty row, and the buttons.
     let height = body_rows.saturating_add(button_count).saturating_add(3).min(area.height);
-    // The area behind the box goes dim.
-    let buffer = frame.buffer_mut();
-    for y in area.top()..area.bottom() {
-        for x in area.left()..area.right() {
-            if let Some(cell) = buffer.cell_mut((x, y)) {
-                cell.modifier.insert(Modifier::DIM);
-            }
-        }
-    }
+    dim(frame, area);
     let rect = centered_box(area, box_width(area), height);
     frame.render_widget(Clear, rect);
     let block = Block::new()

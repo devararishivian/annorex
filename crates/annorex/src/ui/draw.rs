@@ -314,6 +314,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             if app.help_open {
                 draw_help(frame, area, app);
             }
+            if whole_file_editor(app) {
+                modal::dim(frame, area);
+                draw_editor(frame, app, area, true);
+            }
             modal::draw_file_dialog(frame, app, area);
             modal::draw_question(frame, app, area);
         }
@@ -822,7 +826,10 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect, f
         app.hits.push(body, Hit::BoxInside);
         draw_annotation_list(frame, app, body, Borders::ALL);
     }
-    draw_editor(frame, app, text_area);
+    // The editor of a whole-file note goes in the middle of the screen, over the toast (see `draw`).
+    if !whole_file_editor(app) {
+        draw_editor(frame, app, text_area, false);
+    }
     if let Some(view) = app.boxed {
         let screen = Rect::new(header.x, header.y, header.width, footer.bottom() - header.y);
         let middle = Rect::new(header.x, header.bottom(), header.width, footer.y - header.bottom());
@@ -1562,18 +1569,25 @@ fn draw_annotation_list(frame: &mut Frame, app: &mut App, area: Rect, borders: B
     }
 }
 
+/// True when the open editor is for a note on the whole file.
+fn whole_file_editor(app: &App) -> bool {
+    app.editor.as_ref().is_some_and(|editor| !editor.general && editor.scope == Scope::File)
+}
+
 /// The editor box. `area` is the text area of the document. The box has the width of the text
 /// and goes directly below the rows of its range. When it does not fit there, it goes directly
 /// above them. When it fits in neither place, or the range is not on the screen, it stays in `area`.
+/// With `centered`, `area` is the screen and the box goes in its middle, with the width of a dialog.
 /// The text shows in at most `MAX_ROWS` rows. The box follows the end of the text, or shows the rows
 /// from the scroll of the editor.
-fn draw_editor(frame: &mut Frame, app: &mut App, area: Rect) {
+fn draw_editor(frame: &mut Frame, app: &mut App, area: Rect, centered: bool) {
     let Some(editor) = app.editor.clone() else { return };
     if area.width < 4 || area.height < 5 {
         return;
     }
+    let box_width = if centered { modal::box_width(area).max(4) } else { area.width };
     // One column stays free, so a caret at the end of a full row fits.
-    let width = usize::from(area.width - 3);
+    let width = usize::from(box_width - 3);
     let rows = super::editor::rows(&editor.text, width);
     let (caret_row, _) = editor.caret(width);
     let top = editor.first_row(rows.len(), caret_row);
@@ -1615,9 +1629,12 @@ fn draw_editor(frame: &mut Frame, app: &mut App, area: Rect) {
     }
     let shown = lines.len();
     let height = u16::try_from(shown + 2).unwrap_or(u16::MAX).min(area.height);
-    let anchor = if editor.has_place() { shown_rows(app, &editor.range) } else { None };
-    let y = editor_top(area, height, anchor);
-    let rect = Rect::new(area.x, y, area.width, height);
+    let rect = if centered {
+        centered_box(area, box_width, height)
+    } else {
+        let anchor = if editor.has_place() { shown_rows(app, &editor.range) } else { None };
+        Rect::new(area.x, editor_top(area, height, anchor), area.width, height)
+    };
     if let Some(open) = app.editor.as_mut() {
         open.rows = rows.len();
         open.width = width;
