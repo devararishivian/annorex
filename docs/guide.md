@@ -412,17 +412,8 @@ the button is dim: `[ Send ▸ ]`. It is dim while the agent shows a dialog too.
 `queued` for Claude Code or `steers` for Pi, OpenCode, Codex CLI, and OhMyPi. After a send, it shows `[ Sent HH:MM ]`. The
 footer shows the keys of the current mode. The note keys and `S send`, `P paste`, and `Y copy` come first. The hints
 flow onto up to three rows. The footer has one row when the window has fewer than 16 rows. It also has one row while a
-question, the find input, or the note box is open. Annorex leaves out the hints that do not fit, from the end. `? help`
+question, the whole-file dialog, the find input, or the note box is open. Annorex leaves out the hints that do not fit, from the end. `? help`
 and `q quit` stay while they fit.
-
-### Messages
-
-A message shows in a toast: a small box at the top right of the document column. The toast has a level. An info
-message tells that an action worked. A warning tells that Annorex refused or changed an action. An error tells that
-something failed. An info or a warning toast closes after 3 seconds. An error toast stays until you press a key or
-click. Any key closes the toast, and the key still does its action. A click on the toast closes it. The footer keeps the
-status of the document, the find input, `draft not saved: ...`, the notice of the file tree limit, and the guide of
-the card rail.
 
 The card rail marks one active note. When the document has the focus, it is the first note at the focus. When the rail
 has the focus, it is the note under the rail cursor. The active card has a thick border, a filled title bar, and the sign
@@ -435,6 +426,16 @@ instead.
 
 A table that is wider than the window gets narrower columns, and its cells wrap. Each column keeps its longest word, up
 to 20 columns. If even these widths do not fit, Annorex clips the lines of the table.
+
+### Messages
+
+A message shows in a toast: a small box at the top right of the document column. The toast has a level. An info
+message tells that an action worked. A warning tells that Annorex refused or changed an action. An error tells that
+something failed. An info or a warning toast closes after 3 seconds. An error toast stays until you press a key or
+click. The warning that the agent held the Enter key (`Pasted, but Enter was held...`) stays too, with the warning
+color. Any key closes the toast, and the key still does its action. A click on the toast closes it. The footer keeps the
+status of the document, the find input, `draft not saved: ...`, the notice of the file tree limit, and the guide of
+the card rail.
 
 ### The mouse
 
@@ -453,10 +454,12 @@ Each mouse action has a key. The help screen does not list the mouse actions.
 | Row of a list or picker    | Click          | Open that reply, session, or file                                                                                      |
 | Footer hint                | Click          | Do that action                                                                                                         |
 | Question box button        | Click          | The same as its key. A click outside the box does nothing                                                              |
+| Whole-file dialog button   | Click          | The same as its key. A click outside the dialog does nothing                                                           |
+| Toast                      | Click          | Close the toast. The click does nothing else                                                                           |
 | Note box                   | Click          | Move the caret. Click `save` or `cancel` to save or cancel. A click outside the box does nothing. The wheel scrolls it |
 | Help screen                | Click or wheel | Close the help screen                                                                                                  |
 
-While a question is open, only a click on one of its buttons acts. The find input takes no mouse event. There is no
+While a question or the whole-file dialog is open, only a click on one of its buttons acts. The find input takes no mouse event. There is no
 right click and no hover action.
 Annorex has no key that copies the selected text. `Y` copies the notes with their quoted text.
 

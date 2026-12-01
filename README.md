@@ -188,7 +188,7 @@ To turn off the check, use one of these ways:
 If the focused pane runs no supported agent, Annorex says so and asks which agent pane to open. The command palette
 shows the reason in its title, for example "omp is not supported". It asks also when the
 session has only one agent pane. Choose a pane. The action focuses that pane and opens Annorex. If you cancel the
-question, nothing opens and no message shows. If the session has no agent pane, the action shows an error. The action
+question, nothing opens and no toast shows. If the session has no agent pane, the action shows an error. The action
 `annorex_files` works in the same way.
 
 The card rail marks one active note. Its card has a thick border and the sign `▸`. The cards that are not at the focus are dim.
@@ -258,7 +258,7 @@ Press `?` in Annorex to see all keys. This table gives the main keys.
 | `enter`             | Show the action bar for the focused block                                 |
 | `f` / `d`           | Note: looks good or remove. Both save at once and need no text            |
 | `c` / `s`           | Note: comment or replace. Both open the note box                          |
-| `F`                 | Note on the whole file (file mode only): a dialog with `f`, `c`, `d`               |
+| `F`                 | Note on the whole file (file mode only): a dialog with `f`, `c`, `d`      |
 | `e` / `x`           | Edit or delete the note at the focus                                      |
 | `S`                 | Send the notes to the agent                                               |
 | `M`                 | Write a general note, then send                                           |

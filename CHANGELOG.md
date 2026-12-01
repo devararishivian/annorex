@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
   `## Annotation N (whole file)` and `Looks good: the whole file`, `Comment on: the whole file`, or
   `Remove: the whole file`.
 - Messages show in a toast at the top right of the document column. An info or a warning closes after 3 seconds. An
-  error stays until a key or a click. Any key closes the toast and still acts. A click closes it.
+  error stays until a key or a click. The warning that the agent held the Enter key stays too. Any key closes the toast and still acts. A click closes it.
 
 ### Changed
 
