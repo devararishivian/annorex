@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 ### Changed
 
 - The README names the makers that do not endorse Annorex, and it no longer says that Rex has no plugin system.
+- The README is shorter. It shows the logo, the features, and a quick start with the screenshots. The details are in
+  the guide.
 
 ## [0.6.0] - 2026-12-01
 
