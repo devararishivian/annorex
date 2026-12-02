@@ -365,4 +365,9 @@ Annorex is an independent project. It has no connection to these projects, and t
 
 ## License
 
-Annorex is available under the MIT License. See [LICENSE](LICENSE).
+Annorex is available under the MIT License. See [LICENSE](LICENSE). The licenses of the code from other projects are in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The licenses of the Rust dependencies are in
+[DEPENDENCY_LICENSES.md](DEPENDENCY_LICENSES.md). Each release archive contains both files.
+
+Annorex is an independent project. The makers of Rex, Claude Code, Codex CLI, OpenCode, Pi, and OhMyPi do not make,
+support, or endorse it. Their names identify the programs that Annorex works with. The names belong to their owners.

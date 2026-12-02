@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+### Added
+
+- `DEPENDENCY_LICENSES.md` lists the license of each Rust crate in the binary. CI checks that it matches `Cargo.lock`.
+- The release archive and the Homebrew formula now contain `THIRD_PARTY_NOTICES.md` and `DEPENDENCY_LICENSES.md`.
+- The README says that Annorex is an independent project.
+
 ## [0.6.0] - 2026-12-01
 
 ### Added
