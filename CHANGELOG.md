@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 - `DEPENDENCY_LICENSES.md` lists the license of each Rust crate in the binary. CI checks that it matches `Cargo.lock`.
 - The release archive and the Homebrew formula now contain `THIRD_PARTY_NOTICES.md` and `DEPENDENCY_LICENSES.md`.
+- The Annorex logo in `docs/assets/logo/`: the app icon, and a one-color glyph for small sizes. Each has an SVG source
+  and PNG files.
 
 ### Changed
 

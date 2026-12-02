@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- One-color glyph for small sizes: the head, the crest, two eyes, and the pencil -->
+  <defs>
+    <mask id="cut">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <ellipse cx="400" cy="490" rx="62" ry="80" fill="#000"/>
+      <ellipse cx="624" cy="490" rx="62" ry="80" fill="#000"/>
+      <!-- Gap around the pencil -->
+      <g transform="translate(850 720) rotate(-38) scale(0.74)">
+        <rect x="-84" y="-300" width="168" height="380" rx="50" fill="#000"/>
+        <path d="M -84 40 L 84 40 L 0 210 Z" fill="#000" stroke="#000" stroke-width="40" stroke-linejoin="round"/>
+      </g>
+    </mask>
+  </defs>
+  <g mask="url(#cut)" fill="#000">
+    <g stroke="#000" stroke-width="60" stroke-linejoin="round">
+      <path transform="translate(270 330) rotate(-40)" d="M -50 60 L 0 -60 L 50 60 Z"/>
+      <path transform="translate(388 238) rotate(-18)" d="M -54 60 L 0 -70 L 54 60 Z"/>
+      <path transform="translate(520 210) rotate(2)" d="M -54 60 L 0 -72 L 54 60 Z"/>
+      <path transform="translate(648 236) rotate(22)" d="M -52 60 L 0 -66 L 52 60 Z"/>
+    </g>
+    <path d="
+      M 512 250
+      C 724 250 850 366 850 530
+      C 850 700 724 806 512 806
+      C 464 806 420 800 382 788
+      L 210 880
+      C 192 890 174 874 182 856
+      L 236 738
+      C 186 682 164 610 164 530
+      C 164 366 300 250 512 250 Z"/>
+  </g>
+  <!-- Pencil -->
+  <g transform="translate(850 720) rotate(-38) scale(0.74)" fill="#000">
+    <rect x="-44" y="-260" width="88" height="300" rx="22"/>
+    <path d="M -44 70 L 44 70 L 0 160 Z" stroke="#000" stroke-width="24" stroke-linejoin="round"/>
+  </g>
+</svg>
