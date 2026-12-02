@@ -18,7 +18,8 @@ notes back to the agent.
 ![Annorex: mark up the reply of your coding agent, then send every note back in one message](docs/assets/annorex-banner.png)
 
 Annorex works with Claude Code, Pi, OpenCode, Codex CLI, and OhMyPi in Rex on macOS. It opens over the window of the
-agent. You select the text that you want to change and write a note on it. One key sends all notes to the agent in one message.
+agent. You select the text that you want to change and write a note on it. One key sends all notes to the agent in one
+message.
 
 <details>
 <summary>See a review from start to end in five screenshots</summary>
@@ -90,14 +91,14 @@ For more install options, read [Install](docs/guide.md#install) in the guide.
 
 ## Supported agents
 
-| Agent       | Minimum version | Checked with                | Notes                                                                                                                                                                                                                                                                                                                                   |
-|-------------|-----------------|-----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Claude Code | 2.1.319         | 2.1.334                     |                                                                                                                                                                                                                                                                                                                                         |
-| Pi          | 0.31.0          | 1.7.0                       |                                                                                                                                                                                                                                                                                                                                         |
-| OpenCode    | 2.3.2           | 2.4.3                       |                                                                                                                                                                                                                                                                                                                                         |
-| Codex CLI   | 0.158.0         | 0.173.0                     | Threads from before 0.158.0 miss prompts and changed files.                                                                                                                                                                                                                                                                             |
-| OhMyPi      | 19.1.1          | Not checked live            | Best effort. Annorex reads the default profile only. It does not read `PI_CODING_AGENT_SESSION_DIR`, `OMP_PROFILE`, `PI_PROFILE`, or `$XDG_DATA_HOME/omp`. Set `paste.largeMenuThreshold: 0` in OhMyPi. A paste of 100 lines or more opens a menu, and Annorex then holds back Enter. |
-| Rex         | Mac app 0.1.0-preview.32 and CLI 0.1.0-preview.21 | Mac app 0.1.0-snapshot.2237 and CLI 0.1.0-preview.27 | |
+| Agent       | Minimum version                                   | Checked with                                         | Notes                                                                                                                                                                                                                                                                                 |
+|-------------|---------------------------------------------------|------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Claude Code | 2.1.319                                           | 2.1.334                                              |                                                                                                                                                                                                                                                                                       |
+| Pi          | 0.31.0                                            | 1.7.0                                                |                                                                                                                                                                                                                                                                                       |
+| OpenCode    | 2.3.2                                             | 2.4.3                                                |                                                                                                                                                                                                                                                                                       |
+| Codex CLI   | 0.158.0                                           | 0.173.0                                              | Threads from before 0.158.0 miss prompts and changed files.                                                                                                                                                                                                                           |
+| OhMyPi      | 19.1.1                                            | Not checked live                                     | Best effort. Annorex reads the default profile only. It does not read `PI_CODING_AGENT_SESSION_DIR`, `OMP_PROFILE`, `PI_PROFILE`, or `$XDG_DATA_HOME/omp`. Set `paste.largeMenuThreshold: 0` in OhMyPi. A paste of 100 lines or more opens a menu, and Annorex then holds back Enter. |
+| Rex         | Mac app 0.1.0-preview.32 and CLI 0.1.0-preview.21 | Mac app 0.1.0-snapshot.2237 and CLI 0.1.0-preview.27 |                                                                                                                                                                                                                                                                                       |
 
 Annorex does not check these versions at run time.
 
@@ -191,7 +192,8 @@ session has only one agent pane. Choose a pane. The action focuses that pane and
 question, nothing opens and no toast shows. If the session has no agent pane, the action shows an error. The action
 `annorex_files` works in the same way.
 
-The card rail marks one active note. Its card has a thick border and the sign `▸`. The cards that are not at the focus are dim.
+The card rail marks one active note. Its card has a thick border and the sign `▸`. The cards that are not at the focus
+are dim.
 
 If several notes are at the focus, press `e` or `x`. The focus moves to the card rail, and the footer says
 `N notes here · ↑↓ choose · x remove · esc back`. Press `up` or `down` to choose a note. Press `x` to remove it. A box

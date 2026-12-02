@@ -53,7 +53,8 @@ is busy.
 You need these items:
 
 - Rex on macOS (Apple silicon or Intel).
-- A supported coding agent at its minimum version or later. The [README](../README.md#supported-agents) lists the versions.
+- A supported coding agent at its minimum version or later. The [README](../README.md#supported-agents) lists the
+  versions.
 - Rust 1.99 or later, only to build from source.
 
 Each release has prebuilt binaries for Apple silicon and Intel. Install the binary with Homebrew:
@@ -229,9 +230,9 @@ picker](#the-agent-picker).
 
 ## Review the last reply
 
-Focus the pane of Claude Code, Pi, OpenCode, Codex CLI, or OhMyPi. Press the key that you bound, or run "Annorex: review the
-last reply" from the command palette. The action `annorex_last` opens the viewer over the full window. If an Annorex is
-already open in the tab, the action focuses it.
+Focus the pane of Claude Code, Pi, OpenCode, Codex CLI, or OhMyPi. Press the key that you bound, or run "Annorex: review
+the last reply" from the command palette. The action `annorex_last` opens the viewer over the full window. If an Annorex
+is already open in the tab, the action focuses it.
 
 The header shows the agent and its state, for example `Claude Code (idle)` or `OpenCode (waiting for permission)`.
 Annorex reads the state again every 2 seconds.
@@ -269,9 +270,9 @@ A block that is taller than the screen scrolls first. `j` moves to the next bloc
 `k` works the same way upward.
 
 If several notes share one block, press `e` or `x`. The focus moves to the card rail, or to the list of notes when the
-window has no rail. The footer says `N notes here · ↑↓ choose · x remove · esc back`. The key in the hint is the key that
-you bound to remove. Press `up` or `down` to choose a note, then press `e` to edit it or `x` to remove it. A box asks
-`Remove this comment? "TEXT"` and shows the buttons `[y] Remove` and `[n] Keep`. The word is the kind of the note.
+window has no rail. The footer says `N notes here · ↑↓ choose · x remove · esc back`. The key in the hint is the key
+that you bound to remove. Press `up` or `down` to choose a note, then press `e` to edit it or `x` to remove it. A box
+asks `Remove this comment? "TEXT"` and shows the buttons `[y] Remove` and `[n] Keep`. The word is the kind of the note.
 `TEXT` is the first line of the note, or of its quote when the note has no text. A whole-file note with no text shows
 `the whole file` in place of `"TEXT"`. Press `y` to remove the note. Press `n` or `esc` to keep it. You can also click a
 button. After a removal, the focus stays on the next note at the same place. If no note is left there, it goes back to
@@ -296,7 +297,7 @@ Text mode has a free cursor and a character selection.
 | `g` / `G`             | Go to the start or the end                                                                                                                        |
 | `v` / `V`             | Start a selection of characters or of lines. Press the key again to end the selection and show the action bar. A third press clears the selection |
 | `f` / `c` / `d` / `s` | Note on the selection, or on the line of the cursor: looks good, comment, remove, or replace                                                      |
-| `F`                   | Note on the whole file (file mode only). See "Note on the whole file"                                                                            |
+| `F`                   | Note on the whole file (file mode only). See "Note on the whole file"                                                                             |
 | `esc`                 | Clear the selection. Without a selection, go back to block mode. In block mode, remove the focus. With nothing selected or focused, quit          |
 | `n` / `N`             | Go to the next or the previous match (in text mode)                                                                                               |
 
@@ -348,8 +349,8 @@ the list. A note that you edited during the preview stays with its reply.
 In file mode, press `F` to write a note on the whole file. The footer shows the hint `F whole file`, and a click on it
 does the same. A dialog opens in the center with the title `Note on the whole file` and the path of the file. It has
 four buttons: `[f] Looks good`, `[c] Comment`, `[d] Remove`, and `[esc] Cancel`. There is no replace. `f` and `d` save
-at once. `c` opens the note box in the center of the screen. A click on a button does the same as its key. Any other key closes the dialog.
-Outside file mode, `F` shows the message `whole-file notes are for files`.
+at once. `c` opens the note box in the center of the screen. A click on a button does the same as its key. Any other key
+closes the dialog. Outside file mode, `F` shows the message `whole-file notes are for files`.
 
 A whole-file note has no range and no quote. In the export, the notes on the whole file come first in the section of
 the file.
@@ -410,15 +411,15 @@ picker open in a box in the center, at all widths.
 The header shows the view, the agent and its state, and the position. It adds `unsent in reply 1,3` or
 `unsent in 2 files` when notes are not sent. On the right, it has the send button `[ Send N → agent ▸ ]`. With no notes,
 the button is dim: `[ Send ▸ ]`. It is dim while the agent shows a dialog too. While the agent works, the button adds
-`queued` for Claude Code or `steers` for Pi, OpenCode, Codex CLI, and OhMyPi. After a send, it shows `[ Sent HH:MM ]`. The
-footer shows the keys of the current mode. The note keys and `S send`, `P paste`, and `Y copy` come first. The hints
+`queued` for Claude Code or `steers` for Pi, OpenCode, Codex CLI, and OhMyPi. After a send, it shows `[ Sent HH:MM ]`.
+The footer shows the keys of the current mode. The note keys and `S send`, `P paste`, and `Y copy` come first. The hints
 flow onto up to three rows. The footer has one row when the window has fewer than 16 rows. It also has one row while a
-question, the whole-file dialog, the find input, or the note box is open. Annorex leaves out the hints that do not fit, from the end. `? help`
-and `q quit` stay while they fit.
+question, the whole-file dialog, the find input, or the note box is open. Annorex leaves out the hints that do not fit,
+from the end. `? help` and `q quit` stay while they fit.
 
 The card rail marks one active note. When the document has the focus, it is the first note at the focus. When the rail
-has the focus, it is the note under the rail cursor. The active card has a thick border, a filled title bar, and the sign
-`▸`. A card that is not at the focus is dim. The dot in the margin of the active note has the sign `◆`.
+has the focus, it is the note under the rail cursor. The active card has a thick border, a filled title bar, and the
+sign `▸`. A card that is not at the focus is dim. The dot in the margin of the active note has the sign `◆`.
 
 Notes show in place. The note colors are the 16 ANSI colors. The text under a note keeps its color. Looks good has a
 green underline. A comment has a yellow underline. Remove is red and crossed out. Replace is magenta and crossed out. A
@@ -460,8 +461,8 @@ Each mouse action has a key. The help screen does not list the mouse actions.
 | Note box                   | Click          | Move the caret. Click `save` or `cancel` to save or cancel. A click outside the box does nothing. The wheel scrolls it |
 | Help screen                | Click or wheel | Close the help screen                                                                                                  |
 
-While a question or the whole-file dialog is open, only a click on one of its buttons acts. The find input takes no mouse event. There is no
-right click and no hover action.
+While a question or the whole-file dialog is open, only a click on one of its buttons acts. The find input takes no
+mouse event. There is no right click and no hover action.
 Annorex has no key that copies the selected text. `Y` copies the notes with their quoted text.
 
 Pi and OpenCode can have more than one session in the same directory. If Annorex cannot find the session of the agent
@@ -590,10 +591,10 @@ discard (`d`), or go back (`esc`).
 
 ## Review files
 
-Focus the pane of Claude Code, Pi, OpenCode, Codex CLI, or OhMyPi. Press the key that you bound, or run "Annorex: review files"
-from the command palette. The action `annorex_files` opens the file viewer over the full window. If an Annorex is
-already open in the tab, the action focuses it. Then Annorex ignores the new paths. The root is the work directory
-of the agent process.
+Focus the pane of Claude Code, Pi, OpenCode, Codex CLI, or OhMyPi. Press the key that you bound, or run "Annorex: review
+files" from the command palette. The action `annorex_files` opens the file viewer over the full window. If an Annorex is
+already open in the tab, the action focuses it. Then Annorex ignores the new paths. The root is the work directory of
+the agent process.
 
 The viewer starts with the file tree. Open a file with `enter`. Annorex shows a Markdown file (`.md` or `.markdown`) as
 Markdown, without line numbers. It shows all other files as plain text with line numbers. It shows the text of a file
@@ -683,7 +684,7 @@ Annorex reads `$XDG_CONFIG_HOME/annorex/config.toml`, or `~/.config/annorex/conf
 enter_delay_ms = 300       # 50 to 5000: the wait between the paste and Enter
 labels = ["nit"]           # read, but the note box does not use labels
 changes_turns = 1          # 1 to 20: how many of your prompts the tree looks back for changed files
-                           # (default 1)
+# (default 1)
 
 [keys]
 comment = "y"              # an action name and a key
@@ -705,49 +706,49 @@ cannot bind them. A key that two actions use is an error. An unknown action name
 
 The `[keys]` table takes these action names.
 
-| Action name      | Default key | Function                         |
-|------------------|-------------|----------------------------------|
-| `left`           | `h`         | Move left                        |
-| `right`          | `l`         | Move right                       |
-| `down`           | `j`         | Move down                        |
-| `up`             | `k`         | Move up                          |
-| `word_next`      | `w`         | Next word                        |
-| `word_prev`      | `b`         | Previous word                    |
-| `line_start`     | `0`         | Start of the line                |
-| `line_end`       | `$`         | End of the line                  |
-| `half_page_down` | `ctrl+d`    | Half a page down                 |
-| `half_page_up`   | `ctrl+u`    | Half a page up                   |
-| `top`            | `g`         | Go to the start                  |
-| `bottom`         | `G`         | Go to the end                    |
-| `select`         | `v`         | Select characters                |
-| `select_lines`   | `V`         | Select lines                     |
-| `comment`        | `c`         | Comment                          |
+| Action name      | Default key | Function                                    |
+|------------------|-------------|---------------------------------------------|
+| `left`           | `h`         | Move left                                   |
+| `right`          | `l`         | Move right                                  |
+| `down`           | `j`         | Move down                                   |
+| `up`             | `k`         | Move up                                     |
+| `word_next`      | `w`         | Next word                                   |
+| `word_prev`      | `b`         | Previous word                               |
+| `line_start`     | `0`         | Start of the line                           |
+| `line_end`       | `$`         | End of the line                             |
+| `half_page_down` | `ctrl+d`    | Half a page down                            |
+| `half_page_up`   | `ctrl+u`    | Half a page up                              |
+| `top`            | `g`         | Go to the start                             |
+| `bottom`         | `G`         | Go to the end                               |
+| `select`         | `v`         | Select characters                           |
+| `select_lines`   | `V`         | Select lines                                |
+| `comment`        | `c`         | Comment                                     |
 | `looks_good`     | `f`         | Looks good (`o` when an override takes `f`) |
-| `file_note`      | `F`         | Note on the whole file           |
-| `delete`         | `d`         | Mark for removal                 |
-| `replace`        | `s`         | Replace                          |
-| `label`          | `L`         | Edit the note at the cursor      |
-| `annotations`    | `a`         | List of notes                    |
-| `replies`        | `p`         | List of documents                |
-| `find`           | `/`         | Find text                        |
-| `find_next`      | `n`         | Next match                       |
-| `find_prev`      | `N`         | Previous match                   |
-| `send`           | `S`         | Send the notes                   |
-| `send_with_note` | `M`         | General note, then send          |
-| `paste`          | `P`         | Paste without Enter              |
-| `copy`           | `Y`         | Copy the notes                   |
-| `discard`        | `X`         | Discard the notes                |
-| `edit`           | `e`         | Edit a note                      |
-| `remove`         | `x`         | Delete a note                    |
-| `reload`         | `r`         | Read again                       |
-| `prev_file`      | `[`         | Previous file                    |
-| `next_file`      | `]`         | Next file                        |
-| `close_file`     | `W`         | Close the file                   |
-| `tree`           | `T`         | File tree                        |
-| `hidden`         | `.`         | Show or hide hidden files        |
-| `find_file`      | `ctrl+p`    | Find a file                      |
-| `help`           | `?`         | This help                        |
-| `quit`           | `q`         | Quit (not while you type a note) |
+| `file_note`      | `F`         | Note on the whole file                      |
+| `delete`         | `d`         | Mark for removal                            |
+| `replace`        | `s`         | Replace                                     |
+| `label`          | `L`         | Edit the note at the cursor                 |
+| `annotations`    | `a`         | List of notes                               |
+| `replies`        | `p`         | List of documents                           |
+| `find`           | `/`         | Find text                                   |
+| `find_next`      | `n`         | Next match                                  |
+| `find_prev`      | `N`         | Previous match                              |
+| `send`           | `S`         | Send the notes                              |
+| `send_with_note` | `M`         | General note, then send                     |
+| `paste`          | `P`         | Paste without Enter                         |
+| `copy`           | `Y`         | Copy the notes                              |
+| `discard`        | `X`         | Discard the notes                           |
+| `edit`           | `e`         | Edit a note                                 |
+| `remove`         | `x`         | Delete a note                               |
+| `reload`         | `r`         | Read again                                  |
+| `prev_file`      | `[`         | Previous file                               |
+| `next_file`      | `]`         | Next file                                   |
+| `close_file`     | `W`         | Close the file                              |
+| `tree`           | `T`         | File tree                                   |
+| `hidden`         | `.`         | Show or hide hidden files                   |
+| `find_file`      | `ctrl+p`    | Find a file                                 |
+| `help`           | `?`         | This help                                   |
+| `quit`           | `q`         | Quit (not while you type a note)            |
 
 The default key of `help` gives way to your own binding. If you bind `?` to another action, `help` has no key.
 
@@ -799,7 +800,8 @@ and does not press Enter. It refuses to send when:
 If the agent opens a dialog after the paste, `annorex deliver` does not press Enter. The text stays in the input box of
 the agent. Answer the dialog, then press Enter yourself.
 
-When the agent is busy, Claude Code queues the message. Pi, OpenCode, Codex CLI, and OhMyPi use it to steer the current task.
+When the agent is busy, Claude Code queues the message. Pi, OpenCode, Codex CLI, and OhMyPi use it to steer the current
+task.
 
 Exit codes:
 
