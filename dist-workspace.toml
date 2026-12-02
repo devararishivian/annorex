@@ -21,3 +21,5 @@ install-path = "CARGO_HOME"
 install-updater = false
 # Whether to enable GitHub Attestations
 github-attestations = true
+# Extra files in each archive: the notices of the vendored code and the licenses of the dependencies
+include = ["THIRD_PARTY_NOTICES.md", "DEPENDENCY_LICENSES.md"]

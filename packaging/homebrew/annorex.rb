@@ -21,6 +21,7 @@ class Annorex < Formula
     ENV["ANNOREX_DISABLE_UPDATE_CHECK"] = "1"
     ENV["LIBSQLITE3_SYS_USE_PKG_CONFIG"] = "1"
     system "cargo", "install", *std_cargo_args(path: "crates/annorex")
+    pkgshare.install "THIRD_PARTY_NOTICES.md", "DEPENDENCY_LICENSES.md"
   end
 
   test do

@@ -1,0 +1,19 @@
+# Configuration of cargo-about 0.9.3 for DEPENDENCY_LICENSES.md.
+# The list of accepted licenses is the same as the allow list in deny.toml.
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "Unlicense",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "WTFPL",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+]
+# Only the crates that go into the released binary.
+ignore-dev-dependencies = true
+ignore-build-dependencies = true
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]

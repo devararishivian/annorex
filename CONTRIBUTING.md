@@ -29,8 +29,14 @@ CI runs these commands on every push and pull request. Run the same commands bef
 3. Test: `cargo test --workspace`
 4. Licenses: `cargo deny check licenses sources bans`
 
+5. Dependency licenses: `cargo about generate --locked --fail -c packaging/licenses/about.toml packaging/licenses/about.hbs -o DEPENDENCY_LICENSES.md`
+
 The fourth command needs `cargo-deny`. CI uses version 0.20.2. Install it with
 `cargo install --locked cargo-deny --version 0.20.2`.
+
+The fifth command needs `cargo-about`. CI uses version 0.9.3. Install it with
+`cargo install --locked cargo-about --version 0.9.3 --features cli`. If `Cargo.lock` changes, run the command and
+commit `DEPENDENCY_LICENSES.md`. CI fails when the file does not match `Cargo.lock`.
 
 The workspace forbids `unsafe` code. Clippy runs with the `pedantic` lints, and `unwrap`, `expect`, `panic`, and
 `print_stdout` produce warnings. CI turns each warning into an error.

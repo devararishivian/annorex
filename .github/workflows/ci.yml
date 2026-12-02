@@ -48,6 +48,15 @@ jobs:
       - name: Check licenses, sources, and bans
         run: cargo deny check licenses sources bans
 
+      - name: Install cargo-about
+        run: cargo install --locked cargo-about --version 0.9.3 --features cli
+
+      # The release archive ships DEPENDENCY_LICENSES.md. It must match Cargo.lock.
+      - name: Check the dependency license list
+        run: |
+          cargo about generate --locked --fail -c packaging/licenses/about.toml packaging/licenses/about.hbs -o DEPENDENCY_LICENSES.md
+          git diff --exit-code -- DEPENDENCY_LICENSES.md
+
       # brew style applies the formula rules only to a file in a Formula directory.
       - name: Check the Homebrew formula style
         run: |
