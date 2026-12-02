@@ -104,7 +104,7 @@ Annorex does not check these versions at run time.
 
 ## Set up Rex
 
-Rex has no plugin system. It has custom actions in its Lua configuration file `init.lua`. Annorex adds two actions.
+Annorex adds two custom actions to the Lua configuration file of Rex, `init.lua`.
 
 Run one command:
 
@@ -121,16 +121,17 @@ rex.bind("cmd+shift+a", "annorex_last")
 rex.bind("cmd+shift+f", "annorex_files")
 ```
 
-The command creates `init.lua` when it is missing. It appends the lines when `init.lua` does not load Annorex. It
-does not change `init.lua` when `init.lua` already loads Annorex. It still checks that `init.lua` with
-`rex config check`. If the check fails, it prints the Rex message and exits with status 1. Otherwise it reloads Rex. It
-leaves out a `rex.bind` line when `init.lua` already binds
-that key, and it names the key.
+What the command does with `init.lua` depends on the file:
 
-Before it writes, the command runs `rex config check` on the new file. If the check fails, the command does not write
-`init.lua`. It exits with code 1 and prints the lines to add by hand. Then it runs `rex config reload`. If the reload
-fails, the command prints `Could not reload Rex. Run: rex config reload`. Without `rex` on the path, the command skips
-the check and the reload.
+- If `init.lua` is missing or does not load Annorex, the command creates the file or appends the lines. It leaves out
+  a `rex.bind` line for a key that `init.lua` already binds, and it names that key. Before it writes, it runs
+  `rex config check` on the new file. If the check fails, it does not write `init.lua`. It prints the lines to add by
+  hand and exits with status 1.
+- If `init.lua` already loads Annorex, the command does not change the file. It runs `rex config check` on it. If the
+  check fails, it prints the message of Rex and exits with status 1.
+
+After a passing check, the command runs `rex config reload`. If the reload fails, the command prints
+`Could not reload Rex. Run: rex config reload`. Without `rex` on the path, the command skips the check and the reload.
 
 To remove Annorex from `init.lua`, delete the lines from the marked comment to the last `rex.bind` line. Then run
 `rex config reload`.
@@ -142,37 +143,6 @@ The action `annorex_last` opens the last reply. The action `annorex_files` opens
 the agent. The command palette shows them as "Annorex: review the last reply" and "Annorex: review files".
 
 Codex CLI and OhMyPi need no extra setup. Rex reports their state. Annorex reads their session files.
-
-## Update
-
-From version 0.2.0, Annorex tells you about a newer release. The viewer shows one banner line:
-`Annorex X is available. Run: HINT`. The hint is `brew upgrade annorex` for a Homebrew install. Otherwise it is
-`annorex update`.
-
-Annorex checks at most once each 24 hours, in the background. If the network fails, it shows nothing. The only request
-is `GET https://api.github.com/repos/devararishivian/annorex/releases/latest`.
-
-Run `annorex update --check` to look for a newer release without an upgrade. Run `annorex update` to upgrade. The
-command
-depends on how you installed Annorex:
-
-- Homebrew: it runs `brew upgrade annorex`.
-- Shell installer: it runs the latest installer again.
-- `cargo install`: it prints the `cargo install` command. You must run it yourself.
-
-After a successful upgrade, `annorex update` runs `annorex rex install`. It prints `Running:` and the command. The
-binary of version 0.3.0 does not do this step.
-
-After `brew upgrade`, or an update from version 0.3.0, the next open from Rex writes the new `annorex.lua` and asks Rex
-to reload the configuration. If the reload fails, Annorex shows `run: rex config reload` at the next open.
-
-If you use version 0.3.0 and never added the setup lines to `init.lua`, run `annorex rex install` one time.
-
-To turn off the check, use one of these ways:
-
-- Set `update_check = false` in `setup{}`. Use this way for the Rex key actions.
-- Set the environment variable `ANNOREX_NO_UPDATE_CHECK=1`. The variable works when you start Annorex from a shell. This
-  includes `annorex rex open` from a shell.
 
 ## Annotate the last reply
 
@@ -187,10 +157,10 @@ To turn off the check, use one of these ways:
 6. For `c` and `s`, type the note in the note box and press `enter`. `f` and `d` save at once and need no text.
 
 If the focused pane runs no supported agent, Annorex says so and asks which agent pane to open. The command palette
-shows the reason in its title, for example "omp is not supported". It asks also when the
-session has only one agent pane. Choose a pane. The action focuses that pane and opens Annorex. If you cancel the
-question, nothing opens and no toast shows. If the session has no agent pane, the action shows an error. The action
-`annorex_files` works in the same way.
+shows the reason in its title, for example "omp is not supported". It also asks when the session has only one agent
+pane. Choose a pane. The action focuses that pane and opens Annorex. If you cancel the question, nothing opens and no
+toast shows. If the session has no agent pane, the action shows an error. The action `annorex_files` works in the same
+way.
 
 The card rail marks one active note. Its card has a thick border and the sign `▸`. The cards that are not at the focus
 are dim.
@@ -200,9 +170,9 @@ If several notes are at the focus, press `e` or `x`. The focus moves to the card
 asks `Remove this comment? "TEXT"` and shows the buttons `[y] Remove` and `[n] Keep`. Press `y` to remove the note or
 `n` to keep it. You can also click a button. All five questions of Annorex show in a box with buttons.
 
-In the note box, the arrow keys, `home`, `end`, `ctrl+a`, and `ctrl+e` move the caret. `ctrl+left` and `ctrl+right` move
-by word. `ctrl+w` deletes the word before the caret. `ctrl+u` and `ctrl+k` delete to the start or the end of the line.
-A click in the text moves the caret. The text goes in at the caret.
+In the note box, the arrow keys, `home`, `end`, `ctrl+a`, and `ctrl+e` move the caret. `ctrl+left` and `ctrl+right`
+move by word. `ctrl+w` deletes the word before the caret. `ctrl+u` and `ctrl+k` delete to the start or the end of the
+line. A click in the text moves the caret. The text goes in at the caret.
 
 To annotate a part of a block, press `v` and move the cursor to select text. This is text mode. Press `v` again to end
 the selection and show the action bar. The action bar has the four note types. You can also drag the mouse over text.
@@ -222,7 +192,7 @@ changes an open file, a banner shows. Press `r` to read the file again. Your not
 
 ## Send the notes to the agent
 
-Press `S`, or click the send button `[ Send N → agent ▸ ]` in the header. One message holds the notes on all replies
+Press `S`, or click the send button `[ Send N → AGENT ▸ ]` in the header. One message holds the notes on all replies
 and files. A send gives only the notes that Annorex did not send before.
 
 Before it sends, Annorex makes sure that the agent can take the message:
@@ -284,6 +254,33 @@ Press `?` in Annorex to see all keys. This table gives the main keys.
 You can change the keys in the configuration file `config.toml`. The guide lists all keys, the mouse actions, the action
 names, and the configuration file: [docs/guide.md](docs/guide.md).
 
+## Update
+
+From version 0.2.0, Annorex tells you about a newer release. The viewer shows one banner line:
+`Annorex X is available. Run: HINT`. The hint is `brew upgrade annorex` for a Homebrew install. Otherwise it is
+`annorex update`.
+
+Annorex checks at most once each 24 hours, in the background. If the network fails, it shows nothing. The only request
+is `GET https://api.github.com/repos/devararishivian/annorex/releases/latest`.
+
+Run `annorex update --check` to look for a newer release without an upgrade. Run `annorex update` to upgrade. The
+command depends on how you installed Annorex:
+
+- Homebrew: it runs `brew upgrade annorex`.
+- Shell installer: it runs the latest installer again.
+- `cargo install`: it prints the `cargo install` command. You must run it yourself.
+
+After a successful upgrade, `annorex update` runs `annorex rex install`. It prints `Running:` and the command. After
+`brew upgrade`, the next open from Rex writes the new `annorex.lua` and asks Rex to reload the configuration. If the
+reload fails, Annorex shows `run: rex config reload` at the next open. The guide has the notes for older versions:
+[Update](docs/guide.md#update).
+
+To turn off the check, use one of these ways:
+
+- Set `update_check = false` in `setup{}`. Use this way for the Rex key actions.
+- Set the environment variable `ANNOREX_NO_UPDATE_CHECK=1`. The variable works when you start Annorex from a shell.
+  This includes `annorex rex open` from a shell.
+
 ## Lua options
 
 `setup{}` takes two options. The option `bin` gives the path of the `annorex` binary. The option `update_check = false`
@@ -344,11 +341,9 @@ These projects are the base of the Annorex idea:
   uses its rule for Claude Code project folder names under the MIT License. See
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-The idea of the full-window layer comes from herdr-annotate and memex, which both cover the screen. Annorex adds the
-rule of one review layer for each tab of Rex. Two more ideas come from plannotator-tui. Annorex tests the Lua module
-with `rex config check`. When `init.lua` loads Annorex already, the check of `init.lua` runs on the real file in place.
-Otherwise it runs on a check file beside the real `init.lua`, before the write. Annorex finds the window of the agent
-pane with `session.describe_block`.
+The idea of the full-window layer comes from herdr-annotate and memex, which both cover the screen. Two more ideas come
+from plannotator-tui: the check of the Lua setup with `rex config check` before a write, and the search for the window
+of the agent pane with `session.describe_block`.
 
 Annorex uses these projects:
 
@@ -363,13 +358,11 @@ Annorex uses the rule for its session folder names under the MIT License. See
 
 OpenCode is a project of the OpenCode team. Annorex is not built by the OpenCode team and is not affiliated with it.
 
-Annorex is an independent project. It has no connection to these projects, and they do not endorse it.
+Annorex is an independent project. The makers of Rex, Claude Code, Codex CLI, OpenCode, Pi, and OhMyPi do not make,
+support, or endorse it. Their names identify the programs that Annorex works with. The names belong to their owners.
 
 ## License
 
 Annorex is available under the MIT License. See [LICENSE](LICENSE). The licenses of the code from other projects are in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The licenses of the Rust dependencies are in
 [DEPENDENCY_LICENSES.md](DEPENDENCY_LICENSES.md). Each release archive contains both files.
-
-Annorex is an independent project. The makers of Rex, Claude Code, Codex CLI, OpenCode, Pi, and OhMyPi do not make,
-support, or endorse it. Their names identify the programs that Annorex works with. The names belong to their owners.
