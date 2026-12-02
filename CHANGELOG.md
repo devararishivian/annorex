@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-03
+
 ### Added
 
 - `DEPENDENCY_LICENSES.md` lists the license of each Rust crate in the binary. CI checks that it matches `Cargo.lock`.
@@ -184,7 +186,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
   `annorex rex open last|files`.
 - Installers for Homebrew and for the shell, and a Lua module for Rex.
 
-[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/devararishivian/annorex/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/devararishivian/annorex/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/devararishivian/annorex/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/devararishivian/annorex/compare/v0.4.0...v0.5.0
