@@ -1,0 +1,2 @@
+# cargo-about writes some license texts with CRLF line ends. Keep the bytes, so that the CI check can compare them.
+DEPENDENCY_LICENSES.md -text
