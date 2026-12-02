@@ -101,9 +101,10 @@ delete these lines and run `rex config reload`. The guide gives more install opt
 
    ![Annorex shows the file tree with the files that the agent changed, and a comment on a line of a file](docs/assets/annorex-flow-4-files.png)
 
-5. Press <kbd>S</kbd>. Annorex sends all notes in one message and closes. The agent works on the notes.
+5. Press <kbd>S</kbd>. Annorex sends all notes in one message and closes. Each note quotes its text. The agent works on
+   the notes.
 
-   ![Claude Code shows the notes that it applied, the changed files, and the passing tests](docs/assets/annorex-flow-5-result.png)
+   ![Claude Code shows the message from Annorex: five notes on the reply and one note on src/lib.rs, each with the text that it quotes](docs/assets/annorex-flow-5-sent.png)
 
 If the focused pane runs no supported agent, Annorex asks which agent pane to open.
 
