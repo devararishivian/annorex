@@ -552,13 +552,21 @@ impl App {
     pub fn set_scan(&mut self, scan: Scan) {
         self.tree.load(scan);
         // A finder that opened before the scan ended has no paths yet.
-        self.finder.set_paths(self.tree.file_paths());
+        self.update_finder();
     }
 
     /// Set the files that the agent changed in its last turns. The tree and the finder put them first.
     pub fn set_changed(&mut self, changed: Vec<PathBuf>) {
         self.tree.set_changed(changed);
-        self.finder.set_paths(self.tree.file_paths());
+        self.update_finder();
+    }
+
+    /// Give the file finder the files of the tree. The heading list uses the same finder, so it
+    /// keeps its items. The file finder gets the files again when it opens.
+    fn update_finder(&mut self) {
+        if self.boxed != Some(BoxView::Outline) {
+            self.finder.set_paths(self.tree.file_paths());
+        }
     }
 
     /// Scan the work directory on a thread. [`App::poll_scan`] takes the result.

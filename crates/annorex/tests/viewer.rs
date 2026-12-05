@@ -819,6 +819,38 @@ fn outline_picker_lists_headings_with_depth() {
     assert_eq!(app.cursor_line(), 4, "a filter keeps the heading and its line");
 }
 
+#[test]
+fn outline_keeps_its_headings_when_the_file_list_updates() {
+    let dir = tempfile::tempdir().expect("dir");
+    std::fs::write(dir.path().join("main.rs"), "fn main() {}\n").expect("main");
+    let mut app = App::new(
+        state(Agent::ClaudeCode, "idle"),
+        Screen::Viewer,
+        vec![reply("r1", OUTLINE)],
+        &Config::default(),
+    )
+    .with_root(dir.path().to_path_buf());
+    app.set_time_zone(jiff::tz::TimeZone::UTC);
+    app.jump_to_line(6);
+    press(&mut app, "O");
+    // A scan and a changes poll arrive while the heading list is open.
+    app.set_scan(annorex::files::scan(dir.path(), false));
+    app.set_changed(vec!["main.rs".into()]);
+    let screen = render(&mut app, 80, 24);
+    assert!(screen.lines().any(|row| row.contains("\u{2502}One")), "{screen}");
+    assert!(screen.lines().any(|row| row.contains("\u{2502}    Three")), "{screen}");
+    assert!(!screen.contains("main.rs"), "{screen}");
+    assert!(!screen.contains("no match"), "{screen}");
+    app.handle_key(key(KeyCode::Down));
+    app.handle_key(key(KeyCode::Down));
+    press(&mut app, "\n");
+    assert_eq!(app.cursor_line(), 8, "enter goes to the third heading");
+    // The file finder opens with the files of the tree again.
+    app.handle_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL));
+    let screen = render(&mut app, 80, 24);
+    assert!(screen.contains("main.rs"), "{screen}");
+}
+
 fn plain_app(text: &str) -> App {
     use annorex::files::{LoadedFile, Stamp};
     let mut app = App::new(state(Agent::ClaudeCode, "idle"), Screen::Viewer, Vec::new(), &Config::default())
