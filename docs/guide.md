@@ -614,7 +614,8 @@ with control characters removed. A row above the file gives its path, its langua
 Annorex colors source files by language. Read [The layout](#the-layout) for the limits of the colors.
 
 A binary file and an empty file show a placeholder instead of text. They take only a note on the whole file (`F`). A
-file of more than 1 MiB shows its first 1 MiB, and a line under the header says so.
+file of more than 1 MiB shows its first 1 MiB, and a line under the header says so. The header of such a file counts
+only the lines that Annorex shows, for example `first 10,485 lines`. The size is the size of the whole file.
 
 You can open up to 50 files. Each file has its own notes and its own draft. The keys for replies work in a file too.
 These keys are for files:

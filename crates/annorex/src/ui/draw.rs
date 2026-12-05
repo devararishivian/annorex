@@ -760,12 +760,16 @@ fn path_from_end(path: &Path, room: u16) -> String {
 }
 
 /// The row above an open file: the path, the language, the number of lines, the size, and `changed`
-/// when the agent changed the file. A narrow row cuts the path at the start, then cuts the end.
+/// when the agent changed the file. A cut file gives the number of its first lines that the viewer shows. A narrow row cuts the path at the start, then cuts the end.
 fn file_header(file: &OpenFile, language: Option<&str>, changed: bool, width: u16) -> Line<'static> {
-    let lines = match file.lines {
+    let mut lines = match file.lines {
         1 => "1 line".to_owned(),
         count => format!("{} lines", thousands(count)),
     };
+    // A cut file shows only its first lines, but the size is the size of the whole file.
+    if matches!(file.notice, Some(FileNotice::Head { .. })) {
+        lines.insert_str(0, "first ");
+    }
     let mut parts: Vec<(String, Style)> = Vec::new();
     parts.extend(language.map(|language| (language.to_owned(), DIM)));
     // A binary file has no lines to count.
@@ -2452,7 +2456,7 @@ mod tests {
 
         use super::super::{file_header, size_text};
         use crate::doc::DocKind;
-        use crate::files::Stamp;
+        use crate::files::{FileNotice, Stamp};
         use crate::ui::app::OpenFile;
 
         fn open_file(path: &str, lines: usize, size: u64) -> OpenFile {
@@ -2497,6 +2501,13 @@ mod tests {
             assert_eq!(cut.chars().count(), 40, "{cut}");
             let deep = open_file("crates/annorex/src/ui/draw.rs", 1, 7);
             assert_eq!(text(&deep, None, false, 40), "…/annorex/src/ui/draw.rs · 1 line · 7 B");
+        }
+
+        #[test]
+        fn file_header_of_a_cut_file_says_that_the_lines_are_the_first_lines() {
+            let mut file = open_file("big.log", 10_485, 3 * 1024 * 1024);
+            file.notice = Some(FileNotice::Head { shown_lines: 10_485 });
+            assert_eq!(text(&file, None, false, 80), "big.log · first 10,485 lines · 3.0 MiB");
         }
 
         #[test]

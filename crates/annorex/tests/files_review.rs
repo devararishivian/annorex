@@ -2085,7 +2085,7 @@ fn large_file_shows_head() {
     let (_dir, mut app) = real_app("big.txt", &content);
     let screen = render(&mut app, 120, 20);
     assert!(screen.contains("Shows lines 1 to 10,485 of a 1.0 MiB file."), "{screen}");
-    assert!(screen.contains("big.txt · 10,485 lines · 1.0 MiB"), "{screen}");
+    assert!(screen.contains("big.txt · first 10,485 lines · 1.0 MiB"), "{screen}");
     press(&mut app, "vcnote\n");
     assert_eq!(app.review().expect("review").annotations.len(), 1, "the shown lines take notes");
 }
