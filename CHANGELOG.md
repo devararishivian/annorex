@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-06
+
 ### Added
 
 - Clear marks in the file tree: `▎` for the file on the screen, `●` for unsent notes, and `M` for a file that the agent
@@ -22,7 +24,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ### Changed
 
+- Annorex supports the Stable channel of Rex (Rex.app and Rex Server).
 - A file of more than 1 MiB shows its first 1 MiB and a notice.
+- The README shows six new screenshots of the main features.
 - Updated `jiff` to 1.1 and `rusqlite` to 0.43. Added `syntect` and `two-face` for the colors.
 
 ### Fixed
@@ -214,7 +218,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
   `annorex rex open last|files`.
 - Installers for Homebrew and for the shell, and a Lua module for Rex.
 
-[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/devararishivian/annorex/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/devararishivian/annorex/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/devararishivian/annorex/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/devararishivian/annorex/compare/v0.5.0...v0.5.1
