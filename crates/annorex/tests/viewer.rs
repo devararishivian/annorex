@@ -736,3 +736,20 @@ fn a_long_message_wraps_in_the_toast_and_the_footer_keeps_help_and_quit() {
     let rows = screen.lines().filter(|row| row.contains(&"x".repeat(46))).count();
     assert_eq!(rows, 4, "{screen}");
 }
+
+#[test]
+fn toast_draws_under_boxes() {
+    let mut app = viewer();
+    press(&mut app, "p");
+    app.set_status(Level::Error, "x".repeat(900));
+    let screen = render(&mut app, 80, 24);
+    // The box lies over the toast: its title, its rows, and its closing border are whole.
+    assert!(screen.contains("Replies"), "{screen}");
+    let rows: Vec<&str> =
+        screen.lines().filter(|row| row.contains("\u{2502}") && row.contains("reply")).collect();
+    assert!(!rows.is_empty(), "{screen}");
+    for row in rows {
+        assert!(!row.contains("xxxx"), "the toast is under the box: {screen}");
+    }
+    assert!(screen.contains("\u{2570}"), "{screen}");
+}

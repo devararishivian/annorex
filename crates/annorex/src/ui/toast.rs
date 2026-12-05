@@ -73,17 +73,27 @@ impl Toast {
 /// Draw the toast at the top right of `area`, the document area, and put it in the hit map.
 pub(super) fn draw(frame: &mut Frame, app: &mut App, area: Rect) {
     let Some(toast) = app.toast() else { return };
-    let most = MAX_WIDTH.min(area.width.saturating_sub(2));
+    // The toast leaves one cell at the right, when the column is wide enough to spare it.
+    let edge = u16::from(area.width >= 8);
+    let most = MAX_WIDTH.min(area.width.saturating_sub(edge));
     if most < 5 || area.height < 3 {
         return;
     }
-    let lines = wrap_text(&toast.text, usize::from(most - 4));
+    let mut lines = wrap_text(&toast.text, usize::from(most - 4));
     let text_width = lines.iter().map(|line| line.width()).max().unwrap_or(0);
     // The text, one cell of padding and one border on each side. The title needs room too.
     let width = u16::try_from(text_width).unwrap_or(u16::MAX).saturating_add(4).clamp(5, most);
     let rows = u16::try_from(lines.len()).unwrap_or(u16::MAX);
     let height = rows.saturating_add(2).min(area.height);
-    let rect = Rect::new(area.right() - 1 - width, area.y, width, height);
+    // A text that does not fit ends with an ellipsis on the last row.
+    let room = usize::from(height - 2);
+    if lines.len() > room {
+        lines.truncate(room);
+        if let Some(last) = lines.last_mut() {
+            *last = cut_with_ellipsis(last, usize::from(width - 4));
+        }
+    }
+    let rect = Rect::new(area.right() - edge - width, area.y, width, height);
     let color = toast.level.color();
     let block = Block::new()
         .borders(Borders::ALL)
@@ -97,6 +107,22 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App, area: Rect) {
     frame.render_widget(block, rect);
     frame.render_widget(Paragraph::new(text), inner);
     app.hits.push(rect, Hit::Toast);
+}
+
+/// `line` with its end replaced by `…` so that it fits `width` columns.
+fn cut_with_ellipsis(line: &str, width: usize) -> String {
+    let mut out = String::new();
+    let mut used = 0;
+    for c in line.chars() {
+        let size = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+        if used + size + 1 > width {
+            break;
+        }
+        out.push(c);
+        used += size;
+    }
+    out.push('\u{2026}');
+    out
 }
 
 #[cfg(test)]
@@ -158,5 +184,41 @@ mod tests {
         let t = opened(&mut app, Level::Error);
         assert!(!app.expire_toast(t + Duration::from_secs(60)));
         assert_eq!(app.status(), Some("message"), "still open at 60 s");
+    }
+
+    /// The rows of the screen that the toast draws on `area`, as text.
+    fn drawn(text: &str, area: Rect) -> Vec<String> {
+        let mut app = app();
+        app.notify(Level::Error, text);
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(area.right(), area.bottom()))
+                .expect("terminal");
+        terminal.draw(|frame| draw(frame, &mut app, area)).expect("draw");
+        let buffer = terminal.backend().buffer();
+        (0..area.bottom())
+            .map(|y| (0..area.right()).map(|x| buffer[(x, y)].symbol().to_owned()).collect::<String>())
+            .collect()
+    }
+
+    #[test]
+    fn long_toast_wraps_at_spaces() {
+        let text = "alpha beta gamma delta epsilon zeta theta iota kappa lambda omega sigma";
+        let rows = drawn(text, Rect::new(0, 0, 30, 20));
+        let words: Vec<&str> = text.split(' ').collect();
+        let mut seen = Vec::new();
+        for row in rows.iter().skip(1).take(3) {
+            let inner = row.trim_matches(|c: char| {
+                c == ' ' || "\u{256d}\u{256e}\u{2570}\u{256f}\u{2502}\u{2500}".contains(c)
+            });
+            seen.extend(inner.split(' ').filter(|word| !word.is_empty()).map(str::to_owned));
+        }
+        assert_eq!(seen, words, "{rows:#?}");
+    }
+
+    #[test]
+    fn narrow_column_shows_a_cut_line() {
+        let rows = drawn("a long message", Rect::new(0, 0, 6, 5));
+        let text = rows.join("\n");
+        assert!(text.contains('\u{2502}') && text.contains('\u{2026}'), "{text}");
     }
 }

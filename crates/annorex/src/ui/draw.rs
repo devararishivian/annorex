@@ -305,11 +305,13 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             draw_footer(frame, app, footer, left, rows);
         }
         Screen::Viewer => {
-            let doc_area = draw_viewer(frame, app, layout, header, footer);
+            let doc_area = draw_viewer(frame, app, layout, header);
             draw_footer(frame, app, footer, left, rows);
             // The toast lies over the document. The help, the dialog, and the question lie over it.
             if let Some(doc_area) = doc_area {
                 toast::draw(frame, app, doc_area);
+                // The reply list and the finder lie over the toast.
+                draw_open_box(frame, app, header, footer);
             }
             if app.help_open {
                 draw_help(frame, area, app);
@@ -713,7 +715,7 @@ fn doc_status(app: &App) -> String {
 
 /// Put the parts of the viewer on the screen. Returns the document area, where the toast goes.
 #[allow(clippy::too_many_lines, reason = "one place that puts the parts of the viewer on the screen")]
-fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect, footer: Rect) -> Option<Rect> {
+fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect) -> Option<Rect> {
     let position = position_text(app);
     let state = app.state.header_text();
     let base = format!("Annorex · {} · {state} · {position}", title_of(app));
@@ -832,6 +834,11 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect, f
     if !whole_file_editor(app) {
         draw_editor(frame, app, text_area, false);
     }
+    Some(toast_area)
+}
+
+/// Draw the reply list or the finder in the middle, over the toast.
+fn draw_open_box(frame: &mut Frame, app: &mut App, header: Rect, footer: Rect) {
     if let Some(view) = app.boxed {
         let screen = Rect::new(header.x, header.y, header.width, footer.bottom() - header.y);
         let middle = Rect::new(header.x, header.bottom(), header.width, footer.y - header.bottom());
@@ -847,7 +854,6 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect, f
             BoxView::Finder => draw_finder(frame, app, rect),
         }
     }
-    Some(toast_area)
 }
 
 /// The left text of the footer: the question, the find input, a state that lasts, or the status of
