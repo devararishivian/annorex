@@ -1526,6 +1526,24 @@ mod tests {
     }
 
     #[test]
+    fn a_label_row_in_a_list_item_or_a_quote_stays_inside_its_block() {
+        for text in
+            ["- item\n\n  ```rust\n  fn a() {}\n  ```\n", "> quote\n>\n> ```rust\n> fn a() {}\n> ```\n"]
+        {
+            let doc = Doc::parse(text);
+            let index = doc.lines.iter().position(DocLine::is_display_only).expect("a label row");
+            let label = &doc.lines[index];
+            assert!(label.plain().ends_with("rust"), "{text}: {:?}", plains(&doc));
+            assert_eq!(doc.stops(index), Vec::<usize>::new(), "{text}");
+            let block = doc.blocks.iter().find(|block| block.lines.contains(&index)).expect("a block");
+            assert!(matches!(block.kind, BlockKind::ListItem | BlockKind::Quote | BlockKind::Code), "{text}");
+            assert!(block.lines.contains(&(index + 1)), "{text}: the label and its code share a block");
+            assert!(block.range.contains(&doc.source.find("fn a").expect("code")), "{text}");
+            assert_exact_sources(&doc);
+        }
+    }
+
+    #[test]
     fn table_cells_align_by_display_width() {
         let doc = Doc::parse("| a | 名前 |\n|---|---|\n| bbb | c |\n");
         assert_eq!(plains(&doc), ["a   │ 名前", "────┼─────", "bbb │ c"]);

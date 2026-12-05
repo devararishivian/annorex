@@ -67,7 +67,13 @@ fn rows(buffer: &Buffer) -> Vec<String> {
 /// The screen cell of the first `text`, from the column `from`. Wide characters fill two cells, and the
 /// second cell has an empty symbol, so the byte index maps back to the cell.
 fn find_from(buffer: &Buffer, text: &str, from: u16) -> Option<(u16, u16)> {
+    find_each(buffer, text, from).into_iter().next()
+}
+
+/// The screen cell of the first `text` on each row, from the column `from`, from the top row down.
+fn find_each(buffer: &Buffer, text: &str, from: u16) -> Vec<(u16, u16)> {
     let area = buffer.area;
+    let mut found = Vec::new();
     for y in area.y..area.bottom() {
         let mut line = String::new();
         let mut cells = Vec::new();
@@ -80,15 +86,24 @@ fn find_from(buffer: &Buffer, text: &str, from: u16) -> Option<(u16, u16)> {
             line.push_str(symbol);
         }
         if let Some(index) = line.find(text) {
-            return Some((cells[index], y));
+            found.push((cells[index], y));
         }
     }
-    None
+    found
 }
 
 fn find(buffer: &Buffer, text: &str) -> (u16, u16) {
     find_from(buffer, text, 0)
         .unwrap_or_else(|| panic!("`{text}` is not on the screen:\n{}", rows(buffer).join("\n")))
+}
+
+/// The screen cell of `name` in the file tree. The file header also shows the name of the open
+/// file, but the tree is the left column, so its cell is the leftmost one.
+fn find_in_tree(buffer: &Buffer, name: &str) -> (u16, u16) {
+    find_each(buffer, name, 0)
+        .into_iter()
+        .min_by_key(|&(x, _)| x)
+        .unwrap_or_else(|| panic!("`{name}` is not on the screen:\n{}", rows(buffer).join("\n")))
 }
 
 fn event(kind: MouseEventKind, (column, row): (u16, u16)) -> MouseEvent {
@@ -306,8 +321,7 @@ fn wheel_scrolls_the_part_under_the_pointer_without_moving_the_focus() {
     click(&mut app, find(&screen, "f00.txt"));
     assert_eq!(app.shown_file(), Some(Path::new("f00.txt")));
     let screen = frame(&mut app, WIDE);
-    // The space before the name skips the file header, which also shows the name.
-    let first = find(&screen, " f00.txt");
+    let first = find_in_tree(&screen, "f00.txt");
     wheel_down(&mut app, first);
     let screen = frame(&mut app, WIDE);
     assert!(find_from(&screen, "f00.txt", 0).is_none_or(|(x, _)| x > first.0), "the tree scrolled");
@@ -646,8 +660,7 @@ fn wheel_steps_in_one_batch_add_up_in_lists() {
     let screen = frame(&mut app, WIDE);
     click(&mut app, find(&screen, "f00.txt"));
     let screen = frame(&mut app, WIDE);
-    // The space before the name skips the file header, which also shows the name.
-    let first = find(&screen, " f00.txt");
+    let first = find_in_tree(&screen, "f00.txt");
     wheel_down(&mut app, first);
     wheel_down(&mut app, first);
     let screen = frame(&mut app, WIDE);
@@ -702,8 +715,7 @@ fn forty_files() -> (tempfile::TempDir, App) {
 fn wheel_past_the_end_of_a_list_builds_no_dead_zone() {
     let (_dir, mut app) = forty_files();
     let screen = frame(&mut app, WIDE);
-    // The space before the name skips the file header, which also shows the name.
-    let first = find(&screen, " f00.txt");
+    let first = find_in_tree(&screen, "f00.txt");
     for _ in 0..30 {
         wheel_down(&mut app, first);
     }
