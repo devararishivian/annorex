@@ -6,7 +6,7 @@ use pulldown_cmark::{BlockQuoteKind, CodeBlockKind, Event, Options, Parser, Tag,
 use ratatui::style::Style;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-use crate::highlight::{self, Language};
+use crate::highlight::{self, Language, LineStyles};
 use crate::payload::sanitize;
 
 /// The width of a tab in the display.
@@ -366,19 +366,15 @@ impl Doc {
         Self { source, lines, blocks, tables: Vec::new(), kind: DocKind::Plain, line_starts }
     }
 
-    /// Show a source file as it is, with syntax colors when `language` has a grammar. The lines and
-    /// the sources are the same as in [`Doc::plain`]. The colors only add a style to each span.
-    /// Without a language, or when the color guard of [`highlight::highlight`] applies, the result
-    /// is the same as [`Doc::plain`].
-    pub fn code(source: &str, language: Option<&Language>) -> Self {
-        let mut doc = Self::plain(source);
-        let Some(styles) = language.and_then(|language| highlight::highlight(language, &doc.source)) else {
-            return doc;
-        };
-        for (line, ranges) in doc.lines.iter_mut().zip(styles) {
-            line.spans = apply_syntax(std::mem::take(&mut line.spans), &ranges);
+    /// Gives the lines of a [`Doc::plain`] the syntax styles that [`highlight::highlight`] gave for
+    /// its source. The lines and the sources do not change. The colors only add a style to each
+    /// span. `None` keeps the document as it is.
+    #[must_use]
+    pub fn with_styles(mut self, styles: Option<&[LineStyles]>) -> Self {
+        for (line, ranges) in self.lines.iter_mut().zip(styles.unwrap_or_default()) {
+            line.spans = apply_syntax(std::mem::take(&mut line.spans), ranges);
         }
-        doc
+        self
     }
 
     /// Render a text as the kind says.

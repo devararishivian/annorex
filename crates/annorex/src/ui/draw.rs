@@ -2464,6 +2464,7 @@ mod tests {
                 lines,
                 language: None,
                 no_colors: None,
+                styles: None,
                 notice: None,
             }
         }

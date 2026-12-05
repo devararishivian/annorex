@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -20,7 +21,7 @@ use crate::deliver::DeliveryMode;
 use crate::doc::{Doc, DocKind};
 use crate::draft::{Draft, DraftKey, Editing};
 use crate::files::{FileNotice, LoadedFile, Scan, Stamp};
-use crate::highlight::{COLOR_FILE_LIMIT, COLOR_LINE_LIMIT, language_for_path};
+use crate::highlight::{COLOR_FILE_LIMIT, COLOR_LINE_LIMIT, LineStyles, highlight, language_for_path};
 use crate::keys::Action;
 use crate::payload::sanitize;
 use crate::replies::{Candidate, Reply};
@@ -127,6 +128,9 @@ pub(crate) struct OpenFile {
     pub(crate) language: Option<String>,
     /// Why a file with a grammar has no colors: `large file` or `long line`.
     pub(crate) no_colors: Option<&'static str>,
+    /// The syntax styles of each line of the text. The viewer computes them once at load, because
+    /// a large file takes a long time.
+    pub(crate) styles: Option<Arc<Vec<LineStyles>>>,
     /// Why the viewer shows the file in part or not at all.
     pub(crate) notice: Option<FileNotice>,
 }
@@ -147,6 +151,10 @@ impl OpenFile {
                 None
             }
         });
+        let styles = language
+            .filter(|_| no_colors.is_none())
+            .and_then(|language| highlight(&language, &sanitize(&loaded.text)))
+            .map(Arc::new);
         Self {
             relative: loaded.relative.clone(),
             kind: DocKind::of(&loaded.relative),
@@ -155,6 +163,7 @@ impl OpenFile {
             lines: loaded.text.lines().count(),
             language: language.map(|language| language.name().to_owned()),
             no_colors,
+            styles,
             notice: loaded.notice,
         }
     }
@@ -367,7 +376,7 @@ pub struct App {
     /// The lists of files that the agent changed, from the thread of `changes::spawn_poll`.
     changes_rx: Option<std::sync::mpsc::Receiver<Vec<PathBuf>>>,
     /// Keeps the thread of `changes_rx` alive.
-    changes_token: Option<std::sync::Arc<()>>,
+    changes_token: Option<Arc<()>>,
     /// True after the first list: later lists can announce new files.
     changes_seen: bool,
     /// The files that are new in the changed list since the user looked at the tree.
@@ -378,7 +387,7 @@ pub struct App {
     /// The ids of the newest reply, from the thread of `news::reply_looker`.
     replies_rx: Option<std::sync::mpsc::Receiver<String>>,
     /// Keeps the thread of `replies_rx` alive.
-    replies_token: Option<std::sync::Arc<()>>,
+    replies_token: Option<Arc<()>>,
     /// True when the agent has a reply that the viewer has not read.
     new_reply: bool,
     /// The notice of a newer release, from the thread of the update check.
@@ -1194,10 +1203,7 @@ impl App {
         }
         self.doc = match self.files.get(&id) {
             Some(file) if file.kind == DocKind::Plain => {
-                let first_line = reply.text.lines().next().unwrap_or_default();
-                let language =
-                    file.language.as_ref().and_then(|_| language_for_path(&file.relative, first_line));
-                Doc::code(&reply.text, language.as_ref())
+                Doc::plain(&reply.text).with_styles(file.styles.as_deref().map(Vec::as_slice))
             }
             Some(file) => Doc::for_kind(file.kind, &reply.text),
             None => Doc::parse(&reply.text),
@@ -2969,6 +2975,44 @@ mod tests {
         for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
             app.handle_mouse(MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE });
         }
+    }
+
+    fn loaded(relative: &str, text: &str) -> LoadedFile {
+        LoadedFile {
+            relative: PathBuf::from(relative),
+            text: text.to_owned(),
+            stamp: Stamp { size: text.len() as u64, modified: None },
+            size: text.len() as u64,
+            notice: None,
+        }
+    }
+
+    #[test]
+    fn a_source_file_gets_its_colors_once_at_load() {
+        let runs = || crate::highlight::RUNS.with(std::cell::Cell::get);
+        let mut app = app().with_root(PathBuf::from("/work"));
+        let text = "fn main() {\r\n\tlet x = \"é\";\r\n}\r\n";
+        let start = runs();
+        app.open_file(loaded("main.rs", text));
+        assert_eq!(runs() - start, 1, "the open colors the file");
+        app.open_file(loaded("notes.txt", "plain\n"));
+        // The file comes back on the screen three times: by `open`, by `[`, and by a redraw.
+        app.open_file(loaded("main.rs", text));
+        app.show_reply(1);
+        app.step_file(false);
+        app.show_reply(0);
+        assert_eq!(app.shown_id.as_deref(), Some("file:main.rs"));
+        assert_eq!(runs() - start, 1, "a second show reuses the colors");
+        let spans: Vec<&crate::doc::DocSpan> = app.doc.lines.iter().flat_map(|line| &line.spans).collect();
+        assert!(spans.iter().any(|span| span.style.syntax.is_some_and(|style| style.fg.is_some())));
+        for span in spans {
+            let source = span.source.as_ref().expect("a file span has a source");
+            if source.exact {
+                assert_eq!(app.doc.source.get(source.range.clone()), Some(span.text.as_str()));
+            }
+        }
+        app.reload_file("file:main.rs", loaded("main.rs", "fn other() {}\n"));
+        assert_eq!(runs() - start, 2, "a reload colors the new text once");
     }
 
     #[test]

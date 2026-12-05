@@ -26,6 +26,12 @@ static SYNTAXES: LazyLock<SyntaxSet> = LazyLock::new(two_face::syntax::extra_new
 static THEME: LazyLock<Theme> =
     LazyLock::new(|| two_face::theme::extra().get(EmbeddedThemeName::Ansi).clone());
 
+#[cfg(test)]
+thread_local! {
+    /// The number of sources that [`highlight`] colored on this thread.
+    pub(crate) static RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The styled byte ranges of one line.
 pub type LineStyles = Vec<(Range<usize>, Style)>;
 
@@ -90,6 +96,8 @@ pub fn highlight(language: &Language, source: &str) -> Option<Vec<LineStyles>> {
     if source.len() > COLOR_FILE_LIMIT || source.split('\n').any(|line| line.len() > COLOR_LINE_LIMIT) {
         return None;
     }
+    #[cfg(test)]
+    RUNS.with(|runs| runs.set(runs.get() + 1));
     let mut highlighter = HighlightLines::new(language.0, &THEME);
     let mut buffer = String::new();
     let mut lines = Vec::new();
