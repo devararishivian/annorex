@@ -839,3 +839,38 @@ fn outline_in_plain_file_shows_toast() {
     let screen = render(&mut app, 80, 24);
     assert!(screen.contains("No headings"), "{screen}");
 }
+
+/// The widest run of text on the rows that hold the word `word`.
+fn widest_text(screen: &str) -> usize {
+    screen
+        .lines()
+        .filter(|row| row.contains("word"))
+        .map(|row| {
+            let start = row.find("word").unwrap_or(0);
+            row[start..].trim_end().width()
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+#[test]
+fn markdown_text_width_is_capped() {
+    let text = "word ".repeat(120);
+    let mut app = App::new(
+        state(Agent::ClaudeCode, "idle"),
+        Screen::Viewer,
+        vec![reply("r1", &text)],
+        &Config::default(),
+    );
+    let width = widest_text(&render(&mut app, 200, 24));
+    assert!(width > 90 && width <= 100, "{width}");
+}
+
+#[test]
+fn plain_file_uses_full_width() {
+    let text = "word ".repeat(120);
+    let mut app = plain_app(&text);
+    app.handle_key(key(KeyCode::Char('T')));
+    let width = widest_text(&render(&mut app, 200, 24));
+    assert!(width > 100, "{width}");
+}

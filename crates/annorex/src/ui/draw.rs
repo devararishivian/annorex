@@ -998,8 +998,12 @@ fn draw_doc(frame: &mut Frame, app: &mut App, area: Rect, fill_width: u16) {
     frame.render_widget(Paragraph::new(lines), area);
 }
 
-/// The width of the margin and of the line number gutter in a document area. Column 0 is the
-/// margin for the focus bar. Plain text and code keep the line number gutter.
+/// The widest text column of a Markdown document. Plain text and code use the whole width.
+pub(crate) const MARKDOWN_WIDTH: u16 = 100;
+
+/// The width of the margin, of the line number gutter, and of the text in a document area. Column 0
+/// is the margin for the focus bar. Plain text and code keep the line number gutter. Markdown text
+/// stops at `MARKDOWN_WIDTH` columns, and the cards stay at the right of the area.
 fn margin_and_gutter(doc: &Doc, area: Rect) -> (u16, u16, u16) {
     let margin = 1.min(area.width.saturating_sub(1));
     let gutter = if doc.kind == DocKind::Plain {
@@ -1008,7 +1012,8 @@ fn margin_and_gutter(doc: &Doc, area: Rect) -> (u16, u16, u16) {
         0
     };
     let room = area.width - margin - gutter;
-    (margin, gutter, room)
+    let text = if doc.kind == DocKind::Markdown { room.min(MARKDOWN_WIDTH) } else { room };
+    (margin, gutter, text)
 }
 
 /// The margin cell of a row: the cyan focus bar in a focused block, else a bar in the color of the
@@ -1040,7 +1045,7 @@ fn fill_focus(frame: &mut Frame, area: Rect, inside: impl Iterator<Item = bool>)
 fn push_doc_hits(app: &mut App, area: Rect, top_row: usize, left: u16) {
     let height = usize::from(area.height);
     let text_x = area.x + left;
-    let text_width = area.width.saturating_sub(left);
+    let text_width = area.width.saturating_sub(left).min(app.width);
     let rows = app.cache.get(&app.doc, app.width);
     let shown = rows.len().saturating_sub(top_row).min(height);
     let mut block_rects: Vec<(usize, u16, u16)> = Vec::new();
