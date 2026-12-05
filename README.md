@@ -84,27 +84,47 @@ delete these lines and run `rex config reload`. The guide gives more install opt
 
 1. Let the agent finish a reply in Rex.
 
-   ![Claude Code shows a reply with lists, inline math, a table, a code example, and two open questions](docs/assets/annorex-flow-1-reply.png)
-
 2. Press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>A</kbd>. Annorex opens over the window of the agent. Press <kbd>j</kbd> or
    <kbd>k</kbd> to choose a block, or press <kbd>v</kbd> to select a part of it. The action bar shows the four note
    types.
 
-   ![Annorex shows the inline math as text, a selection on it, and the action bar with the four note types](docs/assets/annorex-flow-2-select.png)
-
 3. Press <kbd>c</kbd>, write the comment in the note box, and press <kbd>Enter</kbd>.
-
-   ![Annorex shows the note box on the last block, with a comment in it, and the cards of the other notes in the right margin](docs/assets/annorex-flow-3-comment.png)
 
 4. Press <kbd>T</kbd> to show the file tree. Open a file that the agent changed and write a note on it. To start with
    the files, press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>F</kbd> in the agent pane.
 
-   ![Annorex shows the file tree with the files that the agent changed, and a comment on a line of a file](docs/assets/annorex-flow-4-files.png)
-
 5. Press <kbd>S</kbd>. Annorex sends all notes in one message and closes. Each note quotes its text. The agent works on
    the notes.
 
-   ![Claude Code shows the message from Annorex: five notes on the reply and one note on src/lib.rs, each with the text that it quotes](docs/assets/annorex-flow-5-sent.png)
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/annorex-flow-1-reply.png" alt="Claude Code shows a reply with lists, inline math, a table, a code example, and two open questions" width="100%">
+<br><sub>1. The reply</sub>
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/annorex-flow-2-select.png" alt="Annorex shows the inline math as text, a selection on it, and the action bar with the four note types" width="100%">
+<br><sub>2. Select the text</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/annorex-flow-3-comment.png" alt="Annorex shows the note box on the last block, with a comment in it, and the cards of the other notes in the right margin" width="100%">
+<br><sub>3. Write a comment</sub>
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/annorex-flow-4-files.png" alt="Annorex shows the file tree with the files that the agent changed, and a comment on a line of a file" width="100%">
+<br><sub>4. Note on a file</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/annorex-flow-5-sent.png" alt="Claude Code shows the message from Annorex: five notes on the reply and one note on src/lib.rs, each with the text that it quotes" width="100%">
+<br><sub>5. Send the notes</sub>
+</td>
+<td width="50%"></td>
+</tr>
+</table>
 
 If the focused pane runs no supported agent, Annorex asks which agent pane to open.
 
