@@ -753,3 +753,16 @@ fn toast_draws_under_boxes() {
     }
     assert!(screen.contains("\u{2570}"), "{screen}");
 }
+
+#[test]
+fn code_block_colors() {
+    let text = "Run this:\n\n```rust\nfn main() {\n\tprintln!(\"hi\");\n}\n```\n\n> [!NOTE]\n> The build takes a minute.\n";
+    let mut app = App::new(
+        state(Agent::ClaudeCode, "idle"),
+        Screen::Viewer,
+        vec![reply("r1", text)],
+        &Config::default(),
+    );
+    app.set_time_zone(jiff::tz::TimeZone::UTC);
+    insta::assert_snapshot!(render(&mut app, 60, 16));
+}

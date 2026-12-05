@@ -2,9 +2,11 @@
 
 use std::ops::Range;
 
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{BlockQuoteKind, CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+use ratatui::style::Style;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
+use crate::highlight::{self, Language};
 use crate::payload::sanitize;
 
 /// The width of a tab in the display.
@@ -24,6 +26,47 @@ pub struct SpanStyle {
     pub quote: bool,
     pub table: bool,
     pub rule: bool,
+    /// The syntax style of code in a colored code block. `Some` for each span of a colored block. A
+    /// style without a color keeps the default color of the terminal.
+    pub syntax: Option<Style>,
+    /// The kind of the GitHub alert that holds the span.
+    pub alert: Option<AlertKind>,
+}
+
+/// The kind of a GitHub alert: a block quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
+/// `[!WARNING]`, or `[!CAUTION]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AlertKind {
+    Note,
+    Tip,
+    Important,
+    Warning,
+    Caution,
+}
+
+impl AlertKind {
+    /// The label on the first row of the alert.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Note => "Note",
+            Self::Tip => "Tip",
+            Self::Important => "Important",
+            Self::Warning => "Warning",
+            Self::Caution => "Caution",
+        }
+    }
+}
+
+impl From<BlockQuoteKind> for AlertKind {
+    fn from(kind: BlockQuoteKind) -> Self {
+        match kind {
+            BlockQuoteKind::Note => Self::Note,
+            BlockQuoteKind::Tip => Self::Tip,
+            BlockQuoteKind::Important => Self::Important,
+            BlockQuoteKind::Warning => Self::Warning,
+            BlockQuoteKind::Caution => Self::Caution,
+        }
+    }
 }
 
 /// Where the text of a span comes from in the source.
@@ -53,6 +96,86 @@ pub(crate) fn joins(previous: Option<char>, c: char) -> bool {
     previous == Some(ZWJ) || c == ZWJ || c.width() == Some(0)
 }
 
+/// Gives the spans of one line the syntax styles of the line.
+///
+/// `ranges` holds byte ranges in the source text of the line and their styles, as
+/// [`highlight::highlight`] gives them. The line starts at the source of its first span that has a
+/// source. Each span with an exact source splits at the edges of the ranges, so each piece keeps its
+/// own exact source. A span with an inexact source does not split. It takes the style at its start.
+/// Each span with a source gets `syntax: Some`. A span without a source does not change.
+pub(crate) fn apply_syntax(spans: Vec<DocSpan>, ranges: &[(Range<usize>, Style)]) -> Vec<DocSpan> {
+    let Some(base) = spans.iter().find_map(|span| span.source.as_ref().map(|source| source.range.start))
+    else {
+        return spans;
+    };
+    let style_at = |at: usize| {
+        ranges.iter().find(|(range, _)| range.contains(&at)).map_or_else(Style::default, |(_, style)| *style)
+    };
+    let mut out = Vec::with_capacity(spans.len());
+    for span in spans {
+        let Some(source) = span.source.clone() else {
+            out.push(span);
+            continue;
+        };
+        let from = source.range.start.saturating_sub(base);
+        if !source.exact || span.text.is_empty() {
+            out.push(DocSpan { style: SpanStyle { syntax: Some(style_at(from)), ..span.style }, ..span });
+            continue;
+        }
+        let len = span.text.len();
+        let mut cuts: Vec<usize> = ranges
+            .iter()
+            .flat_map(|(range, _)| [range.start, range.end])
+            .filter(|&edge| edge > from && edge < from + len)
+            .map(|edge| edge - from)
+            .filter(|&cut| span.text.is_char_boundary(cut))
+            .collect();
+        cuts.push(0);
+        cuts.push(len);
+        cuts.sort_unstable();
+        cuts.dedup();
+        for pair in cuts.windows(2) {
+            let (Some(&start), Some(&end)) = (pair.first(), pair.get(1)) else { continue };
+            let text = span.text.get(start..end).unwrap_or_default().to_owned();
+            let range = source.range.start + start..source.range.start + end;
+            out.push(DocSpan {
+                text,
+                style: SpanStyle { syntax: Some(style_at(from + start)), ..span.style },
+                source: Some(SpanSource { range, exact: true }),
+            });
+        }
+    }
+    out
+}
+
+/// Splits a code span whose text is its source with each tab shown as [`TAB`]. Each tab becomes a
+/// span with an inexact source on the tab byte. The other pieces get exact sources. Other spans do
+/// not change.
+fn split_tabs(span: DocSpan, source: &str) -> Vec<DocSpan> {
+    let raw = match &span.source {
+        Some(SpanSource { range, exact: false }) => source.get(range.clone()).unwrap_or_default(),
+        _ => return vec![span],
+    };
+    if !raw.contains('\t') || raw.replace('\t', TAB) != span.text {
+        return vec![span];
+    }
+    let mut offset = span.source.as_ref().map_or(0, |source| source.range.start);
+    let mut out = Vec::new();
+    for (position, piece) in raw.split('\t').enumerate() {
+        if position > 0 {
+            let source = Some(SpanSource { range: offset..offset + 1, exact: false });
+            out.push(DocSpan { text: TAB.to_owned(), style: span.style, source });
+            offset += 1;
+        }
+        if !piece.is_empty() {
+            let source = Some(SpanSource { range: offset..offset + piece.len(), exact: true });
+            out.push(DocSpan { text: piece.to_owned(), style: span.style, source });
+            offset += piece.len();
+        }
+    }
+    out
+}
+
 /// One displayed line, before wrapping.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocLine {
@@ -72,6 +195,12 @@ impl DocLine {
     /// True for the empty line between blocks.
     pub fn is_blank(&self) -> bool {
         self.spans.is_empty()
+    }
+
+    /// True for a line of display text only, such as the label row of a code block or of an alert.
+    /// It has no source, so the cursor does not stop on it.
+    pub fn is_display_only(&self) -> bool {
+        !self.spans.is_empty() && self.spans.iter().all(|span| span.source.is_none())
     }
 }
 
@@ -172,7 +301,8 @@ impl Doc {
             let options = Options::ENABLE_TABLES
                 | Options::ENABLE_STRIKETHROUGH
                 | Options::ENABLE_TASKLISTS
-                | Options::ENABLE_MATH;
+                | Options::ENABLE_MATH
+                | Options::ENABLE_GFM;
             for (event, range) in Parser::new_ext(&source, options).into_offset_iter() {
                 builder.event(event, range);
             }
@@ -319,7 +449,7 @@ impl Doc {
             .iter()
             .enumerate()
             .rev()
-            .find(|(_, line)| !line.is_blank() && line.source.start <= offset)
+            .find(|(_, line)| !line.is_blank() && !line.is_display_only() && line.source.start <= offset)
             .map_or(0, |(index, _)| index);
         (line, 0)
     }
@@ -404,6 +534,16 @@ struct Pending {
     source: Range<usize>,
 }
 
+/// The code block that the builder fills now.
+struct CodeText {
+    /// The grammar of the fence language. `None` gives no colors.
+    language: Option<Language>,
+    /// The text of the code, as the Markdown events give it.
+    text: String,
+    /// The `DocLine` index of the first line of the code, after the label row.
+    first_line: usize,
+}
+
 #[derive(Default)]
 struct Table {
     rows: Vec<(Vec<Vec<DocSpan>>, Range<usize>)>,
@@ -424,6 +564,9 @@ struct Builder<'a> {
     loose: Vec<(bool, bool)>,
     item_marker: Option<String>,
     quote_depth: usize,
+    /// For each open block quote: its alert kind, or `None` for a plain quote.
+    alerts: Vec<Option<AlertKind>>,
+    code: Option<CodeText>,
     table: Option<Table>,
     blocks: Vec<Block>,
     tables: Vec<DocTable>,
@@ -446,6 +589,8 @@ impl<'a> Builder<'a> {
             loose: Vec::new(),
             item_marker: None,
             quote_depth: 0,
+            alerts: Vec::new(),
+            code: None,
             table: None,
             blocks: Vec::new(),
             tables: Vec::new(),
@@ -559,12 +704,48 @@ impl<'a> Builder<'a> {
         self.depth = self.depth.saturating_sub(1);
     }
 
+    /// The alert kind of the innermost open alert.
+    fn alert(&self) -> Option<AlertKind> {
+        self.alerts.iter().rev().find_map(|kind| *kind)
+    }
+
     fn prefix_style(&self) -> SpanStyle {
-        SpanStyle { quote: self.quote_depth > 0, ..SpanStyle::default() }
+        SpanStyle { quote: self.quote_depth > 0, alert: self.alert(), ..SpanStyle::default() }
     }
 
     fn text_style(&self) -> SpanStyle {
-        SpanStyle { quote: self.quote_depth > 0, ..self.style }
+        SpanStyle { quote: self.quote_depth > 0, alert: self.alert(), ..self.style }
+    }
+
+    /// Add a row of display text: the label of a code block or of an alert. `range` starts at the
+    /// first source line of the block, and the row shows that line.
+    fn push_label(&mut self, text: &str, style: SpanStyle, range: &Range<usize>) {
+        self.flush();
+        self.begin(range.start);
+        let rest = self.source.get(range.start..range.end).unwrap_or_default();
+        let end = range.start + rest.find('\n').unwrap_or(rest.len());
+        if let Some(pending) = &mut self.pending {
+            pending.source.end = end;
+            pending.spans.push(DocSpan { text: text.to_owned(), style, source: None });
+        }
+        self.flush();
+    }
+
+    /// Color the lines of the code block that ends now, when its language has a grammar.
+    fn color_code(&mut self) {
+        let Some(code) = self.code.take() else { return };
+        let Some(styles) = code.language.and_then(|language| highlight::highlight(&language, &code.text))
+        else {
+            return;
+        };
+        let source = self.source;
+        for (line, ranges) in self.lines.iter_mut().skip(code.first_line).zip(styles) {
+            let spans: Vec<DocSpan> = std::mem::take(&mut line.spans)
+                .into_iter()
+                .flat_map(|span| split_tabs(span, source))
+                .collect();
+            line.spans = apply_syntax(spans, &ranges);
+        }
     }
 
     /// Start a line at `start` if none is open, with the quote and list prefixes.
@@ -686,13 +867,30 @@ impl<'a> Builder<'a> {
                         pending.source.end = range.end;
                     }
                 }
-                Tag::BlockQuote(_) => {
+                Tag::BlockQuote(kind) => {
                     self.flush();
                     self.quote_depth += 1;
+                    let kind = kind.map(AlertKind::from);
+                    self.alerts.push(kind);
+                    if let Some(kind) = kind {
+                        let style = SpanStyle { strong: true, ..self.prefix_style() };
+                        self.push_label(kind.label(), style, &range);
+                    }
                 }
-                Tag::CodeBlock(_) => {
+                Tag::CodeBlock(kind) => {
                     self.flush();
+                    let info = match &kind {
+                        CodeBlockKind::Fenced(info) => info.as_ref(),
+                        CodeBlockKind::Indented => "",
+                    };
+                    let language = highlight::language_for_fence(info);
+                    if let Some(word) = highlight::fence_word(info) {
+                        let style = SpanStyle { code_block: true, ..self.prefix_style() };
+                        self.push_label(word, style, &range);
+                    }
                     self.style.code_block = true;
+                    self.code =
+                        Some(CodeText { language, text: String::new(), first_line: self.lines.len() });
                 }
                 Tag::HtmlBlock => self.flush(),
                 Tag::List(start) => {
@@ -751,12 +949,14 @@ impl<'a> Builder<'a> {
                 TagEnd::BlockQuote(_) => {
                     self.flush();
                     self.quote_depth = self.quote_depth.saturating_sub(1);
+                    self.alerts.pop();
                     if self.quote_depth == 0 {
                         self.blank();
                     }
                 }
                 TagEnd::CodeBlock => {
                     self.flush();
+                    self.color_code();
                     self.style.code_block = false;
                     self.blank();
                 }
@@ -778,6 +978,9 @@ impl<'a> Builder<'a> {
             },
             Event::Text(text) => {
                 if self.style.code_block {
+                    if let Some(code) = &mut self.code {
+                        code.text.push_str(&text);
+                    }
                     self.push_lines(&text, &range);
                 } else {
                     self.push(&text, self.text_style(), &range);
@@ -1177,12 +1380,111 @@ mod tests {
     #[test]
     fn code_block_keeps_each_line_and_line_number() {
         let doc = Doc::parse("text\n\n```rust\nfn a() {}\n\tlet x;\n\n```\n");
-        assert_eq!(plains(&doc), ["text", "", "fn a() {}", "    let x;", ""]);
+        assert_eq!(plains(&doc), ["text", "", "rust", "fn a() {}", "    let x;", ""]);
         let code = find_line(&doc, "fn a() {}");
         assert_eq!(code.line, 4);
         assert!(code.spans[0].style.code_block);
         assert_eq!(find_line(&doc, "    let x;").line, 5);
         assert_eq!(&doc.source[code.source.clone()], "fn a() {}");
+    }
+
+    /// Every exact span of a document shows its own source bytes.
+    fn assert_exact_sources(doc: &Doc) {
+        for span in doc.lines.iter().flat_map(|line| line.spans.iter()) {
+            if let Some(source) = span.source.as_ref().filter(|source| source.exact) {
+                assert_eq!(doc.source.get(source.range.clone()), Some(span.text.as_str()), "{span:?}");
+            }
+        }
+    }
+
+    /// The text, the source range, and the syntax style of a span.
+    type Shown<'a> = (&'a str, Option<Range<usize>>, Option<Style>);
+
+    #[test]
+    fn apply_syntax_splits_at_range_edges() {
+        let plain = SpanStyle::default();
+        let red = Style::new().fg(ratatui::style::Color::Indexed(1));
+        let spans = vec![
+            DocSpan { text: "│ ".into(), style: plain, source: None },
+            DocSpan {
+                text: "ab".into(),
+                style: plain,
+                source: Some(SpanSource { range: 10..12, exact: true }),
+            },
+            DocSpan {
+                text: TAB.into(),
+                style: plain,
+                source: Some(SpanSource { range: 12..13, exact: false }),
+            },
+            DocSpan {
+                text: "cd".into(),
+                style: plain,
+                source: Some(SpanSource { range: 13..15, exact: true }),
+            },
+        ];
+        // `b`, the tab, and `c` are red. The ranges are bytes in the source text of the line.
+        let out = apply_syntax(spans, &[(1..4, red)]);
+        let shown: Vec<Shown<'_>> = out
+            .iter()
+            .map(|span| {
+                (span.text.as_str(), span.source.as_ref().map(|s| s.range.clone()), span.style.syntax)
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("│ ", None, None),
+                ("a", Some(10..11), Some(Style::default())),
+                ("b", Some(11..12), Some(red)),
+                (TAB, Some(12..13), Some(red)),
+                ("c", Some(13..14), Some(red)),
+                ("d", Some(14..15), Some(Style::default())),
+            ]
+        );
+    }
+
+    #[test]
+    fn colored_code_in_a_list_a_quote_and_with_crlf_keeps_exact_sources() {
+        for source in [
+            "- item\n\n  ```rust\n  fn a() {}\n  \tlet b = 1;\n  ```\n",
+            "> ```rust\n> fn a() {}\n> let b = 1;\n> ```\n",
+            "```rust\r\nfn a() {}\r\n\r\nlet b = 1;\r\n```\r\n",
+        ] {
+            let doc = Doc::parse(source);
+            assert_exact_sources(&doc);
+            let keyword = doc
+                .lines
+                .iter()
+                .flat_map(|line| line.spans.iter())
+                .find(|span| span.text == "fn")
+                .unwrap_or_else(|| panic_missing(&doc, "fn"));
+            assert!(keyword.style.syntax.is_some_and(|style| style.fg.is_some()), "{source:?}");
+            let source_range = keyword.source.as_ref().map(|s| s.range.clone()).expect("source");
+            assert_eq!(&doc.source[source_range], "fn");
+        }
+    }
+
+    #[test]
+    fn a_tab_in_a_colored_block_is_one_stop_on_its_byte() {
+        let doc = Doc::parse("```rust\na\tb\n```\n");
+        assert_eq!(plains(&doc), ["rust", "a    b"]);
+        let tab = doc.source.find('\t').expect("tab");
+        assert_eq!(doc.stops(1), [tab - 1, tab, tab + 1]);
+        assert_eq!(doc.char_end(tab), tab + 1);
+        assert_exact_sources(&doc);
+    }
+
+    #[test]
+    fn a_label_row_has_no_stops_and_a_line_of_the_fence() {
+        let doc = Doc::parse("text\n\n```rust\nfn a() {}\n```\n");
+        let label = &doc.lines[2];
+        assert_eq!(label.plain(), "rust");
+        assert!(label.is_display_only() && !label.is_blank());
+        assert_eq!(label.line, 3);
+        assert_eq!(&doc.source[label.source.clone()], "```rust");
+        assert_eq!(doc.stops(2), Vec::<usize>::new());
+        // The fence start is no stop: it maps to the text line before the block, not to the label.
+        assert_eq!(doc.locate(label.source.start).0, 0);
     }
 
     #[test]

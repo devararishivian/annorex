@@ -27,6 +27,7 @@ Annorex · last reply · Claude Code (idle) · reply 1/3                        
                       ╰──────────────────────────────────────────────────────────────────────────╯
  Code
 
+ rust
  fn main() {
      let message = "hello";
      println!("{message}");
@@ -40,5 +41,4 @@ Annorex · last reply · Claude Code (idle) · reply 1/3                        
  session store │ dev   │ working
  export        │ —     │ planned
 
- Notes
                                                                               j/k move · enter open · esc close · ? help

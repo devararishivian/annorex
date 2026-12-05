@@ -18,7 +18,7 @@ use super::editor::MAX_ROWS;
 use super::focus::{Mode, View};
 use super::hits::Hit;
 use super::modal;
-use super::theme::{BOLD, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED};
+use super::theme::{BOLD, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED, alert_color};
 use super::toast;
 use crate::agent::Agent;
 use crate::doc::{Doc, DocKind, DocSpan, SpanStyle};
@@ -1089,7 +1089,12 @@ fn style_of(style: SpanStyle) -> Style {
         out = out.add_modifier(Modifier::ITALIC);
     }
     if style.code || style.code_block {
-        out = out.fg(CODE);
+        // The syntax style of a colored block sets the foreground. A style without a color keeps the
+        // default color of the terminal.
+        out = match style.syntax {
+            Some(syntax) => out.patch(syntax),
+            None => out.fg(CODE),
+        };
     }
     if style.strike {
         out = out.add_modifier(Modifier::CROSSED_OUT);
@@ -1101,6 +1106,20 @@ fn style_of(style: SpanStyle) -> Style {
         out = out.add_modifier(Modifier::DIM);
     }
     out
+}
+
+/// The style of a span. Display text in an alert (the bar and the label) has the color of the
+/// alert. Display text in a code block (the language label) is dim.
+fn span_style(span: &DocSpan) -> Style {
+    let out = style_of(span.style);
+    if span.source.is_some() {
+        return out;
+    }
+    match span.style.alert {
+        Some(kind) => out.fg(alert_color(kind)).remove_modifier(Modifier::DIM),
+        None if span.style.code_block => out.add_modifier(Modifier::DIM),
+        None => out,
+    }
 }
 
 /// The first row of a `DocLine` and the matches of each of its rows.
@@ -1223,8 +1242,9 @@ fn row_spans(
     let highlight = MATCH;
     let mut out = Vec::new();
     let mut position = 0;
-    for DocSpan { text, style, .. } in &row.spans {
-        let base = style_of(*style);
+    for span in &row.spans {
+        let text = &span.text;
+        let base = span_style(span);
         let style_at = |position: usize| {
             let noted = match marks.kinds.get(position) {
                 Some(Some(kind)) => base.patch(range_style(*kind)),

@@ -872,8 +872,12 @@ impl App {
         self.cursor
     }
 
-    /// The first cursor position of a `DocLine`.
+    /// The first cursor position of a `DocLine`. A line of display text only gives the position of
+    /// the next line that has a source, so the cursor goes from a label row to the text under it.
     pub(super) fn line_start(&self, index: usize) -> Option<usize> {
+        let lines = self.doc.lines.get(index..)?;
+        let skip = lines.iter().position(|line| !line.is_display_only()).unwrap_or(0);
+        let index = index + skip;
         let line = self.doc.lines.get(index)?;
         Some(self.doc.stops(index).first().copied().unwrap_or(line.source.start))
     }
@@ -2747,10 +2751,17 @@ impl App {
         }
     }
 
-    /// Move the cursor by `delta` text lines, to the same display column. Blank lines do not count.
+    /// Move the cursor by `delta` text lines, to the same display column. Blank lines and lines of
+    /// display text only do not count.
     fn move_cursor(&mut self, delta: isize) {
-        let text: Vec<usize> =
-            self.doc.lines.iter().enumerate().filter(|(_, line)| !line.is_blank()).map(|(i, _)| i).collect();
+        let text: Vec<usize> = self
+            .doc
+            .lines
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| !line.is_blank() && !line.is_display_only())
+            .map(|(i, _)| i)
+            .collect();
         let (line, column) = self.doc.locate(self.cursor);
         let Some(position) = text.iter().position(|&index| index == line) else { return };
         let target = position.saturating_add_signed(delta).min(text.len().saturating_sub(1));

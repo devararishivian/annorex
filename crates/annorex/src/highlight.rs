@@ -58,17 +58,26 @@ pub fn language_for_path(path: &Path, first_line: &str) -> Option<Language> {
     language(syntax)
 }
 
+/// The language word of the info string of a Markdown code fence: its first word.
+///
+/// A comma or a space ends the word, so `rust,ignore` gives `rust`. `None` for an empty info string.
+pub fn fence_word(info: &str) -> Option<&str> {
+    info.trim().split(|c: char| c == ',' || c.is_whitespace()).next().filter(|word| !word.is_empty())
+}
+
 /// Finds the grammar for the info string of a Markdown code fence.
 ///
-/// Only the first word counts. A comma or a space ends the word, so `rust,ignore` gives Rust.
+/// Only the first word counts (see [`fence_word`]), so `rust,ignore` gives Rust.
 pub fn language_for_fence(info: &str) -> Option<Language> {
     let syntaxes: &'static SyntaxSet = &SYNTAXES;
-    let token = info
-        .trim()
-        .split(|c: char| c == ',' || c.is_whitespace())
-        .next()
-        .filter(|token| !token.is_empty())?;
-    language(syntaxes.find_syntax_by_token(token))
+    language(syntaxes.find_syntax_by_token(fence_word(info)?))
+}
+
+/// Loads the grammars and the theme now. The first load takes a long time in a debug build, so the
+/// viewer calls this on a thread when it starts. A later call does nothing.
+pub fn warm_up() {
+    LazyLock::force(&SYNTAXES);
+    LazyLock::force(&THEME);
 }
 
 /// Colors `source`. Gives one list for each line of `source`, split on `\n`.
@@ -186,6 +195,20 @@ mod tests {
         assert_eq!(name("ts").as_deref(), Some("TypeScript"));
         assert_eq!(name("foo"), None);
         assert_eq!(name("txt"), None, "plain text has no colors");
+    }
+
+    #[test]
+    fn fence_word_is_the_first_word() {
+        assert_eq!(fence_word("rust,ignore"), Some("rust"));
+        assert_eq!(fence_word("  python title=x "), Some("python"));
+        assert_eq!(fence_word("  "), None);
+    }
+
+    #[test]
+    fn warm_up_twice() {
+        warm_up();
+        warm_up();
+        assert!(language_for_fence("rust").is_some());
     }
 
     #[test]

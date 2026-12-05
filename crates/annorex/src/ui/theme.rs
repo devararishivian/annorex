@@ -2,6 +2,7 @@
 
 use ratatui::style::{Color, Modifier, Style};
 
+use crate::doc::AlertKind;
 use crate::review::Kind;
 
 /// Background of the action bar strip.
@@ -39,5 +40,16 @@ pub(super) fn kind_color(kind: Kind) -> Color {
         Kind::Comment => WARN,
         Kind::Delete => DANGER,
         Kind::Replace => REPLACE,
+    }
+}
+
+/// Color of the bar and the label of a GitHub alert.
+pub(super) fn alert_color(kind: AlertKind) -> Color {
+    match kind {
+        AlertKind::Note => Color::Blue,
+        AlertKind::Tip => Color::Green,
+        AlertKind::Important => Color::Magenta,
+        AlertKind::Warning => Color::Yellow,
+        AlertKind::Caution => Color::Red,
     }
 }

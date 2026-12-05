@@ -871,3 +871,146 @@ fn the_strip_in_a_plain_file_hides_the_line_number_of_its_row() {
     let before = &strip[..strip.find('\u{2590}').expect("cap")];
     assert!(before.trim_matches(['\u{258d}', ' ']).is_empty(), "no line number left of the strip: {screen}");
 }
+
+/// The spans of every line of a Markdown document.
+fn all_spans(doc: &annorex::doc::Doc) -> Vec<&annorex::doc::DocSpan> {
+    doc.lines.iter().flat_map(|line| line.spans.iter()).collect()
+}
+
+#[test]
+fn fenced_rust_code_gets_syntax() {
+    let doc = annorex::doc::Doc::parse("```rust\nfn main() {\n\tlet s = \"x\";\n}\n```\n");
+    let spans = all_spans(&doc);
+    let keyword = spans.iter().find(|span| span.text == "fn").expect("a span with fn");
+    assert!(keyword.style.syntax.is_some(), "{keyword:?}");
+    assert!(keyword.style.code_block);
+    let source = keyword.source.as_ref().expect("fn has a source");
+    assert!(source.exact);
+    assert_eq!(&doc.source[source.range.clone()], "fn");
+    // Every exact span shows its own source bytes, also after a tab.
+    for span in &spans {
+        if let Some(source) = span.source.as_ref().filter(|source| source.exact) {
+            assert_eq!(&doc.source[source.range.clone()], span.text, "{span:?}");
+        }
+    }
+    // The string after the tab has a color and a different style from the keyword.
+    let string = spans.iter().find(|span| span.text.contains('x')).expect("the string");
+    assert!(string.style.syntax.is_some_and(|style| style.fg.is_some()), "{string:?}");
+    assert_ne!(string.style.syntax, keyword.style.syntax);
+    let line = doc.lines.iter().find(|line| line.plain().contains('x')).expect("the tab line");
+    assert_eq!(line.plain(), "    let s = \"x\";", "the tab shows as four spaces");
+}
+
+#[test]
+fn unknown_fence_has_no_syntax() {
+    let doc = annorex::doc::Doc::parse("```foo\nfn main() {}\n```\n");
+    let code: Vec<_> = all_spans(&doc).into_iter().filter(|span| span.source.is_some()).collect();
+    assert_ne!(code.len(), 0, "the block has code spans");
+    for span in code {
+        assert!(span.style.code_block, "{span:?}");
+        assert_eq!(span.style.syntax, None, "{span:?}");
+    }
+}
+
+#[test]
+fn code_block_label_is_display_text() {
+    let doc = annorex::doc::Doc::parse("```rust,ignore\nfn main() {}\n```\n");
+    let first = &doc.lines[0];
+    assert_eq!(first.plain(), "rust");
+    assert!(first.spans.iter().all(|span| span.source.is_none()), "{first:?}");
+    assert_eq!(doc.lines[1].plain(), "fn main() {}");
+    assert_eq!(doc.blocks.len(), 1);
+    assert_eq!(doc.blocks[0].lines, 0..2, "the label row belongs to the code block");
+    // A fence without a language and an indented block have no label row.
+    assert_eq!(annorex::doc::Doc::parse("```\nplain\n```\n").lines[0].plain(), "plain");
+    assert_eq!(annorex::doc::Doc::parse("    indented\n").lines[0].plain(), "indented");
+}
+
+#[test]
+fn github_alert_kinds() {
+    use annorex::doc::AlertKind;
+    for (marker, kind, label) in [
+        ("NOTE", AlertKind::Note, "Note"),
+        ("TIP", AlertKind::Tip, "Tip"),
+        ("IMPORTANT", AlertKind::Important, "Important"),
+        ("WARNING", AlertKind::Warning, "Warning"),
+        ("CAUTION", AlertKind::Caution, "Caution"),
+    ] {
+        let doc = annorex::doc::Doc::parse(&format!("> [!{marker}]\n> Text\n"));
+        let plains: Vec<String> = doc.lines.iter().map(annorex::doc::DocLine::plain).collect();
+        assert_eq!(plains, [format!("│ {label}"), "│ Text".to_owned()], "{marker}");
+        assert!(!plains.concat().contains('['), "the marker does not show: {plains:?}");
+        for span in all_spans(&doc) {
+            assert_eq!(span.style.alert, Some(kind), "{span:?}");
+        }
+        let label_span = doc.lines[0].spans.iter().find(|span| span.text == label).expect("label");
+        assert_eq!(label_span.source, None, "the label is display text");
+        assert_eq!(doc.blocks.len(), 1);
+        assert_eq!(doc.blocks[0].lines, 0..2);
+    }
+    // A plain quote is not an alert.
+    let doc = annorex::doc::Doc::parse("> said\n");
+    assert!(all_spans(&doc).iter().all(|span| span.style.alert.is_none()));
+}
+
+#[test]
+fn export_of_colored_block_is_source_text() {
+    let text = "```rust\nfn main() {\n\tlet s = \"x\";\n}\n```\n";
+    let mut app = open(text);
+    assert_eq!(app.mode(), Mode::Block(0));
+    press(&mut app, "cnote\n");
+    let export = app.export();
+    assert!(
+        export.contains("Comment on:\n````\n```rust\nfn main() {\n\tlet s = \"x\";\n}\n```\n````\n> note"),
+        "{export}"
+    );
+}
+
+#[test]
+fn a_text_selection_in_a_colored_block_quotes_the_source() {
+    let text = "```rust\nfn main() {}\n```\n";
+    let mut app = open(text);
+    // Text mode starts on the first stop: `f` of `fn`. The label row has no stop.
+    press(&mut app, "0");
+    press(&mut app, "vllllllcnote\n");
+    let export = app.export();
+    assert!(export.contains("Comment on: \"fn main\""), "{export}");
+}
+
+#[test]
+fn colored_code_and_alerts_draw_in_their_colors() {
+    let text = "```rust\nfn main() {}\n```\n\n> [!WARNING]\n> Careful\n";
+    let mut app = open_raw(text);
+    let buffer = buffer_of(&mut app, 80, 24);
+    let mut row = |needle: &str| rows_with(&mut app, needle, 80, 24)[0];
+    let cell = |x: u16, y: u16| buffer.cell((x, y)).expect("cell").clone();
+    let code = row("fn main");
+    // The keyword has a palette color from the theme of the code. Plain code keeps the default color.
+    assert!(matches!(cell(1, code).fg, Color::Indexed(_)), "{:?}", cell(1, code));
+    assert_eq!(cell(8, code).fg, Color::Reset, "{:?}", cell(8, code));
+    // The label row is dim.
+    let label = row("rust");
+    assert!(cell(1, label).modifier.contains(Modifier::DIM), "{:?}", cell(1, label));
+    // The bar and the label of the alert have the warning color. The label is bold.
+    let warning = row("Warning");
+    assert_eq!(cell(1, warning).fg, Color::Yellow, "the bar");
+    assert_eq!(cell(3, warning).fg, Color::Yellow, "the label");
+    assert!(cell(3, warning).modifier.contains(Modifier::BOLD));
+    assert_eq!(cell(1, row("Careful")).fg, Color::Yellow, "the bar of the text row");
+}
+
+#[test]
+fn text_mode_moves_over_the_label_rows() {
+    let text = "intro\n\n```rust\nfn a() {}\n```\n\n> [!TIP]\n> Use it\n";
+    let mut app = open(text);
+    press(&mut app, "0");
+    assert_eq!(app.cursor(), 0);
+    press(&mut app, "j");
+    assert_eq!(app.cursor(), text.find("fn").expect("fn"), "j goes past the code label to the code");
+    press(&mut app, "j");
+    assert_eq!(app.cursor(), text.find("Use").expect("Use"), "j goes past the alert label to its text");
+    press(&mut app, "k");
+    assert_eq!(app.doc().lines[app.cursor_line()].plain(), "fn a() {}", "k goes past the alert label");
+    press(&mut app, "k");
+    assert_eq!(app.cursor_line(), 0, "k goes past the code label");
+}

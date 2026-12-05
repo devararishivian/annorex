@@ -1,0 +1,20 @@
+---
+source: crates/annorex/tests/viewer.rs
+expression: "render(&mut app, 60, 16)"
+---
+Claude Code (idle) · reply 1/1                    [ Send ▸ ]
+ Run this:
+
+ rust
+ fn main() {
+     println!("hi");
+ }
+
+ │ Note
+ │ The build takes a minute.
+
+
+
+
+                         P paste · Y copy · a notes · p list
+block -/3      j/k choose a block · S send · ? help · q quit

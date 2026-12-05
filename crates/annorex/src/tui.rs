@@ -166,6 +166,8 @@ pub fn run_viewer(
     env: &impl Fn(&str) -> Option<OsString>,
     no_update_check: bool,
 ) -> io::Result<()> {
+    // Load the grammars of the code colors now, so the first colored block does not wait for them.
+    std::thread::spawn(crate::highlight::warm_up);
     let stop = Arc::new(AtomicBool::new(false));
     for signal in [SIGHUP, SIGTERM, SIGINT] {
         signal_hook::flag::register(signal, Arc::clone(&stop))?;
