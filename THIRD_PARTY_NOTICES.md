@@ -161,7 +161,7 @@ See the LICENSE-APACHE and LICENSE-MIT files for license details.
 ```text
 MIT License
 
-Copyright (c) 2018-2025 bat-developers (https://github.com/sharkdp/bat)
+Copyright (c) 2018-2023 bat-developers (https://github.com/sharkdp/bat).
 
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

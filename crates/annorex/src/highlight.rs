@@ -26,6 +26,9 @@ static SYNTAXES: LazyLock<SyntaxSet> = LazyLock::new(two_face::syntax::extra_new
 static THEME: LazyLock<Theme> =
     LazyLock::new(|| two_face::theme::extra().get(EmbeddedThemeName::Ansi).clone());
 
+/// The styled byte ranges of one line.
+pub type LineStyles = Vec<(Range<usize>, Style)>;
+
 /// A grammar that can color a source.
 #[derive(Debug, Clone, Copy)]
 pub struct Language(&'static SyntaxReference);
@@ -39,7 +42,8 @@ impl Language {
 
 /// Wraps a grammar. Gives `None` for the plain text grammar, because it has no colors.
 fn language(syntax: Option<&'static SyntaxReference>) -> Option<Language> {
-    syntax.filter(|syntax| syntax.name != SYNTAXES.find_syntax_plain_text().name).map(Language)
+    let plain = SYNTAXES.find_syntax_plain_text();
+    syntax.filter(|syntax| !std::ptr::eq(*syntax, plain)).map(Language)
 }
 
 /// Finds the grammar for a file from its name, its extension, or its first line.
@@ -73,8 +77,7 @@ pub fn language_for_fence(info: &str) -> Option<Language> {
 /// no color and no modifier is not in the list. Gives `None` when the source is larger than
 /// [`COLOR_FILE_LIMIT`], when a line is longer than [`COLOR_LINE_LIMIT`], or when the grammar
 /// fails.
-#[allow(clippy::type_complexity, reason = "the callers use this exact type")]
-pub fn highlight(language: &Language, source: &str) -> Option<Vec<Vec<(Range<usize>, Style)>>> {
+pub fn highlight(language: &Language, source: &str) -> Option<Vec<LineStyles>> {
     if source.len() > COLOR_FILE_LIMIT || source.split('\n').any(|line| line.len() > COLOR_LINE_LIMIT) {
         return None;
     }
@@ -120,7 +123,7 @@ fn to_style(style: syntect::highlighting::Style) -> Style {
 }
 
 // Ported from bat, `src/terminal.rs`, function `to_ansi_color`.
-// Copyright (c) 2018-2025 bat-developers (https://github.com/sharkdp/bat). Used under the MIT
+// Copyright (c) 2018-2023 bat-developers (https://github.com/sharkdp/bat). Used under the MIT
 // License. Annorex gives a ratatui color and always gives RGB for a true color.
 /// Converts a theme color with the bat rule. Alpha 0 gives the palette index in `r`. Alpha 1
 /// gives the terminal default, so no color. Other alpha values give RGB.
@@ -171,7 +174,7 @@ mod tests {
         assert_eq!(name("Dockerfile", "").as_deref(), Some("Dockerfile"));
         assert_eq!(name("Cargo.toml", "").as_deref(), Some("TOML"));
         let shell = name("run", "#!/bin/sh").expect("a shell grammar");
-        assert!(shell.contains("Bash") || shell.contains("Shell"), "{shell}");
+        assert_eq!(shell, "Bourne Again Shell (bash)");
         assert_eq!(name("a.unknown", ""), None);
     }
 
@@ -182,6 +185,7 @@ mod tests {
         assert_eq!(name(" python ").as_deref(), Some("Python"));
         assert_eq!(name("ts").as_deref(), Some("TypeScript"));
         assert_eq!(name("foo"), None);
+        assert_eq!(name("txt"), None, "plain text has no colors");
     }
 
     #[test]
@@ -208,6 +212,39 @@ mod tests {
                 assert!(text.is_char_boundary(range.start) && text.is_char_boundary(range.end));
             }
         }
+    }
+
+    #[test]
+    fn block_comment_state_carries_to_the_next_line() {
+        let lines = highlight(&rust(), "/* one\ntwo */ fn").expect("colors");
+        let first = style_at(&lines[0], 3).expect("a comment range on line 1");
+        let second = style_at(&lines[1], 0).expect("a comment range on line 2");
+        assert!(first.fg.is_some());
+        assert_eq!(second, first);
+        let keyword = style_at(&lines[1], 7).expect("a range on fn");
+        assert_ne!(keyword, first);
+    }
+
+    #[test]
+    fn font_styles_become_modifiers() {
+        use syntect::highlighting::{Color as Syn, Style as SynStyle};
+        let plain = Syn { r: 0, g: 0, b: 0, a: 1 };
+        let style = |font_style| to_style(SynStyle { foreground: plain, background: plain, font_style });
+        assert_eq!(style(FontStyle::empty()), Style::default());
+        assert_eq!(style(FontStyle::BOLD), Style::default().add_modifier(Modifier::BOLD));
+        assert_eq!(style(FontStyle::ITALIC), Style::default().add_modifier(Modifier::ITALIC));
+        assert_eq!(style(FontStyle::UNDERLINE), Style::default().add_modifier(Modifier::UNDERLINED));
+        let all = style(FontStyle::BOLD | FontStyle::ITALIC | FontStyle::UNDERLINE);
+        assert_eq!(
+            all,
+            Style::default().add_modifier(Modifier::BOLD | Modifier::ITALIC | Modifier::UNDERLINED)
+        );
+        let red = to_style(SynStyle {
+            foreground: Syn { r: 1, g: 0, b: 0, a: 0 },
+            background: plain,
+            font_style: FontStyle::empty(),
+        });
+        assert_eq!(red, Style::default().fg(Color::Indexed(1)));
     }
 
     #[test]
