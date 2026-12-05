@@ -432,7 +432,7 @@ fn the_footer_follows_the_document_on_the_screen() {
             .contains("S send · P paste · Y copy · a notes · p list · T tree · ? help")
     );
     app.open_file(loaded("a.md", "# Title\n\nalpha text\n"));
-    let screen = render(&mut app, 120, 20);
+    let screen = render(&mut app, 160, 20);
     let footer_row = footer(&screen);
     assert!(
         footer_row.contains("F whole file · S send · P paste · Y copy · a notes · T tree"),
@@ -456,12 +456,12 @@ fn the_files_view_starts_on_the_tree_and_shows_the_file_keys() {
     let (_dir, mut app) = tree_app(&Config::default());
     app.open_tree();
     let screen = render(&mut app, 120, 20);
-    // `T hide` flows onto a footer row above the bottom row.
+    // `T hide` is in the footer of the tree.
     assert!(screen.contains("Tree") && in_footer(&screen, "T hide"), "{screen}");
     // `files` with a path: the file has the focus, and the tree stays on the left.
     let (_dir, mut app) = tree_app(&Config::default());
     app.open_file(loaded("a.md", "# Title\n\nalpha text\n"));
-    let screen = render(&mut app, 120, 20);
+    let screen = render(&mut app, 160, 20);
     assert!(screen.contains("Tree") && screen.contains("alpha text"), "{screen}");
     let footer = footer(&screen);
     assert!(footer.contains("F whole file · S send · P paste · Y copy · a notes · T tree"), "{footer}");

@@ -1,5 +1,6 @@
 ---
 source: crates/annorex/tests/annotate.rs
+assertion_line: 1283
 expression: "render(&mut app, 120, 40)"
 ---
 Annorex · last reply · Claude Code (idle) · reply 1/1                                                         [ Send ▸ ]
@@ -40,5 +41,5 @@ Annorex · last reply · Claude Code (idle) · reply 1/1                        
 
 
 
-                                                                                        a notes · p list · enter actions
+
 block 2/5      f c d s note · S send · P paste · Y copy · j/k block · esc unselect · v text · e/x edit · ? help · q quit

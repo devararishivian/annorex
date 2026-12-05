@@ -26,7 +26,7 @@ use crate::agent::Agent;
 use crate::doc::{Doc, DocKind, DocSpan, SpanStyle};
 use crate::files::{FileNotice, TREE_LIMIT};
 use crate::keys::Action;
-use crate::layout::{Layout, RAIL_WIDTH, SINGLE_BELOW_HEIGHT, compute};
+use crate::layout::{Layout, RAIL_WIDTH, compute};
 use crate::replies::Candidate;
 use crate::review::{Kind, Review, Scope};
 use crate::safety::Safety;
@@ -53,9 +53,6 @@ impl Hint {
         Self { action: None, text: text.to_owned(), key: 0 }
     }
 }
-
-/// The most rows of the footer.
-const FOOTER_ROWS: u16 = 3;
 
 /// The text between two hints of the footer.
 const HINT_GAP: &str = " · ";
@@ -161,9 +158,9 @@ pub(super) fn footer_hints(app: &App) -> Vec<Hint> {
                 plain("esc", "back"),
                 hint(Action::Hidden, &k(Action::Hidden), "hidden"),
             ];
-            // The send keys come after `esc back` and `. hidden`, so a narrow footer keeps the way back first.
-            out.extend(send_keys());
+            // The send keys come after the keys of the tree, so a narrow footer keeps the way back first.
             out.push(hint(Action::Tree, &k(Action::Tree), "hide"));
+            out.extend(send_keys());
             out
         }
         Focus::Rail if let Some((count, remove)) = app.rail_hint => {
@@ -257,7 +254,6 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         Layout::TooSmall => false,
     };
     let left = footer_left(app, tree_shown, area);
-    let one_row = !viewer || asking || app.editor.is_some() || area.height < SINGLE_BELOW_HEIGHT;
     // A long left text must not push `? help` and `q quit` out: the footer cuts the text instead.
     let kept_width: u16 = hints
         .iter()
@@ -266,7 +262,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         .sum();
     let left_width =
         left.as_ref().map_or(0, |(text, _)| text_width(text).min(area.width.saturating_sub(kept_width + 2)));
-    let rows = flow_hints(area.width, left_width, hints, if one_row { 1 } else { FOOTER_ROWS });
+    let rows = flow_hints(area.width, left_width, hints, 1);
     let layout = compute(area, app.has_root(), app.tree_open, u16::try_from(rows.len()).unwrap_or(1));
     let Some((header, footer)) = layout.header_footer() else {
         app.docked = Docked::default();

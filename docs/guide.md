@@ -412,10 +412,8 @@ The header shows the view, the agent and its state, and the position. It adds `u
 `unsent in 2 files` when notes are not sent. On the right, it has the send button `[ Send N → agent ▸ ]`. With no notes,
 the button is dim: `[ Send ▸ ]`. It is dim while the agent shows a dialog too. While the agent works, the button adds
 `queued` for Claude Code or `steers` for Pi, OpenCode, Codex CLI, and OhMyPi. After a send, it shows `[ Sent HH:MM ]`.
-The footer shows the keys of the current mode. The note keys and `S send`, `P paste`, and `Y copy` come first. The hints
-flow onto up to three rows. The footer has one row when the window has fewer than 16 rows. It also has one row while a
-question, the whole-file dialog, the find input, or the note box is open. Annorex leaves out the hints that do not fit,
-from the end. `? help` and `q quit` stay while they fit.
+The footer shows the keys of the current mode. The note keys and `S send`, `P paste`, and `Y copy` come first. The
+footer always has one row. Annorex leaves out the hints that do not fit, from the end. `? help` and `q quit` stay while they fit.
 
 The card rail marks one active note. When the document has the focus, it is the first note at the focus. When the rail
 has the focus, it is the note under the rail cursor. The active card has a thick border, a filled title bar, and the

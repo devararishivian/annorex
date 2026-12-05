@@ -1,5 +1,6 @@
 ---
 source: crates/annorex/tests/viewer.rs
+assertion_line: 762
 expression: "render(&mut app, 60, 16)"
 ---
 Claude Code (idle) · reply 1/1                    [ Send ▸ ]
@@ -16,5 +17,5 @@ Claude Code (idle) · reply 1/1                    [ Send ▸ ]
 
 
 
-                         P paste · Y copy · a notes · p list
+
 block -/3      j/k choose a block · S send · ? help · q quit

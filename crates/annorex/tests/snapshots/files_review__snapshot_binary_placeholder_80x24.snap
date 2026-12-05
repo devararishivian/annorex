@@ -1,5 +1,6 @@
 ---
 source: crates/annorex/tests/files_review.rs
+assertion_line: 2125
 expression: "render(&mut app, 80, 24)"
 ---
 Annorex · files · Claude Code (idle) · file 1/1                       [ Send ▸ ]
@@ -24,5 +25,5 @@ bin.dat · 7 B
 
 
 
-                      P paste · Y copy · a notes · T tree · ctrl+p find · p list
+
 binary file         j/k choose a block · F whole file · S send · ? help · q quit

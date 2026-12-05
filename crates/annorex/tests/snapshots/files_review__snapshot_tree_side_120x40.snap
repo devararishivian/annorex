@@ -1,5 +1,6 @@
 ---
 source: crates/annorex/tests/files_review.rs
+assertion_line: 650
 expression: "render(&mut app, 120, 40)"
 ---
 Annorex · files · Claude Code (idle) · no file open                                                           [ Send ▸ ]
@@ -13,6 +14,7 @@ Annorex · files · Claude Code (idle) · no file open                          
        lib.rs              │
        main.rs             │
      README.md          ●  │
+                           │
                            │
                            │
                            │
@@ -40,5 +42,4 @@ Annorex · files · Claude Code (idle) · no file open                          
                            │
                            │
                            │
-                                                                                                                  T hide
-   j/k move · enter open · h/l close/open · / filter · esc back · . hidden · S send · P paste · Y copy · ? help · q quit
+   j/k move · enter open · h/l close/open · / filter · esc back · . hidden · T hide · S send · P paste · ? help · q quit

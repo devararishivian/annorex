@@ -925,19 +925,27 @@ fn a_drag_over_a_wrapped_list_item_quotes_the_text_without_the_marker() {
 }
 
 #[test]
-fn a_hint_on_an_upper_footer_row_is_on_the_screen_and_takes_a_click() {
-    // At 80 columns the block mode hints do not fit in one row. They flow onto the rows above.
+fn the_footer_stays_on_one_row_and_keeps_help_and_quit() {
+    // At 80 columns the block mode hints do not fit. The footer leaves out the last hints, not wraps.
     let mut app = viewer(THREE);
+    for size in [NARROW, (120, 40), (245, 40)] {
+        let screen = frame(&mut app, size);
+        let all = rows(&screen);
+        let bottom = size.1 as usize - 1;
+        assert!(all[bottom].contains("? help") && all[bottom].ends_with("q quit"), "{}", all[bottom]);
+        assert!(
+            !all[bottom - 1].contains(" · "),
+            "the row above the footer has no hints:\n{}",
+            all.join("\n")
+        );
+    }
     let screen = frame(&mut app, NARROW);
-    let bottom = NARROW.1 - 1;
-    let (_, y) = find(&screen, "enter actions");
-    assert!(y < bottom, "`enter actions` is above the bottom row:\n{}", rows(&screen).join("\n"));
-    assert!(footer(&screen).ends_with("q quit"), "the bottom row ends with `q quit`: {}", footer(&screen));
-    // `enter actions` has no action. `p list`, on an upper row too, opens the reply list.
+    assert!(find_from(&screen, "enter actions", 0).is_none(), "{}", rows(&screen).join("\n"));
+    // A hint of the footer still takes a click.
+    let screen = frame(&mut app, (160, 40));
     let (x, y) = find(&screen, "p list");
-    assert!(y < bottom, "`p list` is above the bottom row:\n{}", rows(&screen).join("\n"));
     click(&mut app, (x, y));
-    let screen = frame(&mut app, NARROW);
+    let screen = frame(&mut app, (160, 40));
     assert!(rows(&screen).iter().any(|row| row.contains("Replies")), "the reply list opened");
 }
 

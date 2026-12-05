@@ -27,6 +27,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ### Fixed
 
+- The footer always has one row. It leaves out the last hints when they do not fit, instead of a second row over the
+  document. `? help` and `q quit` stay.
 - `[` and `]` step only between open files. They skip the replies.
 - Combining marks stay inside words in the note editor.
 - Annorex reads the header of a hashline write as its file.
