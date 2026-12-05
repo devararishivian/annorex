@@ -151,13 +151,15 @@ impl OpenFile {
                 None
             }
         });
+        let kind = DocKind::of(&loaded.relative);
+        // Only a plain text file shows its styles. A Markdown file colors its code blocks itself.
         let styles = language
-            .filter(|_| no_colors.is_none())
+            .filter(|_| kind == DocKind::Plain && no_colors.is_none())
             .and_then(|language| highlight(&language, &sanitize(&loaded.text)))
             .map(Arc::new);
         Self {
             relative: loaded.relative.clone(),
-            kind: DocKind::of(&loaded.relative),
+            kind,
             stamp: loaded.stamp,
             size: loaded.size,
             lines: loaded.text.lines().count(),
@@ -3013,6 +3015,9 @@ mod tests {
         }
         app.reload_file("file:main.rs", loaded("main.rs", "fn other() {}\n"));
         assert_eq!(runs() - start, 2, "a reload colors the new text once");
+        // A Markdown file shows as Markdown: only its code blocks get colors, not the whole file.
+        app.open_file(loaded("a.md", "# Title\n\ntext\n"));
+        assert_eq!(runs() - start, 2, "a Markdown file is not colored as a source");
     }
 
     #[test]
