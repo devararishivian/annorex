@@ -103,7 +103,7 @@ delete these lines and run `rex config reload`. The guide gives more install opt
 <br><sub>1. The reply</sub>
 </td>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-flow-2-select.png" alt="Annorex shows the inline math as text, a selection on it, and the action bar with the four note types" width="100%">
+<img src="docs/assets/annorex-flow-2-select.png" alt="Annorex shows the inline math as text with a selection on it, a code block with its language label and syntax colors, and the action bar with the four note types" width="100%">
 <br><sub>2. Select the text</sub>
 </td>
 </tr>
@@ -113,7 +113,7 @@ delete these lines and run `rex config reload`. The guide gives more install opt
 <br><sub>3. Write a comment</sub>
 </td>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-flow-4-files.png" alt="Annorex shows the file tree with the files that the agent changed, and a comment on a line of a file" width="100%">
+<img src="docs/assets/annorex-flow-4-files.png" alt="Annorex shows the file tree with the files that the agent changed, a source file with syntax colors and a header row with path, language, lines, and size, and a comment on a line" width="100%">
 <br><sub>4. Note on a file</sub>
 </td>
 </tr>
