@@ -1,8 +1,8 @@
 class Annorex < Formula
   desc "Annotate the replies and files of a coding agent in Rex and send the notes back"
   homepage "https://github.com/devararishivian/annorex"
-  url "https://github.com/devararishivian/annorex/archive/refs/tags/v0.6.1.tar.gz"
-  sha256 "ea33941eda0ea1e11d455df70c070f47eb0d93d145b10c80f98dcea89fe211d1"
+  url "https://github.com/devararishivian/annorex/archive/refs/tags/v0.7.0.tar.gz"
+  sha256 "66f61974f3ab66812af539ac92254fd662645fe3eb65f2de67d592747481ec72"
   license "MIT"
 
   depends_on "pkgconf" => :build
