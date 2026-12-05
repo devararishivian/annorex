@@ -20,7 +20,7 @@ use super::editor::MAX_ROWS;
 use super::focus::{Mode, View};
 use super::hits::Hit;
 use super::modal;
-use super::theme::{BOLD, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED, WARN, alert_color};
+use super::theme::{BOLD, CHANGED, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED, WARN, alert_color};
 use super::toast;
 use crate::agent::Agent;
 use crate::doc::{Doc, DocKind, DocSpan, SpanStyle};
@@ -416,6 +416,21 @@ fn draw_help(frame: &mut Frame, area: Rect, app: &mut App) {
     let enter =
         Line::from(vec![Span::styled(format!("{:>7}  ", "enter"), bold), Span::raw("show the action bar")]);
     left.insert((HELP_MOVE.len() + 3).min(left.len()), enter);
+    if app.has_root() {
+        left.push(Line::default());
+        left.push(Line::styled("Marks in the tree".to_owned(), bold));
+        for (mark, style, text) in [
+            ("▎", shown_style(), "the file on the screen"),
+            ("●", unsent_style(), "unsent notes"),
+            ("M", changed_style(), "changed by the agent"),
+            ("gray", DIM, "a file that is not open"),
+        ] {
+            left.push(Line::from(vec![
+                Span::styled(format!("{mark:>7}"), style),
+                Span::raw(format!("  {text}")),
+            ]));
+        }
+    }
     let mut right = help_column(app, &right);
     // `esc` is not a key of the config either. It steps back, and it quits with nothing selected.
     for (key, text) in [("esc", "step back; with nothing"), ("", "selected, it quits")] {
@@ -1448,7 +1463,7 @@ fn draw_list(
     frame: &mut Frame,
     inner: Rect,
     header: Option<String>,
-    rows: &[String],
+    rows: Vec<Line<'static>>,
     (cursor, wanted): (usize, Option<usize>),
     marked: bool,
 ) -> (usize, u16) {
@@ -1459,9 +1474,8 @@ fn draw_list(
     let first_y = inner.y + u16::try_from(lines.len()).unwrap_or(0);
     let height = usize::from(inner.height).saturating_sub(lines.len());
     let offset = list_top(wanted, cursor, rows.len(), height);
-    for (index, text) in rows.iter().enumerate().skip(offset).take(height) {
-        let style = if marked && index == cursor { REVERSED } else { Style::new() };
-        lines.push(Line::styled(fit(text, inner.width), style));
+    for (index, line) in rows.into_iter().enumerate().skip(offset).take(height) {
+        lines.push(if marked && index == cursor { line.patch_style(REVERSED) } else { line });
     }
     frame.render_widget(Paragraph::new(lines), inner);
     (offset, first_y)
@@ -1520,51 +1534,181 @@ fn draw_tree(frame: &mut Frame, app: &mut App, area: Rect, borders: Borders) {
         frame.render_widget(Paragraph::new(fit("Scanning…", inner.width)), inner);
         return;
     }
+    // The legend takes the top of the area when the area is big enough. The rows go below it.
+    let area = if legend_fits(inner) {
+        draw_legend(frame, Rect { height: LEGEND_ROWS, ..inner });
+        Rect { y: inner.y + LEGEND_ROWS, height: inner.height - LEGEND_ROWS, ..inner }
+    } else {
+        inner
+    };
     let filtering = app.tree.filter().is_some_and(|text| !text.is_empty());
     let counts = notes_by_directory(app);
-    let rows: Vec<String> = app
+    let rows: Vec<Line<'static>> = app
         .tree
         .visible()
         .iter()
         .map(|row| {
             let path = &row.entry.path;
-            let indent = "  ".repeat(row.depth);
             if row.entry.is_dir {
                 let arrow = if app.tree.is_expanded(path) { "▾" } else { "▸" };
                 let count = counts.get(path).map_or_else(String::new, |count| format!(" {count}"));
-                format!("  {indent}{arrow} {}/{count}", file_name(path))
+                let text = format!("   {}{arrow} {}/", "  ".repeat(row.depth), file_name(path));
+                let mut spans = vec![Span::raw(text)];
+                if !count.is_empty() {
+                    spans.push(Span::styled(count, Style::new().fg(WARN)));
+                }
+                Line::from(fit_spans(spans, area.width))
             } else {
-                let dot = if app.is_marked(path) { "●" } else { " " };
-                let changed = if app.tree.is_changed(path) { "*" } else { " " };
                 let name = if filtering || row.changed_section {
                     path.display().to_string()
                 } else {
                     file_name(path)
                 };
-                format!("  {indent}{dot}{changed}{name}")
+                let kind = if app.shown_file() == Some(path.as_path()) {
+                    FileMark::Shown
+                } else if app.is_open(path) {
+                    FileMark::Open
+                } else {
+                    FileMark::Closed
+                };
+                file_row(
+                    &"  ".repeat(row.depth),
+                    &name,
+                    kind,
+                    app.is_marked(path),
+                    app.tree.is_changed(path),
+                    area.width,
+                )
             }
         })
         .collect();
     let header = app.tree.filter().map(|text| format!("/{text}")).or_else(|| {
         let count = app.tree.changed_count();
-        (count > 0).then(|| format!("* changed by the agent: {count}"))
+        (count > 0).then(|| format!("changed by the agent: {count}"))
     });
     if rows.is_empty() {
         let note = if header.is_some() { "no match" } else { "no files" };
         let mut lines = Vec::new();
         if let Some(header) = header {
-            lines.push(Line::styled(fit(&header, inner.width), BOLD));
+            lines.push(Line::styled(fit(&header, area.width), BOLD));
         }
-        lines.push(Line::raw(fit(note, inner.width)));
-        frame.render_widget(Paragraph::new(lines), inner);
+        lines.push(Line::raw(fit(note, area.width)));
+        frame.render_widget(Paragraph::new(lines), area);
         return;
     }
     // Without the focus, the tree shows no cursor.
     let cursor = (app.tree.index, app.scroll.tree);
-    let place = draw_list(frame, inner, header, &rows, cursor, app.focus == Focus::Tree);
+    let count = rows.len();
+    let place = draw_list(frame, area, header, rows, cursor, app.focus == Focus::Tree);
     app.tops.tree = place.0;
     settle(&mut app.scroll.tree, place.0);
-    push_rows(app, inner, place, rows.len(), Hit::TreeRow);
+    push_rows(app, area, place, count, Hit::TreeRow);
+}
+
+/// How a file shows in the tree.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FileMark {
+    /// The file on the screen.
+    Shown,
+    /// An open file that is not on the screen.
+    Open,
+    /// A file that is not open.
+    Closed,
+}
+
+/// The rows of the legend box: three text rows and a border above and below.
+const LEGEND_ROWS: u16 = 5;
+/// The least height of the tree area that has a legend.
+const LEGEND_MIN_HEIGHT: u16 = 12;
+/// The width of the longest text row of the legend, which is also the least width of the tree area.
+const LEGEND_WIDTH: u16 = 27;
+
+/// True when the area has room for the legend box and the tree rows below it.
+fn legend_fits(area: Rect) -> bool {
+    area.height >= LEGEND_MIN_HEIGHT && area.width >= LEGEND_WIDTH
+}
+
+/// The style of the shown mark and of the name of the shown file.
+fn shown_style() -> Style {
+    Style::new().fg(FOCUS).add_modifier(Modifier::BOLD)
+}
+
+/// The style of the `●` mark and of the note count of a directory.
+fn unsent_style() -> Style {
+    Style::new().fg(WARN)
+}
+
+/// The style of the `M` tag.
+fn changed_style() -> Style {
+    Style::new().fg(CHANGED)
+}
+
+/// A row of a file: the shown mark, the indent, the name, and on the right the `●` and `M` tags. A long
+/// name is cut with `…` so the tags stay.
+fn file_row(
+    indent: &str,
+    name: &str,
+    kind: FileMark,
+    unsent: bool,
+    changed: bool,
+    width: u16,
+) -> Line<'static> {
+    let tags = usize::from(unsent || changed) * 4;
+    let prefix = format!("  {indent}  ");
+    let room = usize::from(width).saturating_sub(1 + prefix.width() + tags);
+    let name = fit(name, u16::try_from(room).unwrap_or(u16::MAX));
+    let pad = usize::from(width).saturating_sub(1 + prefix.width() + name.width() + tags);
+    let (lead, name_style) = match kind {
+        FileMark::Shown => (Span::styled("▎", shown_style()), shown_style()),
+        FileMark::Open => (Span::raw(" "), Style::new()),
+        FileMark::Closed => (Span::raw(" "), DIM),
+    };
+    let mut spans = vec![lead, Span::raw(prefix), Span::styled(name, name_style)];
+    if tags > 0 {
+        spans.push(Span::raw(" ".repeat(pad + 1)));
+        spans.push(if unsent { Span::styled("●", unsent_style()) } else { Span::raw(" ") });
+        spans.push(Span::raw(" "));
+        spans.push(if changed { Span::styled("M", changed_style()) } else { Span::raw(" ") });
+    }
+    Line::from(spans)
+}
+
+/// The spans cut to `width` columns. A cut ends with `…`, in the style of the span that it cuts.
+fn fit_spans(spans: Vec<Span<'static>>, width: u16) -> Vec<Span<'static>> {
+    let mut left = usize::from(width);
+    let mut out = Vec::new();
+    for span in spans {
+        if left == 0 {
+            break;
+        }
+        if span.content.width() <= left {
+            left -= span.content.width();
+            out.push(span);
+        } else {
+            let cut = fit(&span.content, u16::try_from(left).unwrap_or(u16::MAX));
+            out.push(Span::styled(cut, span.style));
+            break;
+        }
+    }
+    out
+}
+
+/// The legend box: it explains the marks of the rows with the same colors.
+fn draw_legend(frame: &mut Frame, area: Rect) {
+    let block = Block::new().borders(Borders::ALL).title(Span::styled(" Legend ", BOLD));
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+    let lines = vec![
+        Line::from(vec![
+            Span::styled("▎", shown_style()),
+            Span::raw(" shown    "),
+            Span::styled("●", unsent_style()),
+            Span::raw(" unsent notes"),
+        ]),
+        Line::from(vec![Span::styled("M", changed_style()), Span::raw(" changed by the agent")]),
+        Line::from(vec![Span::styled("gray", DIM), Span::raw(": not open")]),
+    ];
+    frame.render_widget(Paragraph::new(lines), inner);
 }
 
 fn draw_finder(frame: &mut Frame, app: &mut App, area: Rect) {
@@ -1595,10 +1739,12 @@ fn draw_finder(frame: &mut Frame, app: &mut App, area: Rect) {
         frame.render_widget(Paragraph::new(lines), inner);
         return;
     }
-    let place = draw_list(frame, inner, header, &rows, (app.finder.index, app.scroll.boxed), true);
+    let count = rows.len();
+    let lines = rows.iter().map(|text| Line::raw(fit(text, inner.width))).collect();
+    let place = draw_list(frame, inner, header, lines, (app.finder.index, app.scroll.boxed), true);
     app.tops.boxed = place.0;
     settle(&mut app.scroll.boxed, place.0);
-    push_rows(app, inner, place, rows.len(), Hit::ListRow);
+    push_rows(app, inner, place, count, Hit::ListRow);
 }
 
 fn draw_reply_list(frame: &mut Frame, app: &mut App, area: Rect) {

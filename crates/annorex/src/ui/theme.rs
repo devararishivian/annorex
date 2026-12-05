@@ -21,6 +21,8 @@ pub(super) const CODE: Color = Color::Yellow;
 pub(super) const DANGER: Color = Color::Red;
 /// Color of a warning and of a comment note.
 pub(super) const WARN: Color = Color::Yellow;
+/// Color of the `M` tag: the agent changed the file.
+pub(super) const CHANGED: Color = Color::LightRed;
 /// Color of a looks-good note.
 pub(super) const GOOD: Color = Color::Green;
 /// Color of a replace note.

@@ -56,6 +56,16 @@ fn press(app: &mut App, keys: &str) {
     }
 }
 
+/// The tree part (the first 28 columns) of the first row of the screen that contains `needle`.
+fn row_of<'a>(screen: &'a str, needle: &str) -> &'a str {
+    let tree = |line: &'a str| line.char_indices().nth(28).map_or(line, |(end, _)| &line[..end]);
+    screen
+        .lines()
+        .map(tree)
+        .find(|line| line.contains(needle))
+        .unwrap_or_else(|| panic!("no row with {needle}:\n{screen}"))
+}
+
 fn render(app: &mut App, width: u16, height: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("terminal");
     terminal.draw(|frame| draw(frame, app)).expect("draw");
@@ -590,8 +600,8 @@ fn marks_show_files_with_unsent_drafts() {
     app.set_draft_marks(&["file:README.md".to_owned()]);
     press(&mut app, "T");
     let screen = render(&mut app, 120, 20);
-    assert!(screen.contains("● README.md"), "{screen}");
-    assert!(!screen.contains("● src"), "{screen}");
+    assert!(row_of(&screen, "README.md").contains('●'), "{screen}");
+    assert!(!row_of(&screen, "src/").contains('●'), "{screen}");
     press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     ctrl(&mut app, 'p');
     let screen = render(&mut app, 120, 20);
@@ -607,7 +617,7 @@ fn open_files_with_unsent_notes_are_marked_too() {
     press(&mut app, "T");
     press(&mut app, "\n"); // expand src
     let screen = render(&mut app, 120, 20);
-    assert!(screen.contains("● main.rs") && !screen.contains("● lib.rs"), "{screen}");
+    assert!(row_of(&screen, "main.rs").contains('●') && !row_of(&screen, "lib.rs").contains('●'), "{screen}");
 }
 
 #[test]
@@ -860,13 +870,19 @@ fn changed_files_are_the_first_rows_with_a_mark() {
     app.set_changed(vec!["src/main.rs".into(), "README.md".into()]);
     press(&mut app, "T");
     let screen = render(&mut app, 120, 20);
-    assert!(screen.contains("* changed by the agent: 2"), "{screen}");
+    assert!(
+        screen.contains("\nchanged by the agent: 2") || screen.contains(" changed by the agent: 2"),
+        "{screen}"
+    );
     let lines: Vec<&str> = screen.lines().collect();
     let first = lines.iter().position(|l| l.contains("src/main.rs")).expect("main.rs row");
     let second = lines.iter().position(|l| l.contains("README.md")).expect("readme row");
     let dir_row = lines.iter().position(|l| l.contains("▸ src/")).expect("src row");
     assert!(first < second && second < dir_row, "changed rows come first, newest first: {screen}");
-    assert!(lines[first].contains("*src/main.rs"), "{screen}");
+    assert!(
+        lines[first].trim_end_matches(['│', ' ']).ends_with('M') && lines[first].contains("src/main.rs"),
+        "{screen}"
+    );
     // The first row is selectable: enter opens the newest changed file.
     press(&mut app, "\n");
     assert_eq!(app.shown_file().and_then(|path| path.to_str()), Some("src/main.rs"));
@@ -877,7 +893,7 @@ fn no_header_when_nothing_changed() {
     let (_dir, mut app) = tree_app(&Config::default());
     app.set_changed(Vec::new());
     press(&mut app, "T");
-    assert!(!render(&mut app, 120, 20).contains("changed by the agent"));
+    assert!(!render(&mut app, 120, 20).contains("changed by the agent:"));
 }
 
 #[test]
@@ -885,7 +901,7 @@ fn a_changed_path_the_scan_lacks_is_not_shown() {
     let (_dir, mut app) = tree_app(&Config::default());
     app.set_changed(vec!["ignored.log".into()]);
     press(&mut app, "T");
-    assert!(!render(&mut app, 120, 20).contains("changed by the agent"));
+    assert!(!render(&mut app, 120, 20).contains("changed by the agent:"));
 }
 
 #[test]
@@ -965,12 +981,16 @@ fn a_file_the_agent_creates_after_the_scan_reaches_the_tree() {
     for _ in 0..40 {
         app.poll_background();
         screen = render(&mut app, 120, 20);
-        if screen.contains("*new.rs") {
+        if screen.contains("new.rs") {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
-    assert!(screen.contains("* changed by the agent: 2") && screen.contains("*new.rs"), "{screen}");
+    assert!(
+        screen.contains("changed by the agent: 2")
+            && row_of(&screen, "new.rs").trim_end_matches([' ', '│']).ends_with('M'),
+        "{screen}"
+    );
 }
 
 #[test]
@@ -1613,7 +1633,7 @@ fn the_tree_marks_a_file_with_only_a_whole_file_note() {
     press(&mut app, "README\n");
     press(&mut app, "Ff");
     let screen = render(&mut app, 160, 40);
-    assert!(screen.contains("● README.md"), "{screen}");
+    assert!(row_of(&screen, "README.md").contains('●'), "{screen}");
 }
 
 #[test]
@@ -1764,16 +1784,16 @@ fn the_part_with_the_focus_has_a_focus_border() {
     let (_, y) = find_cell(&screen, "Tree");
     let border_x = |buffer: &ratatui::buffer::Buffer| {
         (0..120u16)
-            .find(|x| buffer.cell((*x, y + 2)).is_some_and(|cell| cell.symbol() == "│"))
+            .find(|x| buffer.cell((*x, y + 8)).is_some_and(|cell| cell.symbol() == "│"))
             .expect("border")
     };
     let focused = paint(&mut app, 120, 40);
     let x = border_x(&focused);
-    assert_eq!(focused.cell((x, y + 2)).expect("cell").fg, ratatui::style::Color::Cyan, "tree focused");
+    assert_eq!(focused.cell((x, y + 8)).expect("cell").fg, ratatui::style::Color::Cyan, "tree focused");
     press_key(&mut app, KeyCode::Tab, KeyModifiers::NONE);
     let away = paint(&mut app, 120, 40);
     assert_eq!(app.shown_file(), None);
-    assert_ne!(away.cell((x, y + 2)).expect("cell").fg, ratatui::style::Color::Cyan, "tree not focused");
+    assert_ne!(away.cell((x, y + 8)).expect("cell").fg, ratatui::style::Color::Cyan, "tree not focused");
 }
 
 #[test]
@@ -2205,4 +2225,109 @@ fn source_file_draws_in_its_colors() {
         })
     });
     assert!(found, "the keyword has a palette color");
+}
+
+/// The cell of the screen at the first place of `text` on its row.
+fn style_of(buffer: &ratatui::buffer::Buffer, screen: &str, text: &str) -> ratatui::style::Style {
+    let tree: String = screen.lines().map(|line| line.chars().take(28).collect::<String>() + "\n").collect();
+    let (x, y) = find_cell(&tree, text);
+    buffer.cell((x, y)).expect("cell").style()
+}
+
+#[test]
+fn a_tree_row_marks_the_shown_open_and_closed_files() {
+    use ratatui::style::{Color, Modifier};
+    let (_dir, mut app) = tree_app(&Config::default());
+    ctrl(&mut app, 'p');
+    press(&mut app, "README\n"); // README.md is open and shown
+    ctrl(&mut app, 'p');
+    press(&mut app, "lib\n"); // lib.rs is open and shown, README.md is open
+    press(&mut app, "T");
+    press(&mut app, "\n"); // expand src
+    let buffer = paint(&mut app, 120, 30);
+    let screen = render(&mut app, 120, 30);
+    assert!(row_of(&screen, "lib.rs").contains('▎'), "the shown file has the mark:\n{screen}");
+    assert!(
+        !row_of(&screen, "README.md").contains('▎') && !row_of(&screen, "main.rs").contains('▎'),
+        "{screen}"
+    );
+    let shown = style_of(&buffer, &screen, "lib.rs");
+    assert_eq!(shown.fg, Some(Color::Cyan), "{screen}");
+    assert!(shown.add_modifier.contains(Modifier::BOLD));
+    let open = style_of(&buffer, &screen, "README.md");
+    assert!(
+        open.fg == Some(Color::Reset) && !open.add_modifier.contains(Modifier::DIM),
+        "{open:?}\n{screen}"
+    );
+    let closed = style_of(&buffer, &screen, "main.rs");
+    assert!(closed.add_modifier.contains(Modifier::DIM), "a file that is not open is gray");
+}
+
+#[test]
+fn tags_show_unsent_notes_and_changes_on_the_right() {
+    use ratatui::style::Color;
+    let (_dir, mut app) = tree_app(&Config::default());
+    app.set_changed(vec!["README.md".into()]);
+    app.set_draft_marks(&["file:README.md".to_owned()]);
+    press(&mut app, "T");
+    let buffer = paint(&mut app, 120, 30);
+    let screen = render(&mut app, 120, 30);
+    let row = row_of(&screen, "README.md");
+    assert!(row.contains("● M"), "{screen}");
+    assert!(row.trim_end_matches([' ', '│']).ends_with('M'), "M is on the right edge: {screen}");
+    assert_eq!(style_of(&buffer, &screen, "●").fg, Some(Color::Yellow));
+    assert_eq!(style_of(&buffer, &screen, "M ").fg, Some(Color::LightRed));
+    assert!(!row_of(&screen, "src/").contains(['●', 'M']), "{screen}");
+}
+
+#[test]
+fn a_long_name_is_cut_and_keeps_the_tags() {
+    let dir = tempfile::tempdir().expect("dir");
+    let long = format!("{}.rs", "very-long-name-".repeat(6));
+    std::fs::write(dir.path().join(&long), "x\n").expect("write");
+    let mut app =
+        App::new(state(), Screen::Viewer, Vec::new(), &Config::default()).with_root(dir.path().to_path_buf());
+    app.set_scan(annorex::files::scan(dir.path(), false));
+    app.set_changed(vec![long.clone().into()]);
+    app.set_draft_marks(&[format!("file:{long}")]);
+    press(&mut app, "T");
+    let screen = render(&mut app, 120, 30);
+    let row = row_of(&screen, "very-long");
+    assert!(row.contains('…') && row.contains("● M"), "{screen}");
+}
+
+#[test]
+fn the_legend_shows_at_normal_height_and_hides_when_short() {
+    let (_dir, mut app) = tree_app(&Config::default());
+    press(&mut app, "T");
+    let screen = render(&mut app, 120, 30);
+    for text in ["Legend", "▎ shown    ● unsent notes", "M changed by the agent", "gray: not open"] {
+        assert!(screen.contains(text), "{text}:\n{screen}");
+    }
+    let short = render(&mut app, 120, 11);
+    assert!(!short.contains("Legend") && short.contains("README.md"), "{short}");
+    let narrow = render(&mut app, 50, 30);
+    assert!(narrow.contains("Legend"), "the overlay is wide enough:\n{narrow}");
+}
+
+#[test]
+fn a_click_under_the_legend_opens_the_row_that_it_hits() {
+    let (_dir, mut app) = tree_app(&Config::default());
+    press(&mut app, "T");
+    let screen = render(&mut app, 120, 30);
+    let (x, y) = find_cell(&screen, "README.md");
+    assert!(screen.contains("Legend"));
+    click(&mut app, x, y);
+    assert_eq!(app.shown_file().and_then(|path| path.to_str()), Some("README.md"));
+}
+
+#[test]
+fn snapshot_tree_with_legend_marks_50x20() {
+    let (_dir, mut app) = tree_app(&Config::default());
+    app.set_changed(vec!["src/main.rs".into()]);
+    app.set_draft_marks(&["file:src/main.rs".to_owned()]);
+    ctrl(&mut app, 'p');
+    press(&mut app, "main\n");
+    press(&mut app, "T");
+    insta::assert_snapshot!(render(&mut app, 50, 20));
 }

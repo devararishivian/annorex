@@ -554,6 +554,11 @@ impl App {
         self.files.get(self.shown_id.as_deref()?).map(|file| file.relative.as_path())
     }
 
+    /// True when the file is open, so `[` and `]` reach it.
+    pub(crate) fn is_open(&self, relative: &Path) -> bool {
+        self.files.contains_key(&file_id(relative))
+    }
+
     /// Put the result of a scan of the work directory in the tree.
     pub fn set_scan(&mut self, scan: Scan) {
         self.tree.load(scan);

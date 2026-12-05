@@ -629,7 +629,13 @@ These keys are for files:
 
 In the tree, `j` and `k` move, and `l` and `h` open and close a directory. `enter` opens a file or a directory, and
 `/` starts a filter. In the fuzzy find, type to filter by path, move with the arrows or with `ctrl+n` and `ctrl+p`, and
-press `enter` to open the file. A `●` marks a file with a saved draft that has unsent notes.
+press `enter` to open the file.
+
+A box named `Legend` shows the marks of the tree. It shows when the tree area has at least 12 rows and 27 columns. In
+a file row, a `▎` at the left marks the file on the screen, and its name is cyan and bold. A `●` at the right marks a
+file with unsent notes, in a draft or in an open file. An `M` at the right edge marks a file that the agent changed.
+The name of a file that is open has the normal color. The name of a file that is not open is gray. A directory shows
+the number of its unsent notes. A long name ends with `…`, so the marks stay in view.
 
 The tree lists files that `.gitignore`, `.git/info/exclude`, and `.ignore` would hide. Names that start with a dot show
 only after you press `.` in the tree. Press `.` again to hide them. These folders never show: `.cache`, `.direnv`,
@@ -643,7 +649,7 @@ each note moves to its quoted text. If the text is gone, the note stays and the 
 agent deletes a file, the banner says `<path> was deleted. Your notes are kept.` and the text stays.
 
 The tree puts the files that the agent changed since your last prompt at the top, under the line
-`* changed by the agent: N`, and marks them with `*`. Annorex reads the transcript of the agent: the files of its
+`changed by the agent: N`, and marks them with `M`. Annorex reads the transcript of the agent: the files of its
 successful `Edit`, `Write`, `edit`, `write`, and `apply_patch` calls. The fuzzy find lists them first too. When the
 agent changes more files, a banner says `The agent changed N more files.` until you open the tree.
 

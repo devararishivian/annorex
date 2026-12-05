@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ### Added
 
+- Clear marks in the file tree: `▎` for the file on the screen, `●` for unsent notes, and `M` for a file that the agent
+  changed. Open files have the normal color, and files that are not open are gray. A `Legend` box explains the marks.
 - Syntax colors in the code blocks of Markdown and in whole source files. The colors are terminal palette colors. A file
   of more than 512 KiB, or with a line of more than 4000 bytes, has no colors. Its header says `no colors: large file`
   or `no colors: long line`.
