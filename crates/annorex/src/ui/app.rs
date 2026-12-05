@@ -850,10 +850,28 @@ impl App {
         self.sync_watch();
     }
 
-    /// `[` and `]`: show the previous or the next open file.
+    /// `[` and `]`: show the previous or the next open file. Replies in the list are skipped.
     fn step_file(&mut self, forward: bool) {
-        let target = if forward { Some(self.selected + 1) } else { self.selected.checked_sub(1) };
-        if let Some(index) = target.filter(|&index| index < self.replies.len()) {
+        let is_file = |reply: &Reply| self.files.contains_key(&reply.id);
+        let target = if forward {
+            let after = self.selected + 1;
+            self.replies
+                .iter()
+                .enumerate()
+                .skip(after)
+                .find(|(_, reply)| is_file(reply))
+                .map(|(index, _)| index)
+        } else {
+            let before = self.replies.len().min(self.selected);
+            self.replies
+                .iter()
+                .enumerate()
+                .take(before)
+                .rev()
+                .find(|(_, reply)| is_file(reply))
+                .map(|(index, _)| index)
+        };
+        if let Some(index) = target {
             self.show_reply(index);
         }
     }
@@ -2917,6 +2935,43 @@ mod tests {
             size: text.len() as u64,
             notice: None,
         }
+    }
+
+    #[test]
+    fn brackets_step_only_between_files() {
+        let mut app = app().with_root(PathBuf::from("/work"));
+        app.set_replies(vec![Reply { id: "r1".to_owned(), text: "alpha\n".to_owned(), at: None }]);
+        app.open_file(loaded("a.txt", "one\n"));
+        app.open_file(loaded("b.txt", "two\n"));
+        // The list holds the reply and the two files. Put a reply between the files.
+        let reply = app.replies.remove(0);
+        app.replies.insert(1, reply);
+        let ids: Vec<String> = app.replies.iter().map(|reply| reply.id.clone()).collect();
+        assert_eq!(ids, ["file:a.txt", "r1", "file:b.txt"]);
+        app.show_reply(0);
+        app.step_file(true);
+        assert_eq!(app.shown_id.as_deref(), Some("file:b.txt"), "] skips the reply");
+        app.step_file(true);
+        assert_eq!(app.shown_id.as_deref(), Some("file:b.txt"), "] at the last file: no move");
+        app.step_file(false);
+        assert_eq!(app.shown_id.as_deref(), Some("file:a.txt"), "[ skips the reply");
+        app.step_file(false);
+        assert_eq!(app.shown_id.as_deref(), Some("file:a.txt"), "[ at the first file: no move");
+    }
+
+    #[test]
+    fn brackets_do_nothing_in_a_reply_without_a_file() {
+        let mut app = app().with_root(PathBuf::from("/work"));
+        app.set_replies(vec![
+            Reply { id: "r1".to_owned(), text: "alpha\n".to_owned(), at: None },
+            Reply { id: "r2".to_owned(), text: "beta\n".to_owned(), at: None },
+        ]);
+        app.show_reply(0);
+        app.step_file(true);
+        assert_eq!(app.shown_id.as_deref(), Some("r1"));
+        app.show_reply(1);
+        app.step_file(false);
+        assert_eq!(app.shown_id.as_deref(), Some("r2"));
     }
 
     #[test]

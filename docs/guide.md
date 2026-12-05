@@ -623,7 +623,7 @@ These keys are for files:
 | `.`       | Show or hide hidden files (in the tree)                                     |
 | `ctrl+p`  | Open the fuzzy find of files                                                |
 | `p`       | Open or close the list of replies and open files (`●` marks unsent notes)   |
-| `[` / `]` | Show the previous or the next document (replies first, then the open files) |
+| `[` / `]` | Show the previous or the next open file (replies are skipped)               |
 | `W`       | Close the file on the screen (asks first when it has unsent notes)          |
 | `r`       | Read the file again, and look for new replies                               |
 

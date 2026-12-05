@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ### Fixed
 
+- `[` and `]` step only between open files. They skip the replies.
 - Combining marks stay inside words in the note editor.
 - Annorex reads the header of a hashline write as its file.
 - The cursor and the scroll position come back after you preview a reply and press `esc`.

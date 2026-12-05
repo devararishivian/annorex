@@ -56,6 +56,18 @@ fn press(app: &mut App, keys: &str) {
     }
 }
 
+/// Show the entry `index` of the list of replies and open files, as the key `p` does.
+fn show_entry(app: &mut App, index: usize) {
+    press(app, "p");
+    for _ in 0..8 {
+        press_key(app, KeyCode::Up, KeyModifiers::NONE);
+    }
+    for _ in 0..index {
+        press_key(app, KeyCode::Down, KeyModifiers::NONE);
+    }
+    press_key(app, KeyCode::Enter, KeyModifiers::NONE);
+}
+
 /// A note on the newest reply, then a note on the file `a.md`.
 fn noted() -> App {
     let mut app = both();
@@ -79,7 +91,7 @@ fn a_send_contains_the_notes_of_a_reply_and_of_a_file() {
 #[test]
 fn an_older_reply_is_named_with_its_time() {
     let mut app = both();
-    press_key(&mut app, KeyCode::Char(']'), KeyModifiers::NONE);
+    show_entry(&mut app, 1);
     press(&mut app, "cnote old\n");
     assert!(app.export().contains("# Annotations on earlier reply (10:30)"), "{}", app.export());
 }
@@ -109,10 +121,12 @@ fn the_quit_question_counts_a_reply_and_a_file_with_unsent_notes() {
 fn a_reply_can_be_shown_next_to_a_file() {
     let mut app = noted();
     assert_eq!(app.shown_file(), Some(std::path::Path::new("a.md")));
-    press(&mut app, "[");
+    show_entry(&mut app, 0);
     assert_eq!(app.shown_file(), None);
     press(&mut app, "]");
     assert_eq!(app.shown_file(), Some(std::path::Path::new("a.md")));
+    press(&mut app, "[");
+    assert_eq!(app.shown_file(), Some(std::path::Path::new("a.md")), "[ does not go to a reply");
 }
 
 #[test]
@@ -224,8 +238,7 @@ fn the_header_names_the_position_among_replies_or_among_files() {
     let mut app = noted();
     let header = render(&mut app, 80, 24).lines().next().expect("header").to_owned();
     assert!(header.contains("file 1/1"), "{header}");
-    press(&mut app, "[");
-    press(&mut app, "[");
+    show_entry(&mut app, 0);
     let header = render(&mut app, 80, 24).lines().next().expect("header").to_owned();
     assert!(header.contains("reply 1/2"), "{header}");
 }
@@ -236,8 +249,7 @@ fn the_questions_name_the_document_on_the_screen() {
     press(&mut app, "X");
     assert!(render(&mut app, 100, 24).contains("Discard the notes of this file?"));
     press(&mut app, "n");
-    press(&mut app, "[");
-    press(&mut app, "[");
+    show_entry(&mut app, 0);
     press(&mut app, "X");
     assert!(render(&mut app, 100, 24).contains("Discard the notes of this reply?"));
     press(&mut app, "n");
