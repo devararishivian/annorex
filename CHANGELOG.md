@@ -7,6 +7,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+### Added
+
+- Syntax colors in the code blocks of Markdown and in whole source files. The colors are terminal palette colors. A file
+  of more than 512 KiB, or with a line of more than 4000 bytes, has no colors. Its header says `no colors: large file`
+  or `no colors: long line`.
+- A row with the language above each code block.
+- GitHub alerts (Note, Tip, Important, Warning, and Caution) with a colored bar and a label.
+- The keys `{` and `}` go to the previous and the next heading. `O` opens the list of headings. The action names are
+  `heading_prev`, `heading_next`, and `outline`.
+- A header row above each open file with its path, language, number of lines, size, and a mark when the agent changed it.
+- A placeholder for a binary file and for an empty file. They take only a note on the whole file.
+- The `↪` sign in the gutter marks each wrapped row of a file.
+
+### Changed
+
+- Markdown text is at most 100 columns wide.
+- A file of more than 1 MiB shows its first 1 MiB and a notice.
+- Updated `jiff` to 1.1 and `rusqlite` to 0.43. Added `syntect` and `two-face` for the colors.
+
+### Fixed
+
+- Combining marks stay inside words in the note editor.
+- Annorex reads the header of a hashline write as its file.
+- The cursor and the scroll position come back after you preview a reply and press `esc`.
+- Messages draw correctly under boxes, with an ellipsis, and in a narrow column.
+
 ## [0.6.1] - 2026-12-03
 
 ### Added

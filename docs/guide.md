@@ -334,6 +334,8 @@ and an open note box close it too.
 | `/`           | Find text (the case is ignored)                                  |
 | `n` / `N`     | Go to the next or the previous match                             |
 | `p`           | Open or close the list of replies and open files                 |
+| `{` / `}`     | Go to the previous or the next heading                           |
+| `O`           | Open the list of headings (type to filter, `enter` goes to one)  |
 | `tab`         | Move the focus between the tree, the document, and the card rail |
 | `r`           | Read the transcript again                                        |
 | `?`           | Open the help screen                                             |
@@ -425,6 +427,15 @@ Notes show in place. The note colors are the 16 ANSI colors. The text under a no
 green underline. A comment has a yellow underline. Remove is red and crossed out. Replace is magenta and crossed out. A
 bar in the note color shows in the left margin of each row under a note. The cyan focus bar shows on the focused block
 instead.
+
+Annorex shows code in color. A fenced code block in a Markdown document, and a whole source file, use the grammar of
+the language. The colors are the 16 terminal colors, so they follow the palette of your terminal. A code block has a dim
+row above it with the name of its language. Annorex shows no colors for a file of more than 512 KiB or a file with a
+line of more than 4000 bytes. The header of the file then says `no colors: large file` or `no colors: long line`.
+
+A GitHub alert is a block quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]`.
+Annorex shows it with a bar in its own color and a label (Note, Tip, Important, Warning, or Caution). Markdown text is
+at most 100 columns wide, also in a wider window.
 
 A table that is wider than the window gets narrower columns, and its cells wrap. Each column keeps its longest word, up
 to 20 columns. If even these widths do not fit, Annorex clips the lines of the table.
@@ -598,7 +609,12 @@ the agent process.
 
 The viewer starts with the file tree. Open a file with `enter`. Annorex shows a Markdown file (`.md` or `.markdown`) as
 Markdown, without line numbers. It shows all other files as plain text with line numbers. It shows the text of a file
-with control characters removed.
+with control characters removed. A row above the file gives its path, its language, its number of lines, its size, and
+`changed` when the agent changed it. A long line wraps, and the `↪` sign in the gutter marks each row after the first.
+Annorex colors source files by language. Read [The layout](#the-layout) for the limits of the colors.
+
+A binary file and an empty file show a placeholder instead of text. They take only a note on the whole file (`F`). A
+file of more than 1 MiB shows its first 1 MiB, and a line under the header says so.
 
 You can open up to 50 files. Each file has its own notes and its own draft. The keys for replies work in a file too.
 These keys are for files:
@@ -742,6 +758,9 @@ The `[keys]` table takes these action names.
 | `edit`           | `e`         | Edit a note                                 |
 | `remove`         | `x`         | Delete a note                               |
 | `reload`         | `r`         | Read again                                  |
+| `heading_prev`   | `{`         | Previous heading                            |
+| `heading_next`   | `}`         | Next heading                                |
+| `outline`        | `O`         | List of headings                            |
 | `prev_file`      | `[`         | Previous file                               |
 | `next_file`      | `]`         | Next file                                   |
 | `close_file`     | `W`         | Close the file                              |

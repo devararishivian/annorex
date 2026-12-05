@@ -163,6 +163,8 @@ Press <kbd>?</kbd> in Annorex to see all keys. These are the main keys.
 | <kbd>f</kbd> <kbd>d</kbd>              | Note: looks good or remove. Both save at once    |
 | <kbd>c</kbd> <kbd>s</kbd>              | Note: comment or replace. Both open the note box |
 | <kbd>F</kbd>                           | Note on the whole file                           |
+| <kbd>{</kbd> <kbd>}</kbd>              | Go to the previous or the next heading           |
+| <kbd>O</kbd>                           | Open the list of headings                        |
 | <kbd>e</kbd> <kbd>x</kbd>              | Edit or remove the note at the focus             |
 | <kbd>S</kbd>                           | Send the notes to the agent                      |
 | <kbd>P</kbd> <kbd>Y</kbd>              | Paste the notes without Enter, or copy them      |
