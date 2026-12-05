@@ -766,3 +766,76 @@ fn code_block_colors() {
     app.set_time_zone(jiff::tz::TimeZone::UTC);
     insta::assert_snapshot!(render(&mut app, 60, 16));
 }
+
+const OUTLINE: &str = "# One\n\ntext a\n\n## Two\n\ntext b\n\n### Three\n\nend\n";
+
+fn outline_viewer() -> App {
+    let mut app = App::new(
+        state(Agent::ClaudeCode, "idle"),
+        Screen::Viewer,
+        vec![reply("r1", OUTLINE)],
+        &Config::default(),
+    );
+    app.set_time_zone(jiff::tz::TimeZone::UTC);
+    app.jump_to_line(6);
+    app
+}
+
+#[test]
+fn brace_keys_jump_between_headings() {
+    let mut app = outline_viewer();
+    assert_eq!(app.cursor_line(), 6);
+    press(&mut app, "}");
+    assert_eq!(app.cursor_line(), 8);
+    press(&mut app, "}");
+    assert_eq!(app.cursor_line(), 8, "the last heading: no move");
+    press(&mut app, "{");
+    assert_eq!(app.cursor_line(), 4);
+    press(&mut app, "{");
+    assert_eq!(app.cursor_line(), 0);
+    press(&mut app, "{");
+    assert_eq!(app.cursor_line(), 0, "the first heading: no move");
+}
+
+#[test]
+fn outline_picker_lists_headings_with_depth() {
+    let mut app = outline_viewer();
+    press(&mut app, "O");
+    let screen = render(&mut app, 80, 24);
+    assert!(screen.lines().any(|row| row.contains("\u{2502}One")), "{screen}");
+    assert!(screen.lines().any(|row| row.contains("\u{2502}  Two")), "{screen}");
+    assert!(screen.lines().any(|row| row.contains("\u{2502}    Three")), "{screen}");
+    assert!(!screen.contains("# One"), "{screen}");
+    press(&mut app, "\u{1b}");
+    assert_eq!(app.cursor_line(), 6, "esc keeps the cursor");
+    press(&mut app, "O");
+    app.handle_key(key(KeyCode::Down));
+    app.handle_key(key(KeyCode::Down));
+    press(&mut app, "\n");
+    assert_eq!(app.cursor_line(), 8);
+    press(&mut app, "O");
+    press(&mut app, "two");
+    press(&mut app, "\n");
+    assert_eq!(app.cursor_line(), 4, "a filter keeps the heading and its line");
+}
+
+fn plain_app(text: &str) -> App {
+    use annorex::files::{LoadedFile, Stamp};
+    let mut app = App::new(state(Agent::ClaudeCode, "idle"), Screen::Viewer, Vec::new(), &Config::default())
+        .with_root(PathBuf::from("/work"));
+    app.set_time_zone(jiff::tz::TimeZone::UTC);
+    app.open_file(LoadedFile {
+        relative: PathBuf::from("notes.txt"),
+        text: text.to_owned(),
+        stamp: Stamp { size: text.len() as u64, modified: None },
+    });
+    app
+}
+
+#[test]
+fn outline_in_plain_file_shows_toast() {
+    let mut app = plain_app("one\ntwo\n");
+    press(&mut app, "O");
+    let screen = render(&mut app, 80, 24);
+    assert!(screen.contains("No headings"), "{screen}");
+}

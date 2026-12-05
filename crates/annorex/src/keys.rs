@@ -49,13 +49,16 @@ pub enum Action {
     Tree,
     Hidden,
     FindFile,
+    HeadingPrev,
+    HeadingNext,
+    Outline,
     Help,
     Quit,
 }
 
 impl Action {
     /// Every action, in the order of the documentation.
-    pub const ALL: [Action; 41] = [
+    pub const ALL: [Action; 44] = [
         Action::Left,
         Action::Right,
         Action::Down,
@@ -95,6 +98,9 @@ impl Action {
         Action::Tree,
         Action::Hidden,
         Action::FindFile,
+        Action::HeadingPrev,
+        Action::HeadingNext,
+        Action::Outline,
         Action::Help,
         Action::Quit,
     ];
@@ -141,6 +147,9 @@ impl Action {
             Action::Tree => "tree",
             Action::Hidden => "hidden",
             Action::FindFile => "find_file",
+            Action::HeadingPrev => "heading_prev",
+            Action::HeadingNext => "heading_next",
+            Action::Outline => "outline",
             Action::Help => "help",
             Action::Quit => "quit",
         }
@@ -188,6 +197,9 @@ impl Action {
             Action::Tree => "T",
             Action::Hidden => ".",
             Action::FindFile => "ctrl+p",
+            Action::HeadingPrev => "{",
+            Action::HeadingNext => "}",
+            Action::Outline => "O",
             Action::Help => "?",
             Action::Quit => "q",
         }
@@ -235,6 +247,9 @@ impl Action {
             Action::Tree => "file tree",
             Action::Hidden => "show or hide hidden files",
             Action::FindFile => "find a file",
+            Action::HeadingPrev => "previous heading",
+            Action::HeadingNext => "next heading",
+            Action::Outline => "list of headings",
             Action::Help => "this help",
             Action::Quit => "quit (not while typing)",
         }

@@ -285,6 +285,16 @@ impl Finder {
         self.results.iter().filter_map(|&index| self.paths.get(index).map(String::as_str))
     }
 
+    /// The position in the given list of the result `row`.
+    pub(crate) fn result_index(&self, row: usize) -> Option<usize> {
+        self.results.get(row).copied()
+    }
+
+    /// The position of the selected item in the list that `new` or `set_paths` gave.
+    pub(crate) fn selected_index(&self) -> Option<usize> {
+        self.results.get(self.index).copied()
+    }
+
     pub(crate) fn selected(&self) -> Option<&str> {
         self.results.get(self.index).and_then(|&index| self.paths.get(index)).map(String::as_str)
     }
