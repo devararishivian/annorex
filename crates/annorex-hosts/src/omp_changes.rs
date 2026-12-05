@@ -31,20 +31,20 @@ fn events(line: &Value) -> Vec<Event> {
     events
 }
 
-/// The file in a hashline header path such as `a.rs#AB` or `[a.rs#AB]`. The part after the last `#`
-/// goes when it is only upper case letters and digits.
+/// The file in a hashline header path: `[PATH]` or `[PATH#TAG]`, where `TAG` is 4 hex digits.
+///
+/// The rule follows `unwrapHashlineHeaderPath` in `packages/coding-agent/src/tools/hashline-header-path.ts`
+/// of can1357/oh-my-pi @ v19.1.1 (MIT). Any other shape is the name of the file and does not change. A
+/// `#` in the path without a valid tag also keeps the path as it is.
 fn file_of_header(path: &str) -> &str {
-    let path = path.strip_prefix('[').and_then(|inner| inner.strip_suffix(']')).unwrap_or(path);
-    match path.rsplit_once('#') {
-        Some((file, anchor))
-            if !file.is_empty()
-                && !anchor.is_empty()
-                && anchor.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) =>
-        {
-            file
-        }
-        _ => path,
-    }
+    let Some(inner) = path.trim_end().strip_prefix('[').and_then(|inner| inner.strip_suffix(']')) else {
+        return path;
+    };
+    let tagged = inner
+        .rsplit_once('#')
+        .filter(|(_, tag)| tag.len() == 4 && tag.chars().all(|c| c.is_ascii_hexdigit()));
+    let file = tagged.map_or(inner, |(file, _)| file);
+    if file.is_empty() || (tagged.is_none() && file.contains('#')) { path } else { file }
 }
 
 fn raw_events(line: &Value) -> Vec<Event> {
@@ -135,10 +135,29 @@ mod tests {
     fn omp_hashline_header_is_not_a_path() {
         let lines = [
             user(""),
-            call("1", "write", r#"{"path":"a.rs#AB","content":"x"}"#),
+            call("1", "write", r#"{"path":"[a.rs#1A2B]","content":"x"}"#),
             result("1", "write", false, "{}"),
         ];
         assert_eq!(run(&lines, 1), ["a.rs"]);
+    }
+
+    #[test]
+    fn only_a_strict_hashline_header_changes_the_path() {
+        for (path, file) in [
+            ("[a.rs#1a2b]", "a.rs"),
+            ("[a.rs]", "a.rs"),
+            ("[conf.yaml##host.home#00FF]", "conf.yaml##host.home"),
+            // Not a header: the path is the name of the file.
+            ("a.rs#1A2B", "a.rs#1A2B"),
+            ("build#2", "build#2"),
+            ("NOTES#AB", "NOTES#AB"),
+            ("[build#2]", "[build#2]"),
+            ("[a.rs#1A2]", "[a.rs#1A2]"),
+            ("[#1A2B]", "[#1A2B]"),
+            ("[]", "[]"),
+        ] {
+            assert_eq!(file_of_header(path), file, "{path}");
+        }
     }
 
     #[test]
