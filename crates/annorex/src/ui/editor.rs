@@ -343,8 +343,12 @@ impl Editor {
     }
 }
 
+/// A word char is a letter, a digit, `_`, or a combining mark (a zero-width char that is not a control char,
+/// a zero-width space, or a byte order mark). Adapted from plannotator-tui #227 (MIT).
 fn is_word(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
+    c.is_alphanumeric()
+        || c == '_'
+        || (c.width() == Some(0) && !c.is_control() && c != '\u{200b}' && c != '\u{feff}')
 }
 
 fn text_width(text: &str) -> usize {
@@ -444,6 +448,24 @@ mod tests {
         assert_eq!(editor.cursor, 3);
         plain(&mut editor, KeyCode::End);
         assert_eq!(editor.cursor, 5);
+    }
+
+    #[test]
+    fn word_moves_keep_combining_marks() {
+        let text = "gro\u{308}\u{df}e welt";
+        let mut editor = typed(text);
+        key(&mut editor, KeyCode::Char('w'), CTRL);
+        assert_eq!(state(&editor), ("gro\u{308}\u{df}e ", text.len() - 4));
+        let mut editor = at(text, "gro\u{308}\u{df}e".len());
+        key(&mut editor, KeyCode::Left, ALT);
+        assert_eq!(editor.cursor, 0);
+        let hindi = "\u{928}\u{92e}\u{938}\u{94d}\u{924}\u{947}";
+        let mut editor = typed(hindi);
+        key(&mut editor, KeyCode::Left, ALT);
+        assert_eq!(editor.cursor, 0);
+        let mut editor = typed("ab\u{200b}cd");
+        key(&mut editor, KeyCode::Left, ALT);
+        assert_eq!(editor.cursor, "ab\u{200b}".len());
     }
 
     #[test]
