@@ -82,6 +82,7 @@ Annorex has two parts:
 ## Key constraints
 
 - Rust 1.99.1, edition 2024, ratatui 0.30.2, crossterm 0.29.0. The Lua version in Rex is 5.1.
+- Annorex supports the Stable channel of Rex, for Rex.app and Rex Server. The checked Rex Server version is 1.0.1.
 - A Rex custom action must finish in 30 seconds. Thus, the Lua module only opens the pane.
 - A pane that Rex creates gets its data from command-line arguments. It does not get environment variables from the
   layout.

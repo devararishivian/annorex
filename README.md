@@ -114,15 +114,17 @@ If the focused pane runs no supported agent, Annorex asks which agent pane to op
 
 ## Supported agents
 
-| Agent       | Minimum version  | Checked with        |
-|-------------|------------------|---------------------|
-| Claude Code | 2.1.319          | 2.1.334             |
-| Pi          | 0.31.0           | 1.7.0               |
-| OpenCode    | 2.3.2            | 2.4.3               |
-| Codex CLI   | 0.158.0[^codex]  | 0.173.0             |
-| OhMyPi      | 19.1.1[^ohmypi]  | Not checked live    |
-| Rex Mac app | 0.1.0-preview.32 | 0.1.0-snapshot.2237 |
-| Rex CLI     | 0.1.0-preview.21 | 0.1.0-preview.27    |
+| Agent       | Minimum version                          | Checked with        |
+|-------------|------------------------------------------|---------------------|
+| Claude Code | 2.1.319                                  | 2.1.334             |
+| Pi          | 0.31.0                                   | 1.7.0               |
+| OpenCode    | 2.3.2                                    | 2.4.3               |
+| Codex CLI   | 0.158.0[^codex]                          | 0.173.0             |
+| OhMyPi      | 19.1.1[^ohmypi]                          | Not checked live    |
+| Rex         | Stable channel (Rex.app and Rex Server)  | Rex Server 1.0.1    |
+
+Annorex supports the Stable channel of Rex, for Rex.app and Rex Server. Other channels can work, but they are not
+supported.
 
 Annorex does not check these versions at run time.
 
