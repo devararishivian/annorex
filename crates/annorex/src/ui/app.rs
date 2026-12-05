@@ -20,7 +20,7 @@ use crate::deliver::DeliveryMode;
 use crate::doc::{Doc, DocKind};
 use crate::draft::{Draft, DraftKey, Editing};
 use crate::files::{FileNotice, LoadedFile, Scan, Stamp};
-use crate::highlight::language_for_path;
+use crate::highlight::{COLOR_FILE_LIMIT, COLOR_LINE_LIMIT, language_for_path};
 use crate::keys::Action;
 use crate::payload::sanitize;
 use crate::replies::{Candidate, Reply};
@@ -125,6 +125,8 @@ pub(crate) struct OpenFile {
     pub(crate) lines: usize,
     /// The name of the grammar of the file, for example `Rust`.
     pub(crate) language: Option<String>,
+    /// Why a file with a grammar has no colors: `large file` or `long line`.
+    pub(crate) no_colors: Option<&'static str>,
     /// Why the viewer shows the file in part or not at all.
     pub(crate) notice: Option<FileNotice>,
 }
@@ -133,16 +135,26 @@ impl OpenFile {
     /// What the viewer keeps of a loaded file.
     fn of(loaded: &LoadedFile) -> Self {
         let first_line = loaded.text.lines().next().unwrap_or_default();
+        let language = (loaded.notice != Some(FileNotice::Binary))
+            .then(|| language_for_path(&loaded.relative, first_line))
+            .flatten();
+        let no_colors = language.and_then(|_| {
+            if loaded.text.len() > COLOR_FILE_LIMIT {
+                Some("large file")
+            } else if loaded.text.split('\n').any(|line| line.len() > COLOR_LINE_LIMIT) {
+                Some("long line")
+            } else {
+                None
+            }
+        });
         Self {
             relative: loaded.relative.clone(),
             kind: DocKind::of(&loaded.relative),
             stamp: loaded.stamp,
             size: loaded.size,
             lines: loaded.text.lines().count(),
-            language: (loaded.notice != Some(FileNotice::Binary))
-                .then(|| language_for_path(&loaded.relative, first_line))
-                .flatten()
-                .map(|language| language.name().to_owned()),
+            language: language.map(|language| language.name().to_owned()),
+            no_colors,
             notice: loaded.notice,
         }
     }
@@ -1173,6 +1185,12 @@ impl App {
             self.rail_scope = None;
         }
         self.doc = match self.files.get(&id) {
+            Some(file) if file.kind == DocKind::Plain => {
+                let first_line = reply.text.lines().next().unwrap_or_default();
+                let language =
+                    file.language.as_ref().and_then(|_| language_for_path(&file.relative, first_line));
+                Doc::code(&reply.text, language.as_ref())
+            }
             Some(file) => Doc::for_kind(file.kind, &reply.text),
             None => Doc::parse(&reply.text),
         };

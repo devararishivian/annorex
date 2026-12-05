@@ -366,6 +366,21 @@ impl Doc {
         Self { source, lines, blocks, tables: Vec::new(), kind: DocKind::Plain, line_starts }
     }
 
+    /// Show a source file as it is, with syntax colors when `language` has a grammar. The lines and
+    /// the sources are the same as in [`Doc::plain`]. The colors only add a style to each span.
+    /// Without a language, or when the color guard of [`highlight::highlight`] applies, the result
+    /// is the same as [`Doc::plain`].
+    pub fn code(source: &str, language: Option<&Language>) -> Self {
+        let mut doc = Self::plain(source);
+        let Some(styles) = language.and_then(|language| highlight::highlight(language, &doc.source)) else {
+            return doc;
+        };
+        for (line, ranges) in doc.lines.iter_mut().zip(styles) {
+            line.spans = apply_syntax(std::mem::take(&mut line.spans), &ranges);
+        }
+        doc
+    }
+
     /// Render a text as the kind says.
     pub fn for_kind(kind: DocKind, source: &str) -> Self {
         match kind {

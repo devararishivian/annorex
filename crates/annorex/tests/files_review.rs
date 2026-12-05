@@ -2104,3 +2104,105 @@ fn snapshot_binary_placeholder_80x24() {
     press(&mut app, "j");
     insta::assert_snapshot!(render(&mut app, 80, 24));
 }
+
+fn all_spans(app: &App) -> Vec<&annorex::doc::DocSpan> {
+    app.doc().lines.iter().flat_map(|line| line.spans.iter()).collect()
+}
+
+#[test]
+fn rust_file_gets_syntax() {
+    let mut app = files_app();
+    app.open_file(loaded("src/lib.rs", "pub fn add(a: u32) -> u32 {\n    a + 1\n}\n"));
+    let spans = all_spans(&app);
+    let keyword = spans.iter().find(|span| span.text == "fn").expect("a span with fn");
+    assert!(keyword.style.syntax.is_some(), "{keyword:?}");
+    let source = keyword.source.as_ref().expect("source");
+    assert_eq!(&app.doc().source[source.range.clone()], "fn");
+    let screen = render(&mut app, 80, 12);
+    assert!(screen.contains("1 pub fn add"), "the line number gutter stays:\n{screen}");
+    assert!(screen.contains("src/lib.rs · Rust · 3 lines"), "{screen}");
+    insta::assert_snapshot!("rust_colors", render(&mut app, 60, 10));
+}
+
+#[test]
+fn crlf_and_tabs_keep_syntax_columns() {
+    let mut app = files_app();
+    app.open_file(loaded("src/lib.rs", "// top\r\n\tfn main() {}\r\n"));
+    assert!(!app.doc().source.contains('\r'));
+    let spans = all_spans(&app);
+    let keyword = spans.iter().find(|span| span.text == "fn").expect("a colored span with fn");
+    assert!(keyword.style.syntax.is_some_and(|style| style.fg.is_some()), "{keyword:?}");
+    let source = keyword.source.as_ref().expect("source");
+    assert!(source.exact);
+    assert_eq!(&app.doc().source[source.range.clone()], "fn");
+    for span in spans {
+        if let Some(source) = span.source.as_ref().filter(|source| source.exact) {
+            assert_eq!(&app.doc().source[source.range.clone()], span.text, "{span:?}");
+        }
+    }
+}
+
+#[test]
+fn minified_line_disables_colors() {
+    let mut app = files_app();
+    let line = format!("var a=\"{}\";", "x".repeat(4991));
+    assert_eq!(line.len(), 5000);
+    app.open_file(loaded("min.js", &format!("{line}\n")));
+    assert!(all_spans(&app).iter().all(|span| span.style.syntax.is_none()));
+    let screen = render(&mut app, 120, 10);
+    assert!(screen.contains("no colors: long line"), "{screen}");
+    let mut big = files_app();
+    big.open_file(loaded("big.js", &"var a = 1;\n".repeat(60_000)));
+    assert!(all_spans(&big).iter().all(|span| span.style.syntax.is_none()));
+    assert!(render(&mut big, 120, 10).contains("no colors: large file"));
+    let mut small = files_app();
+    small.open_file(loaded("a.js", "var a = 1;\n"));
+    assert!(!render(&mut small, 120, 10).contains("no colors"));
+}
+
+#[test]
+fn wrapped_rows_get_a_mark() {
+    let mut app = files_app();
+    let text = "a".repeat(100);
+    app.open_file(loaded("notes.txt", &format!("{text}\nshort\n")));
+    let screen = render(&mut app, 40, 12);
+    let rows: Vec<&str> =
+        screen.lines().filter(|row| row.contains("aaaa") || row.contains("short")).collect();
+    assert!(rows.len() >= 4, "{screen}");
+    assert!(!rows[0].contains('↪') && rows[0].contains('1'), "{screen}");
+    assert!(rows[1].contains('↪') && rows[2].contains('↪'), "{screen}");
+    assert!(!rows[3].contains('↪') && rows[3].contains('2'), "{screen}");
+}
+
+#[test]
+fn resize_keeps_syntax_and_notes() {
+    let mut app = files_app();
+    app.open_file(loaded("src/lib.rs", "fn one() {}\nfn two() {}\nfn three() -> u32 { 3 }\n"));
+    let before: Vec<_> = all_spans(&app).into_iter().cloned().collect();
+    press(&mut app, "jjcnote c\n");
+    let range = app.review().expect("review").annotations[0].range.clone();
+    for width in [120, 20, 120] {
+        render(&mut app, width, 12);
+    }
+    assert_eq!(app.review().expect("review").annotations[0].range, range);
+    let after: Vec<_> = all_spans(&app).into_iter().cloned().collect();
+    assert_eq!(before, after);
+    assert!(after.iter().any(|span| span.style.syntax.is_some()));
+}
+
+#[test]
+fn source_file_draws_in_its_colors() {
+    let mut app = files_app();
+    app.open_file(loaded("src/lib.rs", "fn main() {}\n"));
+    let mut terminal = Terminal::new(TestBackend::new(60, 10)).expect("terminal");
+    terminal.draw(|frame| draw(frame, &mut app)).expect("draw");
+    let buffer = terminal.backend().buffer();
+    let found = (0..10u16).any(|y| {
+        (0..60u16).any(|x| {
+            buffer.cell((x, y)).is_some_and(|cell| {
+                cell.symbol() == "f" && matches!(cell.fg, ratatui::style::Color::Indexed(_))
+            })
+        })
+    });
+    assert!(found, "the keyword has a palette color");
+}

@@ -773,6 +773,9 @@ fn file_header(file: &OpenFile, language: Option<&str>, changed: bool, width: u1
         parts.push((lines, DIM));
     }
     parts.push((size_text(file.size), DIM));
+    if let Some(reason) = file.no_colors {
+        parts.push((format!("no colors: {reason}"), DIM));
+    }
     if changed {
         parts.push(("changed".to_owned(), Style::new().fg(WARN)));
     }
@@ -796,6 +799,9 @@ fn file_header(file: &OpenFile, language: Option<&str>, changed: bool, width: u1
     }
     Line::from(spans)
 }
+
+/// The mark in the line number gutter of a row that continues a wrapped line.
+const WRAP_MARK: &str = "↪";
 
 /// The text between two parts of the file header.
 const HEADER_GAP: &str = " · ";
@@ -1096,6 +1102,8 @@ fn draw_doc(frame: &mut Frame, app: &mut App, area: Rect, fill_width: u16) {
             let number_style = if !block_mode && row.doc_line == cursor_line { REVERSED } else { DIM };
             let number = match app.doc.lines.get(row.doc_line) {
                 Some(line) if row.first && !line.is_blank() => line.line.to_string(),
+                // A row that continues a wrapped line has a mark in place of the number.
+                Some(_) if !row.first => WRAP_MARK.to_owned(),
                 _ => String::new(),
             };
             let number_width = usize::from(gutter.saturating_sub(1));
@@ -1230,6 +1238,9 @@ fn style_of(style: SpanStyle) -> Style {
             Some(syntax) => out.patch(syntax),
             None => out.fg(CODE),
         };
+    } else if let Some(syntax) = style.syntax {
+        // A source file has colors but no code style.
+        out = out.patch(syntax);
     }
     if style.strike {
         out = out.add_modifier(Modifier::CROSSED_OUT);
@@ -2452,6 +2463,7 @@ mod tests {
                 size,
                 lines,
                 language: None,
+                no_colors: None,
                 notice: None,
             }
         }
