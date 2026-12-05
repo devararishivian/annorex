@@ -2178,7 +2178,7 @@ impl App {
             .get(position)
             .and_then(|reply| reply.at.as_deref())
             .and_then(|at| at.parse::<jiff::Timestamp>().ok())
-            .map(|time| time.to_zoned(self.zone.clone()).strftime("%H:%M").to_string());
+            .map(|time| time.to_zoned_datetime(self.zone.clone()).strftime("%H:%M").to_string());
         match (position, time) {
             (0, _) => "last reply".to_owned(),
             (_, Some(time)) => format!("earlier reply ({time})"),

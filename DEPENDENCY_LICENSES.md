@@ -172,7 +172,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- mio 1.2.4
+- mio 1.2.5
 
 ```text
 Copyright (c) 2014 Carl Lerche and other MIO contributors
@@ -201,7 +201,7 @@ THE SOFTWARE.
 
 Used by:
 
-- errno 0.3.14
+- errno 0.3.15
 
 ```text
 Copyright (c) 2014 Chris Wong
@@ -273,7 +273,7 @@ DEALINGS IN THE SOFTWARE.
 Used by:
 
 - libsqlite3-sys 0.40.0
-- rusqlite 0.42.0
+- rusqlite 0.43.0
 
 ```text
 Copyright (c) 2014 The rusqlite developers
@@ -434,7 +434,7 @@ SOFTWARE.
 
 Used by:
 
-- hashbrown 0.17.1
+- hashbrown 0.17.2
 
 ```text
 Copyright (c) 2016 Amanieu d'Antras
@@ -678,7 +678,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- smallvec 1.16.5
+- smallvec 1.16.6
 
 ```text
 Copyright (c) 2018 The Servo Project Developers
@@ -777,7 +777,7 @@ SOFTWARE.
 
 Used by:
 
-- litrs 1.0.1
+- litrs 1.1.0
 
 ```text
 Copyright (c) 2020 Project Developers
@@ -964,20 +964,20 @@ SOFTWARE.
 
 Used by:
 
-- anstream 1.0.0
-- anstyle-parse 1.0.0
-- anstyle-query 1.1.5
-- anstyle 1.0.14
-- clap 4.6.7
-- clap_builder 4.6.7
-- clap_derive 4.6.7
-- clap_lex 1.1.1
-- colorchoice 1.0.5
+- anstream 1.0.1
+- anstyle-parse 1.0.1
+- anstyle-query 1.1.6
+- anstyle 1.0.15
+- clap 4.6.10
+- clap_builder 4.6.10
+- clap_derive 4.6.9
+- clap_lex 1.1.2
+- colorchoice 1.0.6
 - is_terminal_polyfill 1.70.2
 - serde_spanned 1.1.3
-- toml 1.2.1+spec-1.1.0
+- toml 1.2.3+spec-1.1.0
 - toml_datetime 1.1.3+spec-1.1.0
-- toml_parser 1.1.5+spec-1.1.0
+- toml_parser 1.1.7+spec-1.1.0
 - toml_writer 1.2.0+spec-1.1.0
 
 ```text
@@ -1520,7 +1520,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- allocator-api2 0.2.21
+- allocator-api2 0.2.22
 
 ```text
 Permission is hereby granted, free of charge, to any
@@ -1612,8 +1612,8 @@ THE SOFTWARE.
 
 Used by:
 
-- jiff-core 0.1.5
-- jiff 0.2.43
+- jiff-core 1.1.0
+- jiff 1.1.0
 - memchr 2.8.3
 
 ```text

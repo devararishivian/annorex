@@ -495,8 +495,10 @@ fn draw_header(
 
 /// `HH:MM` in the time zone of the app for an RFC 3339 time.
 fn clock(at: &str, zone: &jiff::tz::TimeZone) -> String {
-    at.parse::<jiff::Timestamp>()
-        .map_or_else(|_| at.to_owned(), |time| time.to_zoned(zone.clone()).strftime("%H:%M").to_string())
+    at.parse::<jiff::Timestamp>().map_or_else(
+        |_| at.to_owned(),
+        |time| time.to_zoned_datetime(zone.clone()).strftime("%H:%M").to_string(),
+    )
 }
 
 /// The send button: `[ Send N → AGENT ▸ ]`, with the effect of a message while the agent works, or
@@ -1709,7 +1711,7 @@ fn draw_editor_buttons(frame: &mut Frame, app: &mut App, rect: Rect) {
 fn short_time(at: Option<&str>, zone: &jiff::tz::TimeZone) -> String {
     let Some(at) = at else { return String::new() };
     match at.parse::<jiff::Timestamp>() {
-        Ok(time) => time.to_zoned(zone.clone()).strftime("%m-%d %H:%M").to_string(),
+        Ok(time) => time.to_zoned_datetime(zone.clone()).strftime("%m-%d %H:%M").to_string(),
         Err(_) => at.to_owned(),
     }
 }
