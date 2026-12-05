@@ -240,17 +240,6 @@ pub enum BlockKind {
     Text,
 }
 
-/// A heading of a Markdown document.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Heading {
-    /// The `DocLine` index of the first line.
-    pub line: usize,
-    /// The level, from 1 for the top level.
-    pub level: u8,
-    /// The text without the `#` markers.
-    pub text: String,
-}
-
 /// One unit of the document that a note can cover as a whole.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Block {
@@ -383,22 +372,6 @@ impl Doc {
             DocKind::Markdown => Self::parse(source),
             DocKind::Plain => Self::plain(source),
         }
-    }
-
-    /// The headings of the document, in order. A plain text file has none.
-    pub fn headings(&self) -> Vec<Heading> {
-        let mut out = Vec::new();
-        for block in self.blocks.iter().filter(|block| block.kind == BlockKind::Heading) {
-            let lines = self.lines.get(block.lines.clone()).unwrap_or_default();
-            let level = lines.iter().flat_map(|line| &line.spans).find_map(|span| span.style.heading);
-            let text = lines.iter().map(DocLine::plain).collect::<Vec<_>>().join(" ");
-            out.push(Heading {
-                line: block.lines.start,
-                level: level.unwrap_or(1),
-                text: text.trim().to_owned(),
-            });
-        }
-        out
     }
 
     /// The 1-based source line of a byte offset.

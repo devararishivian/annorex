@@ -261,14 +261,6 @@ impl App {
                 self.close_box();
                 self.open_path(&path)
             }
-            BoxView::Outline => {
-                let line = self.finder.result_index(index).and_then(|at| self.outline_lines.get(at).copied());
-                self.close_box();
-                if let Some(line) = line {
-                    self.go_to_heading(line);
-                }
-                Effect::None
-            }
             BoxView::Replies => {
                 let count = match &self.reply_source {
                     ReplySource::Pick(candidates) => candidates.len(),

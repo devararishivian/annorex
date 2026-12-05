@@ -138,7 +138,7 @@ pub(super) fn footer_hints(app: &App) -> Vec<Hint> {
         }
     };
     let mut out = match app.focus {
-        Focus::Box if matches!(app.boxed, Some(BoxView::Finder | BoxView::Outline)) => {
+        Focus::Box if app.boxed == Some(BoxView::Finder) => {
             return vec![
                 Hint::words("type to filter"),
                 plain("enter", "open"),
@@ -366,9 +366,6 @@ const HELP_MOVE: &[Action] = &[
     Action::HalfPageUp,
     Action::Top,
     Action::Bottom,
-    Action::HeadingPrev,
-    Action::HeadingNext,
-    Action::Outline,
 ];
 const HELP_NOTE: &[Action] = &[
     Action::Select,
@@ -919,8 +916,13 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect) -
     if let Some(text) = placeholder {
         draw_placeholder(frame, doc_area, &text);
     }
-    let (margin, gutter, text_width) = margin_and_gutter(&app.doc, doc_area);
-    let text_area = Rect::new(doc_area.x + margin + gutter, doc_area.y, text_width, doc_area.height);
+    let (margin, gutter) = margin_and_gutter(&app.doc, doc_area);
+    let text_area = Rect::new(
+        doc_area.x + margin + gutter,
+        doc_area.y,
+        doc_area.width.saturating_sub(margin + gutter),
+        doc_area.height,
+    );
     if let Some(strip) = draw_action_bar(frame, text_area, app) {
         // The strip lies over the text of its row, so the line number of that row goes too.
         frame.render_widget(Clear, Rect::new(text_area.x - gutter, strip.y, gutter, 1));
@@ -965,7 +967,7 @@ fn draw_open_box(frame: &mut Frame, app: &mut App, header: Rect, footer: Rect) {
         let screen = Rect::new(header.x, header.y, header.width, footer.bottom() - header.y);
         let middle = Rect::new(header.x, header.bottom(), header.width, footer.y - header.bottom());
         let rows = match (view, &app.reply_source) {
-            (BoxView::Finder | BoxView::Outline, _) => usize::from(BOX_ROWS),
+            (BoxView::Finder, _) => usize::from(BOX_ROWS),
             (BoxView::Replies, ReplySource::Pick(candidates)) => candidates.len() + 2,
             (BoxView::Replies, ReplySource::Missing(_)) => app.replies.len() + 2,
             (BoxView::Replies, ReplySource::Ready) => app.replies.len(),
@@ -973,7 +975,7 @@ fn draw_open_box(frame: &mut Frame, app: &mut App, header: Rect, footer: Rect) {
         let rect = open_box(frame, app, screen, middle, rows);
         match view {
             BoxView::Replies => draw_reply_list(frame, app, rect),
-            BoxView::Finder | BoxView::Outline => draw_finder(frame, app, rect),
+            BoxView::Finder => draw_finder(frame, app, rect),
         }
     }
 }
@@ -1044,7 +1046,8 @@ fn draw_doc(frame: &mut Frame, app: &mut App, area: Rect, fill_width: u16) {
     }
     let height = usize::from(area.height);
     app.page = height;
-    let (margin, gutter, text_width) = margin_and_gutter(&app.doc, area);
+    let (margin, gutter) = margin_and_gutter(&app.doc, area);
+    let text_width = area.width - margin - gutter;
     let cursor_line = app.cursor_line();
     let annotated: Vec<(std::ops::Range<usize>, Kind)> = app
         .review()
@@ -1144,15 +1147,14 @@ fn draw_doc(frame: &mut Frame, app: &mut App, area: Rect, fill_width: u16) {
 
 /// The width of the margin and of the line number gutter in a document area. Column 0 is the
 /// margin for the focus bar. Plain text and code keep the line number gutter.
-fn margin_and_gutter(doc: &Doc, area: Rect) -> (u16, u16, u16) {
+fn margin_and_gutter(doc: &Doc, area: Rect) -> (u16, u16) {
     let margin = 1.min(area.width.saturating_sub(1));
     let gutter = if doc.kind == DocKind::Plain {
         gutter_width(doc).min(area.width.saturating_sub(1 + margin))
     } else {
         0
     };
-    let room = area.width - margin - gutter;
-    (margin, gutter, room)
+    (margin, gutter)
 }
 
 /// The margin cell of a row: the cyan focus bar in a focused block, else a bar in the color of the
@@ -1565,14 +1567,12 @@ fn draw_tree(frame: &mut Frame, app: &mut App, area: Rect, borders: Borders) {
     push_rows(app, inner, place, rows.len(), Hit::TreeRow);
 }
 
-/// Draw the finder of files, or the list of headings, which uses the same box.
 fn draw_finder(frame: &mut Frame, app: &mut App, area: Rect) {
-    let outline = app.boxed == Some(BoxView::Outline);
     let block = Block::new()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(focus_border(true))
-        .title(Span::styled(if outline { " Headings " } else { " Find file " }, BOLD));
+        .title(Span::styled(" Find file ", BOLD));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.width == 0 || inner.height == 0 {
@@ -1582,9 +1582,6 @@ fn draw_finder(frame: &mut Frame, app: &mut App, area: Rect) {
         .finder
         .results()
         .map(|path| {
-            if outline {
-                return path.to_owned();
-            }
             let dot = if app.is_marked(Path::new(path)) { "●" } else { " " };
             format!("{dot} {path}")
         })
@@ -1593,10 +1590,7 @@ fn draw_finder(frame: &mut Frame, app: &mut App, area: Rect) {
     if rows.is_empty() {
         let lines = vec![
             Line::styled(fit(&format!("> {}", app.finder.query), inner.width), BOLD),
-            Line::raw(fit(
-                if outline || app.tree.is_loaded() { "no match" } else { "Scanning…" },
-                inner.width,
-            )),
+            Line::raw(fit(if app.tree.is_loaded() { "no match" } else { "Scanning…" }, inner.width)),
         ];
         frame.render_widget(Paragraph::new(lines), inner);
         return;

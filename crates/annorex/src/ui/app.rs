@@ -204,8 +204,6 @@ pub(crate) enum BoxView {
     /// The documents, or the sessions to choose from.
     Replies,
     Finder,
-    /// The headings of the document, in the finder.
-    Outline,
 }
 
 /// The parts that the last frame showed beside the document.
@@ -368,8 +366,6 @@ pub struct App {
     discarded: Vec<String>,
     pub(crate) tree: Tree,
     pub(crate) finder: Finder,
-    /// The `DocLine` of each item of the outline, while the outline is open.
-    pub(super) outline_lines: Vec<usize>,
     marks: HashSet<String>,
     /// The open files that changed on disk since they were read, by document id.
     pub(crate) changes: HashMap<String, ChangeKind>,
@@ -459,7 +455,6 @@ impl App {
             discarded: Vec::new(),
             tree: Tree::default(),
             finder: Finder::default(),
-            outline_lines: Vec::new(),
             marks: HashSet::new(),
             changes: HashMap::new(),
             known: None,
@@ -563,21 +558,13 @@ impl App {
     pub fn set_scan(&mut self, scan: Scan) {
         self.tree.load(scan);
         // A finder that opened before the scan ended has no paths yet.
-        self.update_finder();
+        self.finder.set_paths(self.tree.file_paths());
     }
 
     /// Set the files that the agent changed in its last turns. The tree and the finder put them first.
     pub fn set_changed(&mut self, changed: Vec<PathBuf>) {
         self.tree.set_changed(changed);
-        self.update_finder();
-    }
-
-    /// Give the file finder the files of the tree. The heading list uses the same finder, so it
-    /// keeps its items. The file finder gets the files again when it opens.
-    fn update_finder(&mut self) {
-        if self.boxed != Some(BoxView::Outline) {
-            self.finder.set_paths(self.tree.file_paths());
-        }
+        self.finder.set_paths(self.tree.file_paths());
     }
 
     /// Scan the work directory on a thread. [`App::poll_scan`] takes the result.
@@ -1558,9 +1545,6 @@ impl App {
                 Some(Action::CloseFile) if self.shown_file().is_some() => self.begin_close(),
                 Some(Action::Tree) if self.root.is_some() => self.toggle_tree(),
                 Some(Action::FindFile) if self.root.is_some() => self.toggle_box(BoxView::Finder),
-                Some(Action::HeadingPrev) => self.step_heading(false),
-                Some(Action::HeadingNext) => self.step_heading(true),
-                Some(Action::Outline) => self.open_outline(),
                 Some(Action::Select) => self.toggle_selection(false, strip_was_open),
                 Some(Action::SelectLines) => self.toggle_selection(true, strip_was_open),
                 Some(Action::Comment) => return self.begin_new(Kind::Comment),
@@ -1687,52 +1671,6 @@ impl App {
                 });
             }
             BoxView::Finder => self.finder = Finder::new(self.tree.file_paths()),
-            BoxView::Outline => {
-                let headings = self.doc.headings();
-                self.outline_lines = headings.iter().map(|heading| heading.line).collect();
-                let items = headings
-                    .iter()
-                    .map(|heading| {
-                        format!(
-                            "{}{}",
-                            "  ".repeat(usize::from(heading.level.saturating_sub(1))),
-                            heading.text
-                        )
-                    })
-                    .collect();
-                self.finder = Finder::new(items);
-            }
-        }
-    }
-
-    /// Open the list of headings. A document without headings shows a toast.
-    fn open_outline(&mut self) {
-        if self.doc.headings().is_empty() {
-            self.notify(Level::Warning, "No headings");
-        } else {
-            self.toggle_box(BoxView::Outline);
-        }
-    }
-
-    /// Move the cursor to the next or the previous heading. At the last or first heading it stays.
-    fn step_heading(&mut self, forward: bool) {
-        let line = self.cursor_line();
-        let headings = self.doc.headings();
-        let target = if forward {
-            headings.iter().map(|heading| heading.line).find(|&at| at > line)
-        } else {
-            headings.iter().rev().map(|heading| heading.line).find(|&at| at < line)
-        };
-        if let Some(target) = target {
-            self.go_to_heading(target);
-        }
-    }
-
-    /// Put the cursor on the first line of a heading, in text mode.
-    pub(super) fn go_to_heading(&mut self, doc_line: usize) {
-        if let Some(start) = self.line_start(doc_line) {
-            self.cursor = start;
-            self.mode = Mode::Text;
         }
     }
 
@@ -1777,14 +1715,6 @@ impl App {
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
         match key.code {
             KeyCode::Esc => self.close_box(),
-            KeyCode::Enter if self.boxed == Some(BoxView::Outline) => {
-                let line =
-                    self.finder.selected_index().and_then(|index| self.outline_lines.get(index).copied());
-                self.close_box();
-                if let Some(line) = line {
-                    self.go_to_heading(line);
-                }
-            }
             KeyCode::Enter => {
                 if let Some(path) = self.finder.selected().map(PathBuf::from) {
                     self.close_box();
@@ -1941,7 +1871,7 @@ impl App {
             self.focus = Focus::Doc;
             return self.doc_key(key);
         };
-        if matches!(view, BoxView::Finder | BoxView::Outline) {
+        if view == BoxView::Finder {
             return self.finder_key(key);
         }
         match key.code {

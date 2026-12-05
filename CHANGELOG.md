@@ -14,8 +14,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
   or `no colors: long line`.
 - A row with the language above each code block.
 - GitHub alerts (Note, Tip, Important, Warning, and Caution) with a colored bar and a label.
-- The keys `{` and `}` go to the previous and the next heading. `O` opens the list of headings. The action names are
-  `heading_prev`, `heading_next`, and `outline`.
 - A header row above each open file with its path, language, number of lines, size, and a mark when the agent changed it.
 - A placeholder for a binary file and for an empty file. They take only a note on the whole file.
 - The `↪` sign in the gutter marks each wrapped row of a file.

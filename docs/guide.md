@@ -334,14 +334,10 @@ and an open note box close it too.
 | `/`           | Find text (the case is ignored)                                  |
 | `n` / `N`     | Go to the next or the previous match                             |
 | `p`           | Open or close the list of replies and open files                 |
-| `{` / `}`     | Go to the previous or the next heading                           |
-| `O`           | Open the list of headings (type to filter, `enter` goes to one)  |
 | `tab`         | Move the focus between the tree, the document, and the card rail |
 | `r`           | Read the transcript again                                        |
 | `?`           | Open the help screen                                             |
 | `q`, `ctrl+c` | Close the viewer                                                 |
-
-`{`, `}`, and `enter` in the list of headings put the cursor on the heading in text mode, as `n` and `N` do.
 
 In the list of notes and on a card, `j` and `k` move between notes, and `enter` goes to the note. `e` and `x` edit
 and remove the note. `esc` returns to the document. In the list of replies, the document shows the selected reply while
@@ -760,9 +756,6 @@ The `[keys]` table takes these action names.
 | `edit`           | `e`         | Edit a note                                 |
 | `remove`         | `x`         | Delete a note                               |
 | `reload`         | `r`         | Read again                                  |
-| `heading_prev`   | `{`         | Previous heading                            |
-| `heading_next`   | `}`         | Next heading                                |
-| `outline`        | `O`         | List of headings                            |
 | `prev_file`      | `[`         | Previous file                               |
 | `next_file`      | `]`         | Next file                                   |
 | `close_file`     | `W`         | Close the file                              |
