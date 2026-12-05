@@ -436,8 +436,7 @@ row above it with the name of its language. Annorex shows no colors for a file o
 line of more than 4000 bytes. The header of the file then says `no colors: large file` or `no colors: long line`.
 
 A GitHub alert is a block quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]`.
-Annorex shows it with a bar in its own color and a label (Note, Tip, Important, Warning, or Caution). Markdown text is
-at most 100 columns wide, also in a wider window.
+Annorex shows it with a bar in its own color and a label (Note, Tip, Important, Warning, or Caution).
 
 A table that is wider than the window gets narrower columns, and its cells wrap. Each column keeps its longest word, up
 to 20 columns. If even these widths do not fit, Annorex clips the lines of the table.

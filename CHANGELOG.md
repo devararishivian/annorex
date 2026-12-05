@@ -22,7 +22,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ### Changed
 
-- Markdown text is at most 100 columns wide.
 - A file of more than 1 MiB shows its first 1 MiB and a notice.
 - Updated `jiff` to 1.1 and `rusqlite` to 0.43. Added `syntect` and `two-face` for the colors.
 
