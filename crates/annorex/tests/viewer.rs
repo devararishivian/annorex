@@ -828,6 +828,7 @@ fn plain_app(text: &str) -> App {
         relative: PathBuf::from("notes.txt"),
         text: text.to_owned(),
         stamp: Stamp { size: text.len() as u64, modified: None },
+        size: text.len() as u64,
     });
     app
 }

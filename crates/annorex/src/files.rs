@@ -46,6 +46,8 @@ pub struct LoadedFile {
     /// The content after `payload::sanitize`: LF line ends and no control characters.
     pub text: String,
     pub stamp: Stamp,
+    /// The size of the file on disk in bytes.
+    pub size: u64,
 }
 
 /// Why a file cannot be opened. The messages say what Annorex tried.
@@ -187,6 +189,7 @@ pub fn load(root: &Path, relative: &Path) -> Result<LoadedFile, FileError> {
         relative,
         text,
         stamp: Stamp { size: metadata.len(), modified: metadata.modified().ok() },
+        size: metadata.len(),
     })
 }
 

@@ -306,7 +306,8 @@ fn wheel_scrolls_the_part_under_the_pointer_without_moving_the_focus() {
     click(&mut app, find(&screen, "f00.txt"));
     assert_eq!(app.shown_file(), Some(Path::new("f00.txt")));
     let screen = frame(&mut app, WIDE);
-    let first = find(&screen, "f00.txt");
+    // The space before the name skips the file header, which also shows the name.
+    let first = find(&screen, " f00.txt");
     wheel_down(&mut app, first);
     let screen = frame(&mut app, WIDE);
     assert!(find_from(&screen, "f00.txt", 0).is_none_or(|(x, _)| x > first.0), "the tree scrolled");
@@ -645,7 +646,8 @@ fn wheel_steps_in_one_batch_add_up_in_lists() {
     let screen = frame(&mut app, WIDE);
     click(&mut app, find(&screen, "f00.txt"));
     let screen = frame(&mut app, WIDE);
-    let first = find(&screen, "f00.txt");
+    // The space before the name skips the file header, which also shows the name.
+    let first = find(&screen, " f00.txt");
     wheel_down(&mut app, first);
     wheel_down(&mut app, first);
     let screen = frame(&mut app, WIDE);
@@ -700,7 +702,8 @@ fn forty_files() -> (tempfile::TempDir, App) {
 fn wheel_past_the_end_of_a_list_builds_no_dead_zone() {
     let (_dir, mut app) = forty_files();
     let screen = frame(&mut app, WIDE);
-    let first = find(&screen, "f00.txt");
+    // The space before the name skips the file header, which also shows the name.
+    let first = find(&screen, " f00.txt");
     for _ in 0..30 {
         wheel_down(&mut app, first);
     }

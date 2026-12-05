@@ -11,14 +11,16 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-use super::app::{App, BoxView, Confirm, Docked, Focus, ReplySource, Screen, StartView, match_ranges};
+use super::app::{
+    App, BoxView, Confirm, Docked, Focus, OpenFile, ReplySource, Screen, StartView, match_ranges,
+};
 use super::bar::{draw_action_bar, shown_rows};
 use super::cards::{Side, draw_side, kind_color, range_style, rank, split_markers};
 use super::editor::MAX_ROWS;
 use super::focus::{Mode, View};
 use super::hits::Hit;
 use super::modal;
-use super::theme::{BOLD, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED, alert_color};
+use super::theme::{BOLD, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED, WARN, alert_color};
 use super::toast;
 use crate::agent::Agent;
 use crate::doc::{Doc, DocKind, DocSpan, SpanStyle};
@@ -716,6 +718,76 @@ fn doc_status(app: &App) -> String {
     if place.is_empty() { notes } else { format!("{place} · {notes}") }
 }
 
+/// A size in binary units: `7 B`, `1.2 KiB`, `1.0 MiB`.
+fn size_text(bytes: u64) -> String {
+    const KIB: u64 = 1024;
+    const MIB: u64 = 1024 * KIB;
+    match bytes {
+        0..KIB => format!("{bytes} B"),
+        KIB..MIB => format!("{:.1} KiB", bytes as f64 / KIB as f64),
+        _ => format!("{:.1} MiB", bytes as f64 / MIB as f64),
+    }
+}
+
+/// `path` in at most `room` columns. A cut drops whole folders at the start and puts `…/` there. The
+/// file name always stays.
+fn path_from_end(path: &Path, room: u16) -> String {
+    let full = path.display().to_string();
+    let names: Vec<String> = path.iter().map(|name| name.to_string_lossy().into_owned()).collect();
+    if text_width(&full) <= room || names.len() < 2 {
+        return full;
+    }
+    let shorts =
+        (1..names.len()).map(|skip| format!("…/{}", names.get(skip..).unwrap_or_default().join("/")));
+    let mut last = full;
+    for short in shorts {
+        let fits = text_width(&short) <= room;
+        last = short;
+        if fits {
+            break;
+        }
+    }
+    last
+}
+
+/// The row above an open file: the path, the language, the number of lines, the size, and `changed`
+/// when the agent changed the file. A narrow row cuts the path at the start, then cuts the end.
+fn file_header(file: &OpenFile, language: Option<&str>, changed: bool, width: u16) -> Line<'static> {
+    let lines = match file.lines {
+        1 => "1 line".to_owned(),
+        count => format!("{} lines", thousands(count)),
+    };
+    let mut parts: Vec<(String, Style)> = Vec::new();
+    parts.extend(language.map(|language| (language.to_owned(), DIM)));
+    parts.push((lines, DIM));
+    parts.push((size_text(file.size), DIM));
+    if changed {
+        parts.push(("changed".to_owned(), Style::new().fg(WARN)));
+    }
+    let rest: u16 = parts.iter().map(|(text, _)| text_width(HEADER_GAP) + text_width(text)).sum();
+    let path = path_from_end(&file.relative, width.saturating_sub(rest));
+    let mut pieces = vec![(path, BOLD)];
+    for part in parts {
+        pieces.push((HEADER_GAP.to_owned(), DIM));
+        pieces.push(part);
+    }
+    let mut room = width;
+    let mut spans = Vec::new();
+    for (text, style) in pieces {
+        let used = text_width(&text);
+        if used > room {
+            spans.push(Span::styled(fit(&text, room), style));
+            break;
+        }
+        room -= used;
+        spans.push(Span::styled(text, style));
+    }
+    Line::from(spans)
+}
+
+/// The text between two parts of the file header.
+const HEADER_GAP: &str = " · ";
+
 /// Put the parts of the viewer on the screen. Returns the document area, where the toast goes.
 #[allow(clippy::too_many_lines, reason = "one place that puts the parts of the viewer on the screen")]
 fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect) -> Option<Rect> {
@@ -762,14 +834,24 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect) -
     if tree.is_some() {
         app.tree_seen();
     }
-    let doc_area = match app.banner() {
-        Some(text) if body.height > 1 => {
-            let row = Rect::new(body.x, body.y, body.width, 1);
-            let style = Style::new().add_modifier(Modifier::REVERSED | Modifier::BOLD);
-            frame.render_widget(Paragraph::new(fit(&text, body.width)).style(style), row);
+    let shown_file = app.shown_id().and_then(|id| app.files.get(id));
+    let doc_area = match shown_file {
+        Some(file) if body.height > 1 => {
+            let changed = app.tree.is_changed(&file.relative);
+            let line = file_header(file, file.language.as_deref(), changed, body.width);
+            frame.render_widget(Paragraph::new(line), Rect::new(body.x, body.y, body.width, 1));
             Rect::new(body.x, body.y + 1, body.width, body.height - 1)
         }
         _ => body,
+    };
+    let doc_area = match app.banner() {
+        Some(text) if doc_area.height > 1 => {
+            let row = Rect { height: 1, ..doc_area };
+            let style = Style::new().add_modifier(Modifier::REVERSED | Modifier::BOLD);
+            frame.render_widget(Paragraph::new(fit(&text, doc_area.width)).style(style), row);
+            Rect { y: doc_area.y + 1, height: doc_area.height - 1, ..doc_area }
+        }
+        _ => doc_area,
     };
     // Where the window has no card rail, the annotation list opens at the right of the document.
     let list = (!narrow && rail.is_none() && app.list_open && doc_area.width > RAIL_WIDTH + 20)
@@ -2210,6 +2292,7 @@ mod tests {
             relative: std::path::PathBuf::from("a.txt"),
             text: "one\ntwo\nthree\n".to_owned(),
             stamp: crate::files::Stamp { size: 14, modified: None },
+            size: 14,
         });
         app.handle_key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE));
         app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
@@ -2240,6 +2323,7 @@ mod tests {
             relative: std::path::PathBuf::from("a.txt"),
             text: "one\ntwo\nthree\nfour\n".to_owned(),
             stamp: crate::files::Stamp { size: 19, modified: None },
+            size: 19,
         });
         let mut terminal = Terminal::new(TestBackend::new(80, 24)).expect("terminal");
         for c in "jcnote\n".chars() {
@@ -2298,5 +2382,58 @@ mod tests {
         let zone = TimeZone::fixed(offset(7));
         assert_eq!(short_time(Some("yesterday"), &zone), "yesterday");
         assert_eq!(short_time(None, &zone), "");
+    }
+
+    mod header {
+        use std::path::PathBuf;
+
+        use super::super::{file_header, size_text};
+        use crate::doc::DocKind;
+        use crate::files::Stamp;
+        use crate::ui::app::OpenFile;
+
+        fn open_file(path: &str, lines: usize, size: u64) -> OpenFile {
+            OpenFile {
+                relative: PathBuf::from(path),
+                kind: DocKind::Plain,
+                stamp: Stamp { size, modified: None },
+                size,
+                lines,
+                language: None,
+            }
+        }
+
+        fn text(file: &OpenFile, language: Option<&str>, changed: bool, width: u16) -> String {
+            file_header(file, language, changed, width)
+                .spans
+                .iter()
+                .map(|span| span.content.as_ref())
+                .collect()
+        }
+
+        #[test]
+        fn file_header_shows_path_language_lines_size() {
+            let file = open_file("src/lib.rs", 42, 1234);
+            assert_eq!(
+                text(&file, Some("Rust"), true, 80),
+                "src/lib.rs · Rust · 42 lines · 1.2 KiB · changed"
+            );
+            assert_eq!(text(&file, None, false, 80), "src/lib.rs · 42 lines · 1.2 KiB");
+            let narrow = text(&file, Some("Rust"), true, 40);
+            assert!(narrow.starts_with("…/lib.rs · Rust · "), "{narrow}");
+            assert!(narrow.chars().count() <= 40, "{narrow}");
+            let deep = open_file("crates/annorex/src/ui/draw.rs", 1, 7);
+            assert_eq!(text(&deep, None, false, 40), "…/annorex/src/ui/draw.rs · 1 line · 7 B");
+        }
+
+        #[test]
+        fn sizes_use_binary_units() {
+            assert_eq!(size_text(0), "0 B");
+            assert_eq!(size_text(7), "7 B");
+            assert_eq!(size_text(1023), "1023 B");
+            assert_eq!(size_text(1234), "1.2 KiB");
+            assert_eq!(size_text(1024 * 1024 + 10), "1.0 MiB");
+            assert_eq!(size_text(5 * 1024 * 1024 * 1024), "5120.0 MiB");
+        }
     }
 }

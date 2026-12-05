@@ -29,6 +29,7 @@ fn loaded(relative: &str, text: &str) -> LoadedFile {
         relative: PathBuf::from(relative),
         text: text.to_owned(),
         stamp: Stamp { size: text.len() as u64, modified: None },
+        size: text.len() as u64,
     }
 }
 
@@ -442,6 +443,7 @@ fn footer_drops_hints_from_the_end_but_keeps_help() {
         relative: PathBuf::from("a.md"),
         text: "alpha\n".to_owned(),
         stamp: Stamp { size: 6, modified: None },
+        size: 6,
     });
     // A new document starts without a focus: `j` focuses its first block, so the footer names the blocks.
     press(&mut app, "j");

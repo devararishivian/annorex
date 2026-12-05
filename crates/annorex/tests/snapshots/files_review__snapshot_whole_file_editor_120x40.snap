@@ -3,10 +3,10 @@ source: crates/annorex/tests/files_review.rs
 expression: "render(&mut app, 120, 40)"
 ---
 Annorex · files · Claude Code (idle) · file 2/2                                                               [ Send ▸ ]
- Tree                      │ Title
-Scanning…                  │
-                           │ alpha text
+ Tree                      │a.md · Markdown · 3 lines · 20 B
+Scanning…                  │ Title
                            │
+                           │ alpha text
                            │
                            │
                            │

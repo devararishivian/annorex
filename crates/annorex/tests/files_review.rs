@@ -25,6 +25,7 @@ fn loaded(relative: &str, text: &str) -> LoadedFile {
         relative: PathBuf::from(relative),
         text: text.to_owned(),
         stamp: Stamp { size: text.len() as u64, modified: None },
+        size: text.len() as u64,
     }
 }
 
@@ -2036,4 +2037,19 @@ fn the_toast_has_one_cell_of_padding_inside_the_border() {
     app.notify(Level::Info, "hello");
     let screen = render(&mut app, 120, 40);
     assert!(screen.lines().nth(2).is_some_and(|row| row.ends_with("\u{2502} hello \u{2502}")), "{screen}");
+}
+
+#[test]
+fn file_header_shows_path_language_lines_size() {
+    let mut app = files_app();
+    app.set_changed(vec![PathBuf::from("src/lib.rs")]);
+    // 41 lines of 30 bytes and one of 4 bytes: 42 lines, 1,234 bytes.
+    let text = format!("{}abc\n", format!("{}\n", "x".repeat(29)).repeat(41));
+    assert_eq!(text.len(), 1234);
+    app.open_file(loaded("src/lib.rs", &text));
+    let screen = render(&mut app, 120, 20);
+    assert!(screen.contains("src/lib.rs · Rust · 42 lines · 1.2 KiB · changed"), "{screen}");
+    let narrow = render(&mut app, 40, 20);
+    let row = narrow.lines().find(|line| line.contains("lib.rs")).expect("header row");
+    assert!(row.starts_with("…/lib.rs · Rust"), "{narrow}");
 }

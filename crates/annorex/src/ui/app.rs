@@ -20,6 +20,7 @@ use crate::deliver::DeliveryMode;
 use crate::doc::{Doc, DocKind};
 use crate::draft::{Draft, DraftKey, Editing};
 use crate::files::{LoadedFile, Scan, Stamp};
+use crate::highlight::language_for_path;
 use crate::keys::Action;
 use crate::payload::sanitize;
 use crate::replies::{Candidate, Reply};
@@ -118,6 +119,28 @@ pub(crate) struct OpenFile {
     pub(crate) kind: DocKind,
     #[allow(dead_code, reason = "the watcher in a later task reads it")]
     pub(crate) stamp: Stamp,
+    /// The size of the file on disk in bytes.
+    pub(crate) size: u64,
+    /// The number of lines of the text.
+    pub(crate) lines: usize,
+    /// The name of the grammar of the file, for example `Rust`.
+    pub(crate) language: Option<String>,
+}
+
+impl OpenFile {
+    /// What the viewer keeps of a loaded file.
+    fn of(loaded: &LoadedFile) -> Self {
+        let first_line = loaded.text.lines().next().unwrap_or_default();
+        Self {
+            relative: loaded.relative.clone(),
+            kind: DocKind::of(&loaded.relative),
+            stamp: loaded.stamp,
+            size: loaded.size,
+            lines: loaded.text.lines().count(),
+            language: language_for_path(&loaded.relative, first_line)
+                .map(|language| language.name().to_owned()),
+        }
+    }
 }
 
 /// A question that waits for a key.
@@ -491,10 +514,7 @@ impl App {
             self.notify(Level::Warning, "Too many open files. Close one with W.");
             return Effect::None;
         }
-        self.files.insert(
-            id.clone(),
-            OpenFile { kind: DocKind::of(&loaded.relative), relative: loaded.relative, stamp: loaded.stamp },
-        );
+        self.files.insert(id.clone(), OpenFile::of(&loaded));
         self.replies.push(Reply { id, text: loaded.text, at: None });
         self.screen = Screen::Viewer;
         // A file on the screen is the work now: the choice of a session waits in the reply list.
@@ -786,10 +806,10 @@ impl App {
         let Some(reply) = self.replies.get_mut(position) else { return };
         let old = sanitize(&reply.text);
         let new = sanitize(&loaded.text);
-        reply.text = loaded.text;
         if let Some(file) = self.files.get_mut(id) {
-            file.stamp = loaded.stamp;
+            *file = OpenFile::of(&loaded);
         }
+        reply.text = loaded.text;
         self.changes.remove(id);
         let changed = if old == new { Vec::new() } else { vec![(id.to_owned(), old, new)] };
         let selected = self.selection_before();
