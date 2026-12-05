@@ -2097,3 +2097,10 @@ fn empty_file_has_notice() {
     assert!(screen.contains("Empty file"), "{screen}");
     assert!(screen.contains("empty.txt · 0 lines · 0 B"), "{screen}");
 }
+
+#[test]
+fn snapshot_binary_placeholder_80x24() {
+    let (_dir, mut app) = real_app("bin.dat", "abc\0def");
+    press(&mut app, "j");
+    insta::assert_snapshot!(render(&mut app, 80, 24));
+}

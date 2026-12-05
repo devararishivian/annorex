@@ -691,12 +691,16 @@ fn position_text(app: &App) -> String {
     }
 }
 
-/// The status on the left of the footer: the focused block or the line of the cursor, and the
-/// number of notes of the document.
+/// The status on the left of the footer: the focused block, the line of the cursor, or the kind of a
+/// binary or empty file, and the number of notes of the document.
 fn doc_status(app: &App) -> String {
     // The block and the line belong to the document: the tree and the rail show only the notes.
+    let notice = app.shown_id().and_then(|id| app.files.get(id)).and_then(|file| file.notice);
     let place = match app.mode {
         _ if app.focus != Focus::Doc => String::new(),
+        // A binary or empty file has no blocks and no lines: the footer names its kind.
+        _ if notice == Some(FileNotice::Binary) => "binary file".to_owned(),
+        _ if notice == Some(FileNotice::Empty) => "empty file".to_owned(),
         Mode::Block(index) => match app.doc.blocks.len() {
             0 => "block 0/0".to_owned(),
             count => format!("block {}/{count}", index.min(count - 1) + 1),
@@ -718,15 +722,20 @@ fn doc_status(app: &App) -> String {
     if place.is_empty() { notes } else { format!("{place} · {notes}") }
 }
 
-/// A size in binary units: `7 B`, `1.2 KiB`, `1.0 MiB`.
+/// A size in binary units: `7 B`, `1.2 KiB`, `1.0 MiB`, `2.5 GiB`. A value that rounds to 1024 moves to
+/// the next unit, so `1024.0 KiB` never shows.
 fn size_text(bytes: u64) -> String {
-    const KIB: u64 = 1024;
-    const MIB: u64 = 1024 * KIB;
-    match bytes {
-        0..KIB => format!("{bytes} B"),
-        KIB..MIB => format!("{:.1} KiB", bytes as f64 / KIB as f64),
-        _ => format!("{:.1} MiB", bytes as f64 / MIB as f64),
+    if bytes < 1024 {
+        return format!("{bytes} B");
     }
+    let mut value = bytes as f64;
+    for unit in ["KiB", "MiB"] {
+        value /= 1024.0;
+        if (value * 10.0).round() < 10240.0 {
+            return format!("{value:.1} {unit}");
+        }
+    }
+    format!("{:.1} GiB", value / 1024.0)
 }
 
 /// `path` in at most `room` columns. A cut drops whole folders at the start and puts `…/` there. The
@@ -847,20 +856,23 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect) -
         }
         _ => body,
     };
-    // A large file says under the header that it shows only its first lines.
-    let head = shown_file.filter(|file| matches!(file.notice, Some(FileNotice::Head { .. })));
-    let doc_area = match head.and_then(|file| notice_text(app, file)) {
-        Some(text) if doc_area.height > 1 => {
+    // A large file says under the header that it shows only its first lines. A binary or empty file
+    // has no text: a placeholder takes its place.
+    let mut placeholder = None;
+    let doc_area = match shown_file.and_then(|file| Some((file.notice?, notice_text(app, file)?))) {
+        Some((FileNotice::Head { .. }, text)) if doc_area.height > 1 => {
             frame.render_widget(
                 Paragraph::new(fit(&text, doc_area.width)).style(DIM),
                 Rect { height: 1, ..doc_area },
             );
             Rect { y: doc_area.y + 1, height: doc_area.height - 1, ..doc_area }
         }
+        Some((FileNotice::Binary | FileNotice::Empty, text)) => {
+            placeholder = Some(text);
+            doc_area
+        }
         _ => doc_area,
     };
-    // A binary or empty file has no text: a placeholder takes its place.
-    let placeholder = shown_file.filter(|_| head.is_none()).and_then(|file| notice_text(app, file));
     let doc_area = match app.banner() {
         Some(text) if doc_area.height > 1 => {
             let row = Rect { height: 1, ..doc_area };
@@ -2463,6 +2475,13 @@ mod tests {
             let narrow = text(&file, Some("Rust"), true, 40);
             assert!(narrow.starts_with("…/lib.rs · Rust · "), "{narrow}");
             assert!(narrow.chars().count() <= 40, "{narrow}");
+            let long = open_file(&format!("{}.rs", "n".repeat(60)), 1, 7);
+            let cut = text(&long, None, false, 40);
+            assert!(
+                cut.starts_with("nnnn") && cut.ends_with('…'),
+                "a name with no folder is cut at the end: {cut}"
+            );
+            assert_eq!(cut.chars().count(), 40, "{cut}");
             let deep = open_file("crates/annorex/src/ui/draw.rs", 1, 7);
             assert_eq!(text(&deep, None, false, 40), "…/annorex/src/ui/draw.rs · 1 line · 7 B");
         }
@@ -2473,8 +2492,13 @@ mod tests {
             assert_eq!(size_text(7), "7 B");
             assert_eq!(size_text(1023), "1023 B");
             assert_eq!(size_text(1234), "1.2 KiB");
+            assert_eq!(size_text(1024), "1.0 KiB");
+            assert_eq!(size_text(1_048_524), "1023.9 KiB");
+            assert_eq!(size_text(1_048_525), "1.0 MiB", "1023.95 KiB rounds up to the next unit");
             assert_eq!(size_text(1024 * 1024 + 10), "1.0 MiB");
-            assert_eq!(size_text(5 * 1024 * 1024 * 1024), "5120.0 MiB");
+            assert_eq!(size_text(1024 * 1024 * 1024 - 1), "1.0 GiB");
+            assert_eq!(size_text(5 * 1024 * 1024 * 1024), "5.0 GiB");
+            assert_eq!(size_text(5000 * 1024 * 1024 * 1024), "5000.0 GiB");
         }
     }
 }

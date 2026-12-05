@@ -199,16 +199,33 @@ pub fn load(root: &Path, relative: &Path) -> Result<LoadedFile, FileError> {
         notice = Some(FileNotice::Binary);
     } else if head {
         bytes.truncate(FILE_LIMIT as usize);
-        // Cut after the last full line. A file with no line end in the first bytes keeps them all.
-        if let Some(end) = bytes.iter().rposition(|&byte| byte == b'\n') {
-            bytes.truncate(end + 1);
-        }
+        // Cut after the last full line. A file with no line end in the first bytes keeps all its full
+        // characters.
+        let end =
+            bytes.iter().rposition(|&byte| byte == b'\n').map_or_else(|| whole_chars(&bytes), |end| end + 1);
+        bytes.truncate(end);
     }
     let text = sanitize(&String::from_utf8_lossy(&bytes));
     if notice.is_none() && head {
         notice = Some(FileNotice::Head { shown_lines: text.lines().count() });
     }
     Ok(LoadedFile { relative, text, stamp, size, notice })
+}
+
+/// The length of `bytes` without a UTF-8 character that the end cuts in two.
+fn whole_chars(bytes: &[u8]) -> usize {
+    // The last byte that is not a continuation byte (`10xxxxxx`) starts the last character.
+    let Some(start) = bytes.iter().rposition(|&byte| byte & 0b1100_0000 != 0b1000_0000) else {
+        return bytes.len();
+    };
+    let lead = bytes.get(start).copied().unwrap_or_default();
+    let length = match lead.leading_ones() {
+        2 => 2,
+        3 => 3,
+        4 => 4,
+        _ => 1,
+    };
+    if start + length > bytes.len() { start } else { bytes.len() }
 }
 
 /// The stamp of a file now. `None` when the file is gone or cannot be read.
@@ -393,6 +410,20 @@ mod tests {
         let loaded = load(dir.path(), Path::new("one.txt")).expect("load");
         assert_eq!(loaded.notice, Some(FileNotice::Head { shown_lines: 1 }));
         assert_eq!(loaded.text.len(), limit);
+    }
+
+    #[test]
+    fn large_file_without_a_line_end_cuts_between_characters() {
+        let dir = tempfile::tempdir().expect("dir");
+        let limit = usize::try_from(FILE_LIMIT).expect("limit");
+        // The limit falls between the two bytes of the first `é`.
+        let content = format!("{}{}", "a".repeat(limit - 1), "é".repeat(4));
+        std::fs::write(dir.path().join("wide.txt"), content).expect("write");
+        let loaded = load(dir.path(), Path::new("wide.txt")).expect("load");
+        assert_eq!(loaded.text, "a".repeat(limit - 1), "no replacement character at the end");
+        assert_eq!(whole_chars("aé".as_bytes()), 3);
+        assert_eq!(whole_chars(&"a€".as_bytes()[..3]), 1);
+        assert_eq!(whole_chars(&[0x41, 0xff]), 2, "a byte that is not UTF-8 stays");
     }
 
     #[test]
