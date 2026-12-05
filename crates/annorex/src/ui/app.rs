@@ -197,6 +197,16 @@ const MOVED_TEXT: &str = "The text under your note is gone after the new read, s
 /// The toast message when the whole-file key finds no file on the screen.
 const FILE_NOTES_ONLY: &str = "whole-file notes are for files";
 
+/// Where the user was in a reply when the reply list opened: the cursor, the scroll, the mode, and the
+/// selection. `esc` in the list puts them back after a preview.
+#[derive(Debug, Clone, Copy)]
+struct ViewPlace {
+    cursor: usize,
+    top: usize,
+    mode: Mode,
+    selection: Option<Selection>,
+}
+
 /// The state of the viewer.
 #[derive(Debug)]
 #[allow(clippy::struct_excessive_bools, reason = "independent flags of the viewer state")]
@@ -229,6 +239,8 @@ pub struct App {
     pub(crate) start_box: bool,
     /// The reply that showed when the reply list opened. `esc` restores it.
     reply_at_open: Option<String>,
+    /// The place in that reply.
+    place_at_open: Option<ViewPlace>,
     /// What the last frame showed beside the document. The keys `tab`, `T`, and `a` use it.
     pub(crate) docked: Docked,
     /// The cursor of the reply list.
@@ -351,6 +363,7 @@ impl App {
             boxed: None,
             start_box: false,
             reply_at_open: None,
+            place_at_open: None,
             docked: Docked::default(),
             panel_index: 0,
             picker_index: 0,
@@ -1595,6 +1608,12 @@ impl App {
             BoxView::Replies => {
                 self.panel_index = self.selected;
                 self.reply_at_open = self.replies.get(self.selected).map(|reply| reply.id.clone());
+                self.place_at_open = Some(ViewPlace {
+                    cursor: self.cursor,
+                    top: self.top,
+                    mode: self.mode,
+                    selection: self.selection,
+                });
             }
             BoxView::Finder => self.finder = Finder::new(self.tree.file_paths()),
         }
@@ -1609,6 +1628,7 @@ impl App {
     fn close_box_only(&mut self) {
         self.boxed = None;
         self.start_box = false;
+        self.place_at_open = None;
         self.restore_parked();
     }
 
@@ -1839,8 +1859,26 @@ impl App {
             if let Some(index) = index.filter(|&index| index != self.selected) {
                 self.show_reply(index);
             }
+            self.restore_place(index);
         }
         self.close_box();
+    }
+
+    /// Put the place from the open of the reply list back, when the reply `index` is on the screen
+    /// and its text still fits the place.
+    fn restore_place(&mut self, index: Option<usize>) {
+        let place = self.place_at_open.take();
+        let (Some(place), Some(index)) = (place, index) else { return };
+        let fits = self.selected == index
+            && place.cursor <= self.doc.source.len()
+            && place.top < self.doc.lines.len().max(1)
+            && place.selection.is_none_or(|selection| match selection {
+                Selection::Chars { anchor } | Selection::Lines { anchor } => anchor <= self.doc.source.len(),
+            });
+        if fits {
+            (self.cursor, self.top, self.mode, self.selection) =
+                (place.cursor, place.top, place.mode, place.selection);
+        }
     }
 
     /// The id of the annotation under the cursor of the annotation list.

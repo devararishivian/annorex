@@ -308,6 +308,22 @@ fn esc_in_the_reply_list_restores_the_reply_from_the_open() {
 }
 
 #[test]
+fn preview_esc_restores_cursor_and_scroll() {
+    let mut app = viewer();
+    press(&mut app, "jjjjjjjjV");
+    let before = render(&mut app, 100, 14);
+    let (cursor, line) = (app.cursor(), app.cursor_line());
+    assert!(line > 0, "the cursor moved");
+    press(&mut app, "pjj");
+    assert_eq!(app.reply_position(), (2, 3));
+    render(&mut app, 100, 14);
+    press(&mut app, "\u{1b}");
+    assert_eq!(app.reply_position(), (0, 3));
+    assert_eq!((app.cursor(), app.cursor_line()), (cursor, line));
+    assert_eq!(render(&mut app, 100, 14), before, "the scroll offset and the selection are the same");
+}
+
+#[test]
 fn header_shows_blocked_kind() {
     let mut app = viewer();
     app.set_state(AgentState {
