@@ -99,30 +99,33 @@ delete these lines and run `rex config reload`. The guide gives more install opt
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-flow-1-reply.png" alt="Claude Code shows a reply with lists, inline math, a table, a code example, and two open questions" width="100%">
-<br><sub>1. The reply</sub>
+<img src="docs/assets/annorex-shot-1-reply.png" alt="Annorex shows a reply of Claude Code with headings, a table, a Rust code block with its language label and syntax colors, and a warning alert. A part of the alert is selected, and the action bar above it shows the four note types" width="100%">
+<br><sub>Read the reply as rich Markdown and select any text</sub>
 </td>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-flow-2-select.png" alt="Annorex shows the inline math as text with a selection on it, a code block with its language label and syntax colors, and the action bar with the four note types" width="100%">
-<br><sub>2. Select the text</sub>
+<img src="docs/assets/annorex-shot-2-notes.png" alt="Annorex shows a reply with four notes: a comment, a replace with the new text, a remove on two code lines, and looks good on the warning alert. The note cards are in the right margin, and the note box is open below the alert" width="100%">
+<br><sub>Write precise notes in place</sub>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-flow-3-comment.png" alt="Annorex shows the note box on the last block, with a comment in it, and the cards of the other notes in the right margin" width="100%">
-<br><sub>3. Write a comment</sub>
+<img src="docs/assets/annorex-shot-3-files.png" alt="Annorex shows the file tree with the legend box and the files that the agent changed, and src/lib.rs with syntax colors. The header row gives the path, language, lines, size, and changed. A comment card is on line 17" width="100%">
+<br><sub>Review the files that the agent changed</sub>
 </td>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-flow-4-files.png" alt="Annorex shows the file tree with the files that the agent changed, a source file with syntax colors and a header row with path, language, lines, and size, and a comment on a line" width="100%">
-<br><sub>4. Note on a file</sub>
+<img src="docs/assets/annorex-shot-4-markdown-file.png" alt="Annorex shows PLAN.md, a file that the agent wrote, as Markdown: headings, a numbered list, a table, a bash code block, and a note alert. A comment card is on an open point" width="100%">
+<br><sub>Read plans and docs as Markdown</sub>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-flow-5-sent.png" alt="Claude Code shows the message from Annorex: five notes on the reply and one note on src/lib.rs, each with the text that it quotes" width="100%">
-<br><sub>5. Send the notes</sub>
+<img src="docs/assets/annorex-shot-5-sent.png" alt="Claude Code shows the message from Annorex: notes on the last reply, on an earlier reply, on PLAN.md, and on src/lib.rs, each with the text that it quotes. The agent starts to work" width="100%">
+<br><sub>Send all notes to the agent in one message</sub>
 </td>
-<td width="50%"></td>
+<td width="50%" valign="top">
+<img src="docs/assets/annorex-shot-6-replies.png" alt="Annorex shows the list of documents over the viewer: three replies of the session and two open files. A dot marks each document with unsent notes, and each file shows its number of notes" width="100%">
+<br><sub>Review earlier replies and keep the notes of each one</sub>
+</td>
 </tr>
 </table>
 
