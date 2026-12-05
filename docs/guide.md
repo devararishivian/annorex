@@ -341,6 +341,8 @@ and an open note box close it too.
 | `?`           | Open the help screen                                             |
 | `q`, `ctrl+c` | Close the viewer                                                 |
 
+`{`, `}`, and `enter` in the list of headings put the cursor on the heading in text mode, as `n` and `N` do.
+
 In the list of notes and on a card, `j` and `k` move between notes, and `enter` goes to the note. `e` and `x` edit
 and remove the note. `esc` returns to the document. In the list of replies, the document shows the selected reply while
 you press `up` or `down`. `enter` keeps it. `esc` and `p` show the reply again that was on the screen when you opened
@@ -429,7 +431,7 @@ bar in the note color shows in the left margin of each row under a note. The cya
 instead.
 
 Annorex shows code in color. A fenced code block in a Markdown document, and a whole source file, use the grammar of
-the language. The colors are the 16 terminal colors, so they follow the palette of your terminal. A code block has a dim
+the language. The colors are terminal palette colors, so they follow the palette of your terminal. A code block has a dim
 row above it with the name of its language. Annorex shows no colors for a file of more than 512 KiB or a file with a
 line of more than 4000 bytes. The header of the file then says `no colors: large file` or `no colors: long line`.
 
