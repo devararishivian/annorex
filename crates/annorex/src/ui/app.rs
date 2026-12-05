@@ -19,7 +19,7 @@ use crate::config::Config;
 use crate::deliver::DeliveryMode;
 use crate::doc::{Doc, DocKind};
 use crate::draft::{Draft, DraftKey, Editing};
-use crate::files::{LoadedFile, Scan, Stamp};
+use crate::files::{FileNotice, LoadedFile, Scan, Stamp};
 use crate::highlight::language_for_path;
 use crate::keys::Action;
 use crate::payload::sanitize;
@@ -125,6 +125,8 @@ pub(crate) struct OpenFile {
     pub(crate) lines: usize,
     /// The name of the grammar of the file, for example `Rust`.
     pub(crate) language: Option<String>,
+    /// Why the viewer shows the file in part or not at all.
+    pub(crate) notice: Option<FileNotice>,
 }
 
 impl OpenFile {
@@ -137,8 +139,11 @@ impl OpenFile {
             stamp: loaded.stamp,
             size: loaded.size,
             lines: loaded.text.lines().count(),
-            language: language_for_path(&loaded.relative, first_line)
+            language: (loaded.notice != Some(FileNotice::Binary))
+                .then(|| language_for_path(&loaded.relative, first_line))
+                .flatten()
                 .map(|language| language.name().to_owned()),
+            notice: loaded.notice,
         }
     }
 }

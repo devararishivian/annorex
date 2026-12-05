@@ -656,7 +656,8 @@ A path can name a directory. Then the tree opens there. If an Annorex is already
 `annorex rex open files` only moves the focus to it and does not open the paths. Open them in that viewer with
 `ctrl+p` or `T`.
 
-Limits: Annorex does not open a file larger than 1 MiB or a file with a NUL byte in its first 8192 bytes. The tree
+Limits: Annorex shows the first 1 MiB of a larger file, cut after the last full line. A file with a NUL byte in its
+first 8192 bytes is binary: Annorex shows a placeholder with its size, and `F` adds a note on the whole file. The tree
 shows 20,000 entries at most and says so when there are more. It reads the folders level by level from the root, so
 the deepest entries are the first to go. If you open more than 50 files, Annorex asks you to close one first.
 

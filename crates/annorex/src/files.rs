@@ -12,7 +12,7 @@ use crate::payload::sanitize;
 
 /// The most entries that the tree shows.
 pub const TREE_LIMIT: usize = 20_000;
-/// The largest file that Annorex opens, in bytes.
+/// The most bytes of a file that Annorex reads. A larger file shows its first lines.
 pub const FILE_LIMIT: u64 = 1024 * 1024;
 /// A file with a NUL byte in this many first bytes counts as binary.
 const BINARY_CHECK: usize = 8192;
@@ -39,15 +39,29 @@ pub struct Stamp {
     pub modified: Option<SystemTime>,
 }
 
+/// Why the viewer shows a file in part or not at all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileNotice {
+    /// The file has a NUL byte, so the viewer shows no text.
+    Binary,
+    /// The file has no bytes.
+    Empty,
+    /// The file is larger than [`FILE_LIMIT`]. The text has only its first lines.
+    Head { shown_lines: usize },
+}
+
 /// A file that the viewer can show.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadedFile {
     pub relative: PathBuf,
-    /// The content after `payload::sanitize`: LF line ends and no control characters.
+    /// The content after `payload::sanitize`: LF line ends and no control characters. It is empty for
+    /// a binary file.
     pub text: String,
     pub stamp: Stamp,
     /// The size of the file on disk in bytes.
     pub size: u64,
+    /// Why the text is not the whole file, or `None` when it is.
+    pub notice: Option<FileNotice>,
 }
 
 /// Why a file cannot be opened. The messages say what Annorex tried.
@@ -55,10 +69,6 @@ pub struct LoadedFile {
 pub enum FileError {
     #[error("{} is outside the work directory, so Annorex does not open it", .0.display())]
     Outside(PathBuf),
-    #[error("{} is a binary file, so Annorex does not show it", .0.display())]
-    Binary(PathBuf),
-    #[error("{} has {size} bytes; Annorex opens files up to {FILE_LIMIT} bytes", path.display())]
-    TooLarge { path: PathBuf, size: u64 },
     #[error("{} does not exist", .0.display())]
     NotFound(PathBuf),
     #[error("{} is not a regular file", .0.display())]
@@ -163,6 +173,8 @@ pub fn resolve(root: &Path, input: &Path) -> Result<PathBuf, FileError> {
 }
 
 /// Read one file. `relative` must be inside `root` (see [`resolve`]); `load` checks again.
+///
+/// A binary file gives no text. A file larger than [`FILE_LIMIT`] gives its first full lines.
 pub fn load(root: &Path, relative: &Path) -> Result<LoadedFile, FileError> {
     let relative = resolve(root, relative)?;
     let path = root.join(&relative);
@@ -171,26 +183,32 @@ pub fn load(root: &Path, relative: &Path) -> Result<LoadedFile, FileError> {
     if !metadata.is_file() {
         return Err(FileError::NotAFile(relative));
     }
-    if metadata.len() > FILE_LIMIT {
-        return Err(FileError::TooLarge { path: relative, size: metadata.len() });
-    }
     let mut bytes = Vec::new();
     std::fs::File::open(&path)
         .and_then(|file| file.take(FILE_LIMIT + 1).read_to_end(&mut bytes))
         .map_err(io)?;
-    if bytes.len() as u64 > FILE_LIMIT {
-        return Err(FileError::TooLarge { path: relative, size: bytes.len() as u64 });
-    }
-    if bytes.iter().take(BINARY_CHECK).any(|&byte| byte == 0) {
-        return Err(FileError::Binary(relative));
+    // The file can grow after the metadata call: the size is the larger of the two.
+    let size = metadata.len().max(bytes.len() as u64);
+    let stamp = Stamp { size: metadata.len(), modified: metadata.modified().ok() };
+    let head = bytes.len() as u64 > FILE_LIMIT;
+    let mut notice = None;
+    if bytes.is_empty() {
+        notice = Some(FileNotice::Empty);
+    } else if bytes.iter().take(BINARY_CHECK).any(|&byte| byte == 0) {
+        bytes.clear();
+        notice = Some(FileNotice::Binary);
+    } else if head {
+        bytes.truncate(FILE_LIMIT as usize);
+        // Cut after the last full line. A file with no line end in the first bytes keeps them all.
+        if let Some(end) = bytes.iter().rposition(|&byte| byte == b'\n') {
+            bytes.truncate(end + 1);
+        }
     }
     let text = sanitize(&String::from_utf8_lossy(&bytes));
-    Ok(LoadedFile {
-        relative,
-        text,
-        stamp: Stamp { size: metadata.len(), modified: metadata.modified().ok() },
-        size: metadata.len(),
-    })
+    if notice.is_none() && head {
+        notice = Some(FileNotice::Head { shown_lines: text.lines().count() });
+    }
+    Ok(LoadedFile { relative, text, stamp, size, notice })
 }
 
 /// The stamp of a file now. `None` when the file is gone or cannot be read.
@@ -336,21 +354,63 @@ mod tests {
     }
 
     #[test]
-    fn binary_and_large_files_are_refused() {
+    fn binary_file_loads_with_notice() {
+        let dir = tempfile::tempdir().expect("dir");
+        std::fs::write(dir.path().join("bin.dat"), b"abc\0def").expect("write");
+        let loaded = load(dir.path(), Path::new("bin.dat")).expect("load");
+        assert_eq!(loaded.notice, Some(FileNotice::Binary));
+        assert_eq!(loaded.text, "");
+        assert_eq!(loaded.size, 7);
+    }
+
+    #[test]
+    fn large_file_shows_head() {
         let dir = tempfile::tempdir().expect("dir");
         let root = dir.path();
-        std::fs::write(root.join("bin.dat"), b"abc\0def").expect("write");
-        std::fs::write(root.join("big.txt"), vec![b'a'; usize::try_from(FILE_LIMIT).expect("limit") + 1])
-            .expect("write");
-        std::fs::write(root.join("edge.txt"), vec![b'a'; usize::try_from(FILE_LIMIT).expect("limit")])
-            .expect("write");
+        let limit = usize::try_from(FILE_LIMIT).expect("limit");
+        let line = format!("{}\n", "a".repeat(99));
+        let mut content = line.repeat(limit / 100 + 1);
+        content.truncate(limit + 10);
+        std::fs::write(root.join("big.txt"), &content).expect("write");
+        let loaded = load(root, Path::new("big.txt")).expect("load");
+        let shown_lines = limit / 100;
+        assert_eq!(loaded.notice, Some(FileNotice::Head { shown_lines }));
+        assert_eq!(loaded.text.len(), shown_lines * 100, "only full lines");
+        assert_eq!(loaded.text.lines().count(), shown_lines);
+        assert_eq!(loaded.size, FILE_LIMIT + 10);
+        std::fs::write(root.join("edge.txt"), vec![b'a'; limit]).expect("write");
+        let edge = load(root, Path::new("edge.txt")).expect("load");
+        assert_eq!(edge.notice, None, "exactly the limit shows the whole file");
         std::fs::create_dir(root.join("folder")).expect("dir");
-        assert!(matches!(load(root, Path::new("bin.dat")), Err(FileError::Binary(_))));
-        assert!(matches!(load(root, Path::new("big.txt")), Err(FileError::TooLarge { .. })));
-        assert!(load(root, Path::new("edge.txt")).is_ok(), "exactly the limit is fine");
         assert!(matches!(load(root, Path::new("folder")), Err(FileError::NotAFile(_))));
-        let message = load(root, Path::new("bin.dat")).expect_err("binary").to_string();
-        assert!(message.contains("bin.dat") && message.contains("binary"), "{message}");
+    }
+
+    #[test]
+    fn large_file_without_a_line_end_shows_the_first_bytes() {
+        let dir = tempfile::tempdir().expect("dir");
+        let limit = usize::try_from(FILE_LIMIT).expect("limit");
+        std::fs::write(dir.path().join("one.txt"), vec![b'a'; limit + 1]).expect("write");
+        let loaded = load(dir.path(), Path::new("one.txt")).expect("load");
+        assert_eq!(loaded.notice, Some(FileNotice::Head { shown_lines: 1 }));
+        assert_eq!(loaded.text.len(), limit);
+    }
+
+    #[test]
+    fn empty_file_has_notice() {
+        let dir = tempfile::tempdir().expect("dir");
+        write(dir.path(), "empty.txt", "");
+        let loaded = load(dir.path(), Path::new("empty.txt")).expect("load");
+        assert_eq!(loaded.notice, Some(FileNotice::Empty));
+        assert_eq!((loaded.text.as_str(), loaded.size), ("", 0));
+    }
+
+    #[test]
+    fn invalid_utf8_without_nul_is_text() {
+        let dir = tempfile::tempdir().expect("dir");
+        std::fs::write(dir.path().join("latin.txt"), [0xff, 0x41]).expect("write");
+        let loaded = load(dir.path(), Path::new("latin.txt")).expect("load");
+        assert_eq!(loaded.notice, None);
+        assert_eq!(loaded.text, "\u{fffd}A");
     }
 
     #[test]

@@ -414,6 +414,7 @@ fn plain_files_keep_line_numbers_and_the_bar_is_at_column_zero() {
         text: "fn a() {}\n\nfn b() {}\n".to_owned(),
         stamp: annorex::files::Stamp { size: 22, modified: None },
         size: 22,
+        notice: None,
     });
     // A new document starts without a focus.
     press(&mut app, "j");
@@ -866,6 +867,7 @@ fn the_strip_in_a_plain_file_hides_the_line_number_of_its_row() {
         text: "one\ntwo\nthree\n".to_owned(),
         stamp: annorex::files::Stamp { size: 14, modified: None },
         size: 14,
+        notice: None,
     });
     press(&mut app, "j\njjvlv");
     let screen = render(&mut app, 80, 24);

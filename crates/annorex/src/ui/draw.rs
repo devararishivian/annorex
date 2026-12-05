@@ -24,7 +24,7 @@ use super::theme::{BOLD, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED, WARN, al
 use super::toast;
 use crate::agent::Agent;
 use crate::doc::{Doc, DocKind, DocSpan, SpanStyle};
-use crate::files::TREE_LIMIT;
+use crate::files::{FileNotice, TREE_LIMIT};
 use crate::keys::Action;
 use crate::layout::{Layout, RAIL_WIDTH, SINGLE_BELOW_HEIGHT, compute};
 use crate::replies::Candidate;
@@ -759,7 +759,10 @@ fn file_header(file: &OpenFile, language: Option<&str>, changed: bool, width: u1
     };
     let mut parts: Vec<(String, Style)> = Vec::new();
     parts.extend(language.map(|language| (language.to_owned(), DIM)));
-    parts.push((lines, DIM));
+    // A binary file has no lines to count.
+    if file.notice != Some(FileNotice::Binary) {
+        parts.push((lines, DIM));
+    }
     parts.push((size_text(file.size), DIM));
     if changed {
         parts.push(("changed".to_owned(), Style::new().fg(WARN)));
@@ -844,6 +847,20 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect) -
         }
         _ => body,
     };
+    // A large file says under the header that it shows only its first lines.
+    let head = shown_file.filter(|file| matches!(file.notice, Some(FileNotice::Head { .. })));
+    let doc_area = match head.and_then(|file| notice_text(app, file)) {
+        Some(text) if doc_area.height > 1 => {
+            frame.render_widget(
+                Paragraph::new(fit(&text, doc_area.width)).style(DIM),
+                Rect { height: 1, ..doc_area },
+            );
+            Rect { y: doc_area.y + 1, height: doc_area.height - 1, ..doc_area }
+        }
+        _ => doc_area,
+    };
+    // A binary or empty file has no text: a placeholder takes its place.
+    let placeholder = shown_file.filter(|_| head.is_none()).and_then(|file| notice_text(app, file));
     let doc_area = match app.banner() {
         Some(text) if doc_area.height > 1 => {
             let row = Rect { height: 1, ..doc_area };
@@ -876,6 +893,9 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect) -
     draw_doc(frame, app, doc_area, fill_width);
     if app.shown_id().is_none() && app.has_root() {
         draw_no_document(frame, app, doc_area);
+    }
+    if let Some(text) = placeholder {
+        draw_placeholder(frame, doc_area, &text);
     }
     let (margin, gutter, text_width) = margin_and_gutter(&app.doc, doc_area);
     let text_area = Rect::new(doc_area.x + margin + gutter, doc_area.y, text_width, doc_area.height);
@@ -965,16 +985,34 @@ fn footer_left(app: &App, tree_shown: bool, screen: Rect) -> Option<(String, Sty
 
 /// The empty state of the files view while no document is on the screen.
 fn draw_no_document(frame: &mut Frame, app: &App, area: Rect) {
-    if area.height == 0 {
-        return;
-    }
     let keys = &app.config.keys;
     let text =
         format!("Open a file from the tree ({}), or find one ({}).", "enter", keys.label(Action::FindFile));
+    draw_placeholder(frame, area, &text);
+}
+
+/// One dim row of text in the middle of `area`.
+fn draw_placeholder(frame: &mut Frame, area: Rect, text: &str) {
+    if area.height == 0 {
+        return;
+    }
     let row = Rect::new(area.x, area.y + area.height / 2, area.width, 1);
-    let style = DIM;
-    frame
-        .render_widget(Paragraph::new(fit(&text, area.width)).style(style).alignment(Alignment::Center), row);
+    frame.render_widget(Paragraph::new(fit(text, area.width)).style(DIM).alignment(Alignment::Center), row);
+}
+
+/// The text of the notice of an open file: why the viewer shows it in part or not at all.
+fn notice_text(app: &App, file: &OpenFile) -> Option<String> {
+    Some(match file.notice? {
+        FileNotice::Binary => format!(
+            "Binary file · {}. Press {} for a note on the whole file.",
+            size_text(file.size),
+            app.config.keys.label(Action::FileNote)
+        ),
+        FileNotice::Empty => "Empty file".to_owned(),
+        FileNotice::Head { shown_lines } => {
+            format!("Shows lines 1 to {} of a {} file.", thousands(shown_lines), size_text(file.size))
+        }
+    })
 }
 
 /// Draw the document in `area`. The focus background fills `fill_width` columns from the left of `area`.
@@ -2293,6 +2331,7 @@ mod tests {
             text: "one\ntwo\nthree\n".to_owned(),
             stamp: crate::files::Stamp { size: 14, modified: None },
             size: 14,
+            notice: None,
         });
         app.handle_key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE));
         app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
@@ -2324,6 +2363,7 @@ mod tests {
             text: "one\ntwo\nthree\nfour\n".to_owned(),
             stamp: crate::files::Stamp { size: 19, modified: None },
             size: 19,
+            notice: None,
         });
         let mut terminal = Terminal::new(TestBackend::new(80, 24)).expect("terminal");
         for c in "jcnote\n".chars() {
@@ -2400,6 +2440,7 @@ mod tests {
                 size,
                 lines,
                 language: None,
+                notice: None,
             }
         }
 

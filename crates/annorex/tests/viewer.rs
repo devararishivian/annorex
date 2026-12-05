@@ -829,6 +829,7 @@ fn plain_app(text: &str) -> App {
         text: text.to_owned(),
         stamp: Stamp { size: text.len() as u64, modified: None },
         size: text.len() as u64,
+        notice: None,
     });
     app
 }

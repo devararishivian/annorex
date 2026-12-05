@@ -26,6 +26,7 @@ fn loaded(relative: &str, text: &str) -> LoadedFile {
         text: text.to_owned(),
         stamp: Stamp { size: text.len() as u64, modified: None },
         size: text.len() as u64,
+        notice: None,
     }
 }
 
@@ -2052,4 +2053,47 @@ fn file_header_shows_path_language_lines_size() {
     let narrow = render(&mut app, 40, 20);
     let row = narrow.lines().find(|line| line.contains("lib.rs")).expect("header row");
     assert!(row.starts_with("…/lib.rs · Rust"), "{narrow}");
+}
+
+#[test]
+fn binary_file_loads_with_notice() {
+    let (_dir, mut app) = real_app("bin.dat", "abc\0def");
+    let screen = render(&mut app, 120, 20);
+    assert!(screen.contains("Binary file · 7 B. Press F for a note on the whole file."), "{screen}");
+    assert!(screen.contains("bin.dat · 7 B"), "the header has no line count: {screen}");
+    press(&mut app, "vcline note\n");
+    assert!(app.review().is_none_or(|review| review.annotations.is_empty()), "no line note on a binary file");
+}
+
+#[test]
+fn whole_file_note_on_binary_exports_path() {
+    let (_dir, mut app) = real_app("bin.dat", "abc\0def");
+    press(&mut app, "Fcneeds a check\n");
+    let export = app.export();
+    assert!(
+        export.contains("# Annotations on bin.dat\n\n## Annotation 1 (whole file)\nComment on: the whole file\n> needs a check\n"),
+        "{export}"
+    );
+    assert!(!export.contains("abc"), "no quote of the file: {export}");
+}
+
+#[test]
+fn large_file_shows_head() {
+    let limit = usize::try_from(annorex::files::FILE_LIMIT).expect("limit");
+    let mut content = format!("{}\n", "a".repeat(99)).repeat(limit / 100 + 1);
+    content.truncate(limit + 10);
+    let (_dir, mut app) = real_app("big.txt", &content);
+    let screen = render(&mut app, 120, 20);
+    assert!(screen.contains("Shows lines 1 to 10,485 of a 1.0 MiB file."), "{screen}");
+    assert!(screen.contains("big.txt · 10,485 lines · 1.0 MiB"), "{screen}");
+    press(&mut app, "vcnote\n");
+    assert_eq!(app.review().expect("review").annotations.len(), 1, "the shown lines take notes");
+}
+
+#[test]
+fn empty_file_has_notice() {
+    let (_dir, mut app) = real_app("empty.txt", "");
+    let screen = render(&mut app, 120, 20);
+    assert!(screen.contains("Empty file"), "{screen}");
+    assert!(screen.contains("empty.txt · 0 lines · 0 B"), "{screen}");
 }
