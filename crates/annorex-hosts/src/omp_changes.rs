@@ -22,6 +22,32 @@ pub fn parse_changed(jsonl: &str, turns: usize) -> Vec<Changed> {
 }
 
 fn events(line: &Value) -> Vec<Event> {
+    let mut events = raw_events(line);
+    for event in &mut events {
+        if let Event::Call { path, .. } = event {
+            *path = file_of_header(path).to_owned();
+        }
+    }
+    events
+}
+
+/// The file in a hashline header path such as `a.rs#AB` or `[a.rs#AB]`. The part after the last `#`
+/// goes when it is only upper case letters and digits.
+fn file_of_header(path: &str) -> &str {
+    let path = path.strip_prefix('[').and_then(|inner| inner.strip_suffix(']')).unwrap_or(path);
+    match path.rsplit_once('#') {
+        Some((file, anchor))
+            if !file.is_empty()
+                && !anchor.is_empty()
+                && anchor.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) =>
+        {
+            file
+        }
+        _ => path,
+    }
+}
+
+fn raw_events(line: &Value) -> Vec<Event> {
     let message =
         line.get("type").and_then(Value::as_str).filter(|t| *t == "message").and(line.get("message"));
     let Some(message) = message else { return Vec::new() };
@@ -103,6 +129,16 @@ mod tests {
             ),
         ];
         assert_eq!(run(&lines, 1), ["/w/b.rs", "/w/a.rs"], "newest first");
+    }
+
+    #[test]
+    fn omp_hashline_header_is_not_a_path() {
+        let lines = [
+            user(""),
+            call("1", "write", r#"{"path":"a.rs#AB","content":"x"}"#),
+            result("1", "write", false, "{}"),
+        ];
+        assert_eq!(run(&lines, 1), ["a.rs"]);
     }
 
     #[test]
