@@ -629,7 +629,7 @@ In the tree, `j` and `k` move, and `l` and `h` open and close a directory. `ente
 `/` starts a filter. In the fuzzy find, type to filter by path, move with the arrows or with `ctrl+n` and `ctrl+p`, and
 press `enter` to open the file.
 
-A box named `Legend` shows the marks of the tree. It shows when the tree area has at least 12 rows and 27 columns. In
+A box named `Legend` shows the marks of the tree. It shows when the tree area has at least 13 rows and 22 columns. In
 a file row, a `▎` at the left marks the file on the screen, and its name is cyan and bold. A `●` at the right marks a
 file with unsent notes, in a draft or in an open file. An `M` at the right edge marks a file that the agent changed.
 The name of a file that is open has the normal color. The name of a file that is not open is gray. A directory shows

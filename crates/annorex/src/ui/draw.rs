@@ -1612,12 +1612,12 @@ enum FileMark {
     Closed,
 }
 
-/// The rows of the legend box: three text rows and a border above and below.
-const LEGEND_ROWS: u16 = 5;
+/// The rows of the legend box: four text rows and a border above and below.
+const LEGEND_ROWS: u16 = 6;
 /// The least height of the tree area that has a legend.
-const LEGEND_MIN_HEIGHT: u16 = 12;
-/// The width of the longest text row of the legend, which is also the least width of the tree area.
-const LEGEND_WIDTH: u16 = 27;
+const LEGEND_MIN_HEIGHT: u16 = 13;
+/// The width of the longest text row of the legend, with its padding and borders, which is also the least width of the tree area.
+const LEGEND_WIDTH: u16 = 22;
 
 /// True when the area has room for the legend box and the tree rows below it.
 fn legend_fits(area: Rect) -> bool {
@@ -1695,14 +1695,10 @@ fn draw_legend(frame: &mut Frame, area: Rect) {
     let inner = block.inner(area);
     frame.render_widget(block, area);
     let lines = vec![
-        Line::from(vec![
-            Span::styled("▎", shown_style()),
-            Span::raw(" shown    "),
-            Span::styled("●", unsent_style()),
-            Span::raw(" unsent notes"),
-        ]),
-        Line::from(vec![Span::styled("M", changed_style()), Span::raw(" changed by the agent")]),
-        Line::from(vec![Span::styled("gray", DIM), Span::raw(": not open")]),
+        Line::from(vec![Span::raw(" "), Span::styled("▎", shown_style()), Span::raw(" shown")]),
+        Line::from(vec![Span::raw(" "), Span::styled("●", unsent_style()), Span::raw(" unsent notes")]),
+        Line::from(vec![Span::raw(" "), Span::styled("M", changed_style()), Span::raw(" changed by agent")]),
+        Line::from(vec![Span::raw(" "), Span::styled("gray", DIM), Span::raw(": not open")]),
     ];
     frame.render_widget(Paragraph::new(lines), inner);
 }

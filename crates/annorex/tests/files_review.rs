@@ -2301,7 +2301,7 @@ fn the_legend_shows_at_normal_height_and_hides_when_short() {
     let (_dir, mut app) = tree_app(&Config::default());
     press(&mut app, "T");
     let screen = render(&mut app, 120, 30);
-    for text in ["Legend", "▎ shown    ● unsent notes", "M changed by the agent", "gray: not open"] {
+    for text in ["Legend", "▎ shown", "● unsent notes", "M changed by agent", "gray: not open"] {
         assert!(screen.contains(text), "{text}:\n{screen}");
     }
     let short = render(&mut app, 120, 11);

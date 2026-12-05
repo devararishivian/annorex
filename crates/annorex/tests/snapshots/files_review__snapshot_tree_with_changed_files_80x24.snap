@@ -1,21 +1,20 @@
 ---
 source: crates/annorex/tests/files_review.rs
-assertion_line: 931
 expression: "render(&mut app, 80, 24)"
 ---
 Annorex · files · Claude Code (idle) · no file open                   [ Send ▸ ]
 ┌ Tree ────────────────────────────────────────────────────────────────────────┐
 │┌ Legend ────────────────────────────────────────────────────────────────────┐│
-││▎ shown    ● unsent notes                                                   ││
-││M changed by the agent                                                      ││
-││gray: not open                                                              ││
+││ ▎ shown                                                                    ││
+││ ● unsent notes                                                             ││
+││ M changed by agent                                                         ││
+││ gray: not open                                                             ││
 │└────────────────────────────────────────────────────────────────────────────┘│
 │changed by the agent: 2                                                       │
 │     src/main.rs                                                             M│
 │     README.md                                                               M│
 │   ▸ src/                                                                     │
 │     README.md                                                               M│
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │
