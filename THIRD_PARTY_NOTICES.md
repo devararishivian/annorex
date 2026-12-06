@@ -15,7 +15,7 @@ and the licenses of their grammars and themes.
   folders, the hidden toggle, and the hanging indent. These parts come from the later commit
   `e537abdefa7f404c62bb51f927cbe426fbdf500c`. The license did not change. The Codex reader `codex.rs` comes from
   the commit `34c238ad49a498740bdad60343df18528d68d6f6`. The Antigravity reader `antigravity.rs` comes from the commit
-  `5613c99`.
+  `5613c9956818b5c6c17be5a152c71e7385029b40`.
 - License: MIT
 - Files in Annorex that come from plannotator-tui:
     - `crates/annorex-hosts/src/lib.rs`, `claude/mod.rs`, `claude/entries.rs`, `claude/ladder.rs`,
@@ -33,7 +33,7 @@ and the licenses of their grammars and themes.
     - `crates/annorex-hosts/tests/claude.rs`, `exact_session.rs`, `ladder.rs`, `opencode.rs`, `pi.rs`, and `roots.rs`
       (from `crates/plannotator-tui-hosts/tests/`)
     - The test fixtures in `crates/annorex-hosts/tests/fixtures/` (from `crates/plannotator-tui-hosts/tests/`), except
-      `claude-code-new-records.jsonl`, `pi-new-records.jsonl`, and the folder `codex/`
+      `claude-code-new-records.jsonl`, `pi-new-records.jsonl`, and the folders `codex/` and `antigravity/`
     - The function `wrap_table` in `crates/annorex/src/wrap.rs`: the column widths and the clip fallback
     - The keys and the word rules of the note box in `crates/annorex/src/ui/editor.rs` (from
       `crates/plannotator-tui/src/ui/compose.rs` at commit `e537abd`)
@@ -43,9 +43,9 @@ and the licenses of their grammars and themes.
       (from `crates/plannotator-tui/src/wrap/hang.rs` at commit `e537abd`)
     - The lint table in the root `Cargo.toml` and the root `rustfmt.toml`
 - These files in `crates/annorex-hosts/` are Annorex code: `changes.rs`, `claude/changes.rs`, `pi_changes.rs`,
-  `opencode_changes.rs`, `codex_changes.rs`, `tests/display_name.rs`, `tests/codex.rs`, `tests/antigravity.rs`,
-  `tests/fixtures/claude-code-new-records.jsonl`, `tests/fixtures/pi-new-records.jsonl`, and the folder
-  `tests/fixtures/codex/`.
+  `opencode_changes.rs`, `codex_changes.rs`, `antigravity_changes.rs`,
+  `tests/display_name.rs`, `tests/codex.rs`, `tests/antigravity.rs`, `tests/fixtures/claude-code-new-records.jsonl`, `tests/fixtures/pi-new-records.jsonl`, and the folders
+  `tests/fixtures/codex/` and `tests/fixtures/antigravity/`.
 
 ```text
 MIT License
