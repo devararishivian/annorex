@@ -173,7 +173,7 @@ fn close_viewer(rex: &Rex<SystemRunner>, viewer: &str) {
     keys(rex, viewer, "\x1b");
     keys(rex, viewer, "q");
     if wait_until(Duration::from_secs(5), || (!has_block(rex, viewer)).then_some(())).is_none() {
-        // A note box may hold the keys; discard the draft with `d` on the question, then retry.
+        // A note box may hold the keys; discard the draft with `d` on the question.
         keys(rex, viewer, "d");
     }
 }

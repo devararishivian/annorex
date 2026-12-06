@@ -66,7 +66,6 @@ fn task(agent: Agent) -> String {
     )
 }
 
-/// The newest reply in the transcript of the agent, found the same way as the viewer finds it.
 /// The message of the toast on a capture, or a note when no toast shows. The toast is a box with a
 /// sign in its top border. Its rows run from that border to the bottom border.
 fn toast_message(screen: &str) -> String {
@@ -90,6 +89,7 @@ fn toast_message(screen: &str) -> String {
     "no toast".to_owned()
 }
 
+/// The newest reply in the transcript of the agent, found the same way as the viewer finds it.
 fn newest_reply(rex: &Rex<SystemRunner>, roots: &Roots, live: &LiveAgent) -> Option<String> {
     let process = rex.process(&live.block).ok()?;
     let source = Source::from_process(live.agent, &process)?;

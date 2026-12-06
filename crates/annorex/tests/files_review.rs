@@ -316,7 +316,10 @@ fn the_last_reply_view_starts_without_the_tree_and_shows_the_reply_keys() {
     let screen = render(&mut app, 120, 20);
     assert!(screen.contains("The reply text.") && !screen.contains("Tree"), "no tree at the start: {screen}");
     let footer = footer(&screen);
-    assert!(footer.contains("S send · P paste · Y copy · a notes · p documents · T tree · ? help"), "{footer}");
+    assert!(
+        footer.contains("S send · P paste · Y copy · a notes · p documents · T tree · ? help"),
+        "{footer}"
+    );
     assert!(!footer.contains("find"), "the find key is a file key: {footer}");
 }
 

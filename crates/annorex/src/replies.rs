@@ -181,7 +181,8 @@ pub fn candidates(
 }
 
 /// The sessions of [`candidates`] with their times, without the read of any reply. Claude Code
-/// gives one session; Pi, Codex, and `OpenCode` give the sessions of the directory, newest first.
+/// gives one session; Antigravity CLI, Codex, `OpenCode`, Pi, and `OhMyPi` give the sessions of the directory,
+/// newest first.
 pub fn sessions(
     source: &Source,
     roots: &Roots,
@@ -190,7 +191,7 @@ pub fn sessions(
     sessions_up_to(source, roots, process_table, SESSION_LIMIT)
 }
 
-/// Like [`sessions`], with at most `limit` sessions for Pi, Codex, and `OpenCode`. A caller that needs
+/// Like [`sessions`], with at most `limit` sessions for all agents but Claude Code. A caller that needs
 /// only the newest session passes 1 and the readers stop at the first match.
 pub fn sessions_up_to(
     source: &Source,
