@@ -735,6 +735,41 @@ mod tests {
         |effect, _| panic!("unexpected effect {effect:?}")
     }
 
+    /// Waits `TOAST_LIFE` in the first call, so a toast that is open at the start has run out.
+    struct Late(Script, bool);
+
+    impl EventSource for Late {
+        fn next(&mut self, timeout: Duration) -> io::Result<Option<Event>> {
+            if !std::mem::replace(&mut self.1, true) {
+                std::thread::sleep(crate::ui::TOAST_LIFE);
+            }
+            self.0.next(timeout)
+        }
+    }
+
+    #[test]
+    fn an_info_toast_closes_and_is_redrawn_after_its_time() {
+        use crate::ui::Level;
+        let mut app = app();
+        app.notify(Level::Info, "toast text");
+        let mut canvas = Counting::new();
+        canvas.draw(&mut app).expect("draw");
+        let screen = |canvas: &Counting| {
+            let buffer = canvas.terminal.backend().buffer();
+            (0..24)
+                .flat_map(|y| (0..80).map(move |x| (x, y)))
+                .map(|cell| buffer.cell(cell).map_or(" ", |c| c.symbol()).to_owned())
+                .collect::<String>()
+        };
+        assert!(screen(&canvas).contains("toast text"), "the toast shows");
+        let mut events = Late(script(vec![Ok(None)]), false);
+        let (_tx, rx) = mpsc::channel();
+        let stop = AtomicBool::new(false);
+        run_loop(&mut app, &mut events, &mut canvas, &stop, &rx, &mut no_effects()).expect("loop");
+        assert!(app.toast().is_none(), "the toast closed");
+        assert!(!screen(&canvas).contains("toast text"), "the screen was drawn again without it");
+    }
+
     #[test]
     fn failed_init_restores_the_terminal() {
         let restored = std::cell::Cell::new(false);
