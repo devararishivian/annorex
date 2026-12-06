@@ -41,7 +41,7 @@ body:
     id: agent
     attributes:
       label: Agent name and version
-      description: Name the agent (Claude Code, Pi, or OpenCode) and its version.
+      description: Name the agent (Antigravity CLI, Claude Code, Codex CLI, OpenCode, Pi, or OhMyPi) and its version.
       placeholder: Claude Code 2.1.325
     validations:
       required: true

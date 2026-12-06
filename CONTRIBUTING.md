@@ -11,7 +11,7 @@ Everyone who takes part must follow the [Code of Conduct](CODE_OF_CONDUCT.md).
   2024 edition.
 - macOS, on Apple silicon or Intel. The release targets are `aarch64-apple-darwin` and `x86_64-apple-darwin`.
 - The `rex` CLI from the Rex terminal. Install Rex from its own site.
-- Optional, for the live tests only: Claude Code, Pi, and OpenCode.
+- Optional, for the live tests only: Antigravity CLI, Claude Code, OpenCode, and Pi.
 
 The workspace has two crates: `crates/annorex` (the program) and `crates/annorex-hosts` (the readers for the agents).
 
@@ -54,9 +54,10 @@ Before you run a live test, make sure of these points:
 3. The environment variable `ANNOREX_LIVE=1` is set.
 4. Optional: these environment variables choose the model of each agent. Without them, each agent uses its own default
    model.
+    - `ANNOREX_LIVE_ANTIGRAVITY_MODEL` for Antigravity CLI. The Antigravity CLI cases skip when it is not set.
     - `ANNOREX_LIVE_CLAUDE_MODEL` for Claude Code.
-    - `ANNOREX_LIVE_PI_MODEL` for Pi.
     - `ANNOREX_LIVE_OPENCODE_MODEL` for OpenCode.
+    - `ANNOREX_LIVE_PI_MODEL` for Pi.
 
 Run one live test with this command. Replace `live_layer` with the name of the test file.
 

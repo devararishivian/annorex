@@ -33,7 +33,7 @@ agent knows which part you mean.
 - Annorex sends only when the agent can take the message. If a send fails, Annorex keeps your notes.
 - Annorex reads the agent sessions from disk and talks to Rex through the `rex` command. It never opens a network port.
 
-Annorex works with Claude Code, Pi, OpenCode, Codex CLI, and OhMyPi. See [Supported agents](#supported-agents).
+Annorex works with Antigravity CLI, Claude Code, Codex CLI, OpenCode, Pi, and OhMyPi. See [Supported agents](#supported-agents).
 
 ## Install
 
@@ -132,24 +132,28 @@ delete these lines and run `rex config reload`. The guide gives more install opt
 If the focused pane runs no supported agent, Annorex asks which agent pane to open.
 
 > [!WARNING]
-> Do not send notes while Claude Code or Codex CLI asks whether you trust a new folder. Annorex cannot always see this
-> question, and it can paste the notes into it. The guide lists all limits: [Known limits](docs/guide.md#known-limits).
+> Do not send notes while Antigravity CLI, Claude Code, or Codex CLI asks whether you trust a new folder. Annorex cannot
+> always see this question, and it can paste the notes into it. The guide lists all limits: [Known limits](docs/guide.md#known-limits).
 
 ## Supported agents
 
-| Agent       | Minimum version                          | Checked with        |
-|-------------|------------------------------------------|---------------------|
-| Claude Code | 2.1.319                                  | 2.1.337             |
-| Pi          | 0.31.0                                   | 1.8.0               |
-| OpenCode    | 2.3.2                                    | 2.4.5               |
-| Codex CLI   | 0.158.0[^codex]                          | 0.174.0             |
-| OhMyPi      | 19.1.1[^ohmypi]                          | Not checked live    |
-| Rex         | Stable channel (Rex.app and Rex Server)  | Rex Server 1.0.1    |
+| Agent           | Minimum version                          | Checked with        |
+|-----------------|------------------------------------------|---------------------|
+| Antigravity CLI | 1.5.25                                   | 1.5.25              |
+| Claude Code     | 2.1.319                                  | 2.1.337             |
+| Codex CLI       | 0.158.0[^codex]                          | 0.174.0             |
+| OpenCode        | 2.3.2                                    | 2.4.5               |
+| Pi              | 0.31.0                                   | 1.8.0               |
+| OhMyPi          | 19.1.1[^ohmypi]                          | Not checked live    |
+| Rex             | Stable channel (Rex.app and Rex Server)  | Rex Server 1.0.1    |
 
 Annorex supports the Stable channel of Rex, for Rex.app and Rex Server. Other channels can work, but they are not
 supported.
 
 Annorex does not check these versions at run time.
+
+Antigravity CLI keeps its data in `~/.gemini/antigravity-cli`. Set `ANTIGRAVITY_APP_DATA_DIR` to read another folder.
+The guide gives the details: [Antigravity CLI](docs/guide.md#antigravity-cli).
 
 [^codex]: Threads from before Codex CLI 0.158.0 miss prompts and changed files.
 [^ohmypi]: Support for OhMyPi is best effort. Annorex reads the default profile only. Set
@@ -169,7 +173,7 @@ Press <kbd>?</kbd> in Annorex to see all keys. These are the main keys.
 | <kbd>e</kbd> <kbd>x</kbd>              | Edit or remove the note at the focus             |
 | <kbd>S</kbd>                           | Send the notes to the agent                      |
 | <kbd>P</kbd> <kbd>Y</kbd>              | Paste the notes without Enter, or copy them      |
-| <kbd>p</kbd>                           | Open the list of replies and open files          |
+| <kbd>p</kbd>                           | Open the Documents list                          |
 | <kbd>T</kbd> <kbd>⌃</kbd> <kbd>P</kbd> | Show the file tree, or find a file by name       |
 | <kbd>q</kbd> <kbd>Esc</kbd>            | Quit. With unsent notes, Annorex asks first      |
 
@@ -221,7 +225,7 @@ The code from other projects is under the MIT License. See [THIRD_PARTY_NOTICES.
 
 OpenCode is a project of the OpenCode team. Annorex is not built by the OpenCode team and is not affiliated with it.
 
-Annorex is an independent project. The makers of Rex, Claude Code, Codex CLI, OpenCode, Pi, and OhMyPi do not make,
+Annorex is an independent project. The makers of Rex, Antigravity CLI, Claude Code, Codex CLI, OpenCode, Pi, and OhMyPi do not make,
 support, or endorse it. Their names identify the programs that Annorex works with. The names belong to their owners.
 
 ## License

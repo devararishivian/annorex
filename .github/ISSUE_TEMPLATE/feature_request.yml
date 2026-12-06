@@ -23,9 +23,12 @@ body:
       label: Agent
       description: Select the agent that the request applies to.
       options:
+        - Antigravity CLI
         - Claude Code
-        - Pi
+        - Codex CLI
         - OpenCode
+        - Pi
+        - OhMyPi
         - All agents
         - Not related to an agent
     validations:

@@ -7,6 +7,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+### Added
+
+- Antigravity CLI is a supported agent, checked with version 1.5.25. Annorex finds it in a pane, shows its replies, and
+  lists the files that it changed. Annorex reads the folder in `ANTIGRAVITY_APP_DATA_DIR`, else `~/.gemini/antigravity-cli`.
+- The live tests run Antigravity CLI when `ANNOREX_LIVE_ANTIGRAVITY_MODEL` is set.
+
+### Changed
+
+- The documents list has the title `Documents` in all modes. It has the sections `Replies` and `Files`, note counts in
+  words, and a legend row. A file that changed on disk has the mark `≠`.
+
+### Fixed
+
+- The mouse wheel over a toast scrolls the view.
+- Code colors stay right on a partly used tab.
+
 ## [0.7.0] - 2026-12-06
 
 ### Added
