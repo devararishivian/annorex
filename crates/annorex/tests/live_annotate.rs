@@ -67,6 +67,29 @@ fn task(agent: Agent) -> String {
 }
 
 /// The newest reply in the transcript of the agent, found the same way as the viewer finds it.
+/// The message of the toast on a capture, or a note when no toast shows. The toast is a box with a
+/// sign in its top border. Its rows run from that border to the bottom border.
+fn toast_message(screen: &str) -> String {
+    let lines: Vec<Vec<char>> = screen.lines().map(|line| line.chars().collect()).collect();
+    for (row, line) in lines.iter().enumerate() {
+        let Some(left) = (0..line.len().saturating_sub(2)).find(|&x| {
+            line[x] == '\u{256d}' && line[x + 1] == ' ' && matches!(line[x + 2], 'i' | '!' | '\u{2715}')
+        }) else {
+            continue;
+        };
+        let mut words = Vec::new();
+        for below in lines.iter().skip(row + 1) {
+            let inner: String = below.iter().skip(left + 1).take_while(|&&c| c != '\u{2502}').collect();
+            if below.get(left) == Some(&'\u{2570}') {
+                break;
+            }
+            words.push(inner.trim().to_owned());
+        }
+        return words.join(" ");
+    }
+    "no toast".to_owned()
+}
+
 fn newest_reply(rex: &Rex<SystemRunner>, roots: &Roots, live: &LiveAgent) -> Option<String> {
     let process = rex.process(&live.block).ok()?;
     let source = Source::from_process(live.agent, &process)?;
@@ -230,10 +253,7 @@ fn annotate_and_send_for_each_agent() {
         }
         keys(&rex, &viewer, "S");
         let screen = capture(&session, &viewer);
-        log(
-            start,
-            &format!("{name} send: footer after S: {}", screen.lines().last().unwrap_or_default().trim()),
-        );
+        log(start, &format!("{name} send: toast after S: {}", toast_message(&screen)));
 
         // 3. The newest human message is the export.
         let expected = expected_export(live.agent, &reply, NOTE);
@@ -409,12 +429,12 @@ fn annotate_and_send_for_each_agent() {
             std::thread::sleep(Duration::from_secs(1));
             pbcopy(b"ANNOREX-SENTINEL");
             keys(&rex, &viewer, "Y");
-            let footer = capture(&session, &viewer).lines().last().unwrap_or_default().trim().to_owned();
+            let toast = toast_message(&capture(&session, &viewer));
             let clipboard = String::from_utf8_lossy(&pbpaste()).trim().to_owned();
             log(
                 start,
                 &format!(
-                    "{name} osc52: footer {footer:?}; Rex applied OSC 52 {}",
+                    "{name} osc52: toast {toast:?}; Rex applied OSC 52 {}",
                     is_export(&clipboard, NOTE_TWO)
                 ),
             );
