@@ -7,6 +7,7 @@
 //! process environment, and only through [`roots::Roots::from_env`].
 
 pub mod antigravity;
+pub mod antigravity_changes;
 pub mod changes;
 pub mod claude;
 pub mod codex;
