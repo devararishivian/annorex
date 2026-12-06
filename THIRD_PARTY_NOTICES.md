@@ -44,7 +44,8 @@ and the licenses of their grammars and themes.
     - The lint table in the root `Cargo.toml` and the root `rustfmt.toml`
 - These files in `crates/annorex-hosts/` are Annorex code: `changes.rs`, `claude/changes.rs`, `pi_changes.rs`,
   `opencode_changes.rs`, `codex_changes.rs`, `antigravity_changes.rs`,
-  `tests/display_name.rs`, `tests/codex.rs`, `tests/antigravity.rs`, `tests/fixtures/claude-code-new-records.jsonl`, `tests/fixtures/pi-new-records.jsonl`, and the folders
+  `tests/display_name.rs`, `tests/codex.rs`, `tests/antigravity.rs`,
+  `tests/fixtures/claude-code-new-records.jsonl`, `tests/fixtures/pi-new-records.jsonl`, and the folders
   `tests/fixtures/codex/` and `tests/fixtures/antigravity/`.
 
 ```text
