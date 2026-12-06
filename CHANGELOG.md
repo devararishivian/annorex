@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-06
+
 ### Added
 
 - Antigravity CLI is a supported agent, checked with version 1.5.25. Annorex finds it in a pane, shows its replies, and
@@ -16,7 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 ### Changed
 
 - The documents list has the title `Documents` in all modes. It has the sections `Replies` and `Files`, note counts in
-  words, and a legend row. A file that changed on disk has the mark `≠`.
+  words, and a legend row. A file that changed on disk has the mark `≠`. The footer hint names it `documents`.
+- Every list of agents uses one order: Antigravity CLI, Claude Code, Codex CLI, OpenCode, Pi, OhMyPi.
+- The README shows a new banner and six new screenshots.
 
 ### Fixed
 
@@ -234,7 +238,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
   `annorex rex open last|files`.
 - Installers for Homebrew and for the shell, and a Lua module for Rex.
 
-[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/devararishivian/annorex/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/devararishivian/annorex/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/devararishivian/annorex/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/devararishivian/annorex/compare/v0.5.1...v0.6.0
