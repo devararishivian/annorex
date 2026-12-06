@@ -1657,6 +1657,8 @@ enum Mark {
     Unsent,
     /// A file that the agent changed.
     Changed,
+    /// An open file that changed on disk since it was read. Only the documents list has it.
+    Disk,
 }
 
 impl Mark {
@@ -1665,6 +1667,7 @@ impl Mark {
             Mark::Shown => Span::styled("▎", shown_style()),
             Mark::Unsent => Span::styled("●", unsent_style()),
             Mark::Changed => Span::styled("M", changed_style()),
+            Mark::Disk => Span::raw("≠"),
         }
     }
 
@@ -1673,6 +1676,7 @@ impl Mark {
             Mark::Shown => "shown",
             Mark::Unsent => "unsent notes",
             Mark::Changed => "changed by agent",
+            Mark::Disk => "changed on disk",
         }
     }
 }
@@ -1816,6 +1820,9 @@ fn documents_legend(app: &App) -> Option<Line<'static>> {
     if !app.files.is_empty() {
         marks.push(Mark::Changed);
     }
+    if app.files.keys().any(|id| app.changes.contains_key(id)) {
+        marks.push(Mark::Disk);
+    }
     let mut spans = vec![Span::raw("  ")];
     for (position, mark) in marks.into_iter().enumerate() {
         if position > 0 {
@@ -1867,8 +1874,8 @@ fn note_count(app: &App, index: usize) -> String {
     }
 }
 
-/// A row of the documents list: the shown mark, the number, the `●` mark, the `M` mark of a file or
-/// the date of a reply, the text, and on the right the note count. A long text is cut with `…` so the
+/// A row of the documents list: the shown mark, the number, the `●` mark, the `M` and `≠` marks of a
+/// file or the date of a reply, the text, and on the right the note count. A long text is cut with `…` so the
 /// count stays.
 fn document_row(app: &App, index: usize, columns: &DocumentColumns) -> Line<'static> {
     let Some(reply) = app.replies.get(index) else { return Line::raw("") };
@@ -1884,6 +1891,8 @@ fn document_row(app: &App, index: usize, columns: &DocumentColumns) -> Line<'sta
     let text = if let Some(file) = file {
         let changed = app.tree.is_changed(&file.relative);
         spans.push(if changed { Mark::Changed.span() } else { Span::raw(" ") });
+        spans.push(Span::raw("  "));
+        spans.push(if app.changes.contains_key(&reply.id) { Mark::Disk.span() } else { Span::raw(" ") });
         spans.push(Span::raw("  "));
         file.relative.display().to_string()
     } else {

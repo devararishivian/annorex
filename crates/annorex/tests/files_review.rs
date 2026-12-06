@@ -690,9 +690,8 @@ fn changed_file_shows_the_banner_and_r_clears_it() {
     assert!(screen.contains("a.txt changed on disk. Press r to read it again."), "{screen}");
     assert!(screen.contains("alpha beta") && !screen.contains("new text"), "the old text stays: {screen}");
     press(&mut app, "p");
-    // The banner tells the change. The documents list has the marks of the tree only.
     let list = render(&mut app, 80, 12);
-    assert!(list.contains("a.txt") && !list.contains('≠'), "{list}");
+    assert!(list.contains("≠  a.txt"), "the list marks the file: {list}");
     press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     press(&mut app, "r");
     let screen = render(&mut app, 80, 12);
@@ -2335,7 +2334,8 @@ fn snapshot_tree_with_legend_marks_50x20() {
 }
 
 /// The documents list with every kind of row: three replies (two with notes, the first one long), the
-/// changed file `src/main.rs` with an unsent note, and `README.md` with no note on the screen.
+/// file `src/main.rs` with an unsent note that the agent changed and that changed on disk, and
+/// `README.md` with no note on the screen.
 fn documents_app() -> (tempfile::TempDir, App) {
     let (dir, mut app) = tree_app(&Config::default());
     let at = |minute: u32| Some(format!("2026-12-06T10:{minute:02}:00.000Z"));
@@ -2363,6 +2363,8 @@ fn documents_app() -> (tempfile::TempDir, App) {
     ctrl(&mut app, 'p');
     press(&mut app, "main\n");
     press(&mut app, "jcfour\n");
+    std::fs::write(dir.path().join("src/main.rs"), "fn main() { changed() }\n").expect("change");
+    app.file_changed(&change("src/main.rs", ChangeKind::Modified));
     ctrl(&mut app, 'p');
     press(&mut app, "readme\n");
     press(&mut app, "p");
@@ -2412,12 +2414,12 @@ fn the_documents_list_has_one_title_and_the_marks_of_the_tree() {
     assert!(screen.contains("╭ Documents ") && !screen.contains("Replies"), "{screen}");
     let (_dir, mut app) = documents_app();
     let screen = render(&mut app, 100, 24);
-    assert!(!screen.contains('≠'), "{screen}");
     let buffer = paint(&mut app, 100, 24);
-    let (mark, _) = find_cell(&screen, "●  M  src/main.rs");
+    let (mark, _) = find_cell(&screen, "●  M  ≠  src/main.rs");
     let (_, row) = find_cell(&screen, "src/main.rs");
     // The tree has a legend box too. The legend of the list is one row with all marks.
-    let (legend, legend_row) = find_cell(&screen, "▎ shown   ● unsent notes   M changed by agent");
+    let (legend, legend_row) =
+        find_cell(&screen, "▎ shown   ● unsent notes   M changed by agent   ≠ changed on disk");
     let style = |x: u16, y: u16| buffer.cell((x, y)).expect("cell").style();
     assert_eq!(style(mark + 3, row).fg, style(legend + 27, legend_row).fg, "M has the color of the legend");
     assert_eq!(style(mark, row).fg, style(legend + 10, legend_row).fg, "● has the color of the legend");
@@ -2432,4 +2434,18 @@ fn j_and_k_in_the_documents_list_move_over_the_documents_only() {
     assert_eq!(app.shown_reply_id(), Some("r2"), "k goes from the files to the last reply");
     press(&mut app, "j");
     assert_eq!(app.shown_reply_id(), Some("file:src/main.rs"), "j goes over the header to the first file");
+}
+
+#[test]
+fn the_documents_list_marks_a_file_changed_on_disk_and_explains_the_mark() {
+    let (_dir, mut app) = files_only_app();
+    let screen = render(&mut app, 100, 20);
+    assert!(!screen.contains('≠'), "no file changed on disk, so no mark and no legend word: {screen}");
+    let (_dir, mut app) = documents_app();
+    let screen = render(&mut app, 100, 24);
+    let row = screen.lines().find(|line| line.contains("src/main.rs") && line.contains("note")).expect("row");
+    assert!(row.contains("●  M  ≠  src/main.rs"), "{screen}");
+    let readme = screen.lines().find(|line| line.contains("README.md") && line.contains('▎')).expect("row");
+    assert!(!readme.contains('≠'), "{screen}");
+    assert!(screen.contains("≠ changed on disk"), "{screen}");
 }

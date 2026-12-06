@@ -15,10 +15,10 @@ changed by t│    1  ●  12-06 10:08  Sorry about that. My script waited for t
    ▸ src/ 1 │    3  ●  12-06 10:06  The trust of a parent folder does not ap…   1 note │
 ▎    README.│                                                                          │
             │   Files                                                                  │
-            │    4  ●  M  src/main.rs                                           1 note │
-            │ ▎  5        README.md                                                    │
+            │    4  ●  M  ≠  src/main.rs                                        1 note │
+            │ ▎  5           README.md                                                 │
             │                                                                          │
-            │   ▎ shown   ● unsent notes   M changed by agent                          │
+            │   ▎ shown   ● unsent notes   M changed by agent   ≠ changed on disk      │
             ╰──────────────────────────────────────────────────────────────────────────╯
                            │
                            │

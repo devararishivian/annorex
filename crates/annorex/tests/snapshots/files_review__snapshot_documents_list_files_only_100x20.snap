@@ -11,8 +11,8 @@ Annorex · files · Claude Code (idle) · file 2/2 · unsent in 1 file        [ 
 │ gray: not ╭ Documents ───────────────────────────────────────────────────────────────╮
 └───────────│                                                                          │
    ▸ src/ 1 │   Files                                                                  │
-▎    README.│    1  ●     src/main.rs                                           1 note │
-            │ ▎  2        README.md                                                    │
+▎    README.│    1  ●        src/main.rs                                        1 note │
+            │ ▎  2           README.md                                                 │
             │                                                                          │
             │   ▎ shown   ● unsent notes   M changed by agent                          │
             ╰──────────────────────────────────────────────────────────────────────────╯
