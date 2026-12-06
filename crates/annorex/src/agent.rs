@@ -7,6 +7,8 @@ use crate::rex::{ProcessInfo, StatusList};
 /// A supported coding agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Agent {
+    #[serde(rename = "antigravity")]
+    Antigravity,
     #[serde(rename = "claude-code")]
     ClaudeCode,
     #[serde(rename = "pi")]
@@ -29,14 +31,17 @@ pub enum BusyEffect {
 }
 
 /// The message when a pane does not run a supported agent (spec §6.1).
-pub const NOT_AGENT: &str = "the focused pane is not running Claude Code, Pi, OpenCode, Codex CLI, or OhMyPi";
+pub const NOT_AGENT: &str =
+    "the focused pane is not running Antigravity CLI, Claude Code, Codex CLI, OpenCode, Pi, or OhMyPi";
 
 impl Agent {
-    const ALL: [Agent; 5] = [Agent::ClaudeCode, Agent::Pi, Agent::OpenCode, Agent::Codex, Agent::OhMyPi];
+    const ALL: [Agent; 6] =
+        [Agent::Antigravity, Agent::ClaudeCode, Agent::Codex, Agent::OpenCode, Agent::Pi, Agent::OhMyPi];
 
     /// The `app` value of the agent's root status record.
     pub fn status_app(self) -> &'static str {
         match self {
+            Self::Antigravity => "antigravity",
             Self::ClaudeCode => "claude-code",
             Self::Pi => "pi",
             Self::OpenCode => "opencode",
@@ -45,26 +50,29 @@ impl Agent {
         }
     }
 
-    /// The `argv0` of the agent's foreground process.
-    pub fn argv0(self) -> &'static str {
+    /// The file names that the `argv0` of the agent's foreground process can have. The wrapper of
+    /// Antigravity CLI runs `exec`, so its pane shows `antigravity`; a direct install shows `agy`.
+    fn argv0_names(self) -> &'static [&'static str] {
         match self {
-            Self::ClaudeCode => "claude",
-            Self::Pi => "pi",
-            Self::OpenCode => "opencode",
-            Self::Codex => "codex",
-            Self::OhMyPi => "omp",
+            Self::Antigravity => &["antigravity", "agy"],
+            Self::ClaudeCode => &["claude"],
+            Self::Pi => &["pi"],
+            Self::OpenCode => &["opencode"],
+            Self::Codex => &["codex"],
+            Self::OhMyPi => &["omp"],
         }
     }
 
     /// The agent that an `argv0` names. Only the file name counts: `/opt/homebrew/bin/pi` is Pi.
     pub fn from_argv0(argv0: &str) -> Option<Self> {
         let name = argv0.rsplit('/').next().unwrap_or(argv0);
-        Self::ALL.into_iter().find(|agent| agent.argv0() == name)
+        Self::ALL.into_iter().find(|agent| agent.argv0_names().contains(&name))
     }
 
     /// The transcript reader of the agent.
     pub fn host(self) -> Host {
         match self {
+            Self::Antigravity => Host::Antigravity,
             Self::ClaudeCode => Host::ClaudeCode,
             Self::Pi => Host::Pi,
             Self::OpenCode => Host::OpenCode,
@@ -76,7 +84,7 @@ impl Agent {
     /// What a message does when it arrives while the agent works.
     pub fn busy_effect(self) -> BusyEffect {
         match self {
-            Self::ClaudeCode => BusyEffect::Queued,
+            Self::Antigravity | Self::ClaudeCode => BusyEffect::Queued,
             Self::Pi | Self::OpenCode | Self::Codex | Self::OhMyPi => BusyEffect::Steers,
         }
     }
@@ -113,6 +121,7 @@ mod tests {
             "opencode" => include_str!("../tests/fixtures/rex/process-opencode.json"),
             "codex" => include_str!("../tests/fixtures/rex/process-codex.json"),
             "omp" => include_str!("../tests/fixtures/rex/process-omp.json"),
+            "antigravity" => include_str!("../tests/fixtures/rex/process-antigravity.json"),
             _ => include_str!("../tests/fixtures/rex/process-shell.json"),
         };
         serde_json::from_str(text).expect("process fixture")
@@ -127,6 +136,8 @@ mod tests {
             // The record shape of can1357/oh-my-pi @ v19.1.1 `packages/coding-agent/src/utils/run-status.ts`:
             // root record only, `app=omp`, owned by the `omp` process.
             "omp" => include_str!("../tests/fixtures/rex/status-omp-idle.json"),
+            // The record shape that `agy` 1.5.25 wrote live: `app=antigravity`, owned by the `antigravity` process.
+            "antigravity" => include_str!("../tests/fixtures/rex/status-antigravity-done.json"),
             _ => include_str!("../tests/fixtures/rex/status-empty.json"),
         };
         serde_json::from_str(text).expect("status fixture")
@@ -143,6 +154,7 @@ mod tests {
         assert_eq!(detect(&process("opencode"), &status("opencode")), Some(Agent::OpenCode));
         assert_eq!(detect(&process("codex"), &status("codex")), Some(Agent::Codex));
         assert_eq!(detect(&process("omp"), &status("omp")), Some(Agent::OhMyPi));
+        assert_eq!(detect(&process("antigravity"), &status("antigravity")), Some(Agent::Antigravity));
     }
 
     #[test]
@@ -171,7 +183,7 @@ mod tests {
     fn leftover_record_with_a_shell_in_the_foreground_is_not_an_agent() {
         // Rex keeps `done` and `idle` records after the agent exits to the shell.
         let shell = process("shell");
-        for name in ["claude", "pi", "opencode", "codex", "omp"] {
+        for name in ["claude", "pi", "opencode", "codex", "omp", "antigravity"] {
             let mut leftover = status(name);
             for record in &mut leftover.records {
                 record.state = "done".to_owned();
@@ -187,6 +199,7 @@ mod tests {
         assert_eq!(detect(&process("opencode"), &empty()), Some(Agent::OpenCode));
         assert_eq!(detect(&process("codex"), &empty()), Some(Agent::Codex));
         assert_eq!(detect(&process("omp"), &empty()), Some(Agent::OhMyPi));
+        assert_eq!(detect(&process("antigravity"), &empty()), Some(Agent::Antigravity));
     }
 
     #[test]
@@ -201,6 +214,7 @@ mod tests {
         assert_eq!(Agent::OpenCode.busy_effect(), BusyEffect::Steers);
         assert_eq!(Agent::Codex.busy_effect(), BusyEffect::Steers);
         assert_eq!(Agent::OhMyPi.busy_effect(), BusyEffect::Steers);
+        assert_eq!(Agent::Antigravity.busy_effect(), BusyEffect::Queued);
     }
 
     #[test]
@@ -211,6 +225,8 @@ mod tests {
         assert_eq!(Agent::Codex.status_app(), "codex");
         assert_eq!(Agent::OhMyPi.status_app(), "omp");
         assert_eq!(Agent::OhMyPi.host(), Host::OhMyPi);
+        assert_eq!(Agent::Antigravity.status_app(), "antigravity");
+        assert_eq!(Agent::Antigravity.host(), Host::Antigravity);
         assert_eq!(Agent::Codex.host(), Host::Codex);
         assert_eq!(Agent::ClaudeCode.host(), Host::ClaudeCode);
         assert_eq!(Agent::Pi.host(), Host::Pi);
@@ -234,6 +250,12 @@ mod tests {
         assert_eq!(Agent::from_argv0("/usr/bin/zsh"), None);
         assert_eq!(Agent::from_argv0("/opt/homebrew/bin/omp"), Some(Agent::OhMyPi));
         assert_eq!(Agent::from_argv0("omp"), Some(Agent::OhMyPi));
+        assert_eq!(
+            Agent::from_argv0("/opt/homebrew/Caskroom/antigravity-cli/1.5.25/antigravity"),
+            Some(Agent::Antigravity)
+        );
+        assert_eq!(Agent::from_argv0("/opt/homebrew/bin/agy"), Some(Agent::Antigravity));
+        assert_eq!(Agent::from_argv0("agy"), Some(Agent::Antigravity));
         assert_eq!(
             Agent::from_argv0(
                 "/opt/homebrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex"

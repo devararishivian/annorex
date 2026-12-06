@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use annorex_hosts::opencode::Found;
 use annorex_hosts::roots::Roots;
-use annorex_hosts::{HostError, Message, Role, claude, codex, omp, opencode, pi};
+use annorex_hosts::{HostError, Message, Role, antigravity, claude, codex, omp, opencode, pi};
 
 use crate::agent::Agent;
 use crate::rex::{ProcessInfo, Rex, RexError, Runner, lsof_path};
@@ -45,17 +45,28 @@ fn first_line(text: &str) -> &str {
 /// Where the replies of one agent session are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SessionRef {
+    /// The `transcript_full.jsonl` of one conversation.
+    Antigravity(PathBuf),
     Claude(PathBuf),
     Pi(PathBuf),
     Codex(PathBuf),
     OhMyPi(PathBuf),
-    OpenCode { db: PathBuf, found: Found },
+    OpenCode {
+        db: PathBuf,
+        found: Found,
+    },
 }
 
 impl SessionRef {
-    /// The id of the session: the file stem for Claude Code, Pi, Codex, and `OhMyPi`, the session id for `OpenCode`.
+    /// The id of the session: the file stem for Claude Code, Pi, Codex, and `OhMyPi`, the session id for
+    /// `OpenCode`, the conversation folder for Antigravity CLI (`brain/<id>/.system_generated/logs/…`).
     pub fn id(&self) -> String {
         match self {
+            Self::Antigravity(path) => path
+                .ancestors()
+                .nth(3)
+                .and_then(Path::file_name)
+                .map_or_else(String::new, |id| id.to_string_lossy().into_owned()),
             Self::Claude(path) | Self::Pi(path) | Self::Codex(path) | Self::OhMyPi(path) => {
                 path.file_stem().map_or_else(String::new, |stem| stem.to_string_lossy().into_owned())
             }
@@ -134,6 +145,7 @@ pub enum LoadError {
 
 fn agent_name(agent: Agent) -> &'static str {
     match agent {
+        Agent::Antigravity => "Antigravity CLI",
         Agent::ClaudeCode => "Claude Code",
         Agent::Pi => "Pi",
         Agent::OpenCode => "OpenCode",
@@ -150,7 +162,7 @@ pub fn process_table() -> std::io::Result<Vec<(u32, u32)>> {
 }
 
 /// The sessions that can hold the replies of `source`. Claude Code gives one session (found by
-/// pid). Pi, Codex, `OhMyPi`, and `OpenCode` give all sessions of the directory, newest first.
+/// pid). Antigravity CLI, Pi, Codex, `OhMyPi`, and `OpenCode` give all sessions of the directory, newest first.
 pub fn candidates(
     source: &Source,
     roots: &Roots,
@@ -189,6 +201,13 @@ pub fn sessions_up_to(
     let mut found = Vec::new();
     let searched;
     match source.agent {
+        Agent::Antigravity => {
+            let app_data = roots.antigravity_app_data();
+            searched = app_data.display().to_string();
+            for (path, updated) in antigravity::sessions_for_cwd(&app_data, &source.cwd, limit) {
+                found.push((SessionRef::Antigravity(path), updated));
+            }
+        }
         Agent::ClaudeCode => {
             let config = roots.claude_config();
             searched = config.display().to_string();
@@ -288,6 +307,9 @@ fn same_dir(a: &Path, b: &Path) -> bool {
 /// The replies of `session`, newest first, a maximum of `REPLY_LIMIT`.
 pub fn load_replies(session: &SessionRef) -> Result<Vec<Reply>, LoadError> {
     let messages: Vec<Message> = match session {
+        SessionRef::Antigravity(path) => {
+            antigravity::parse_messages(&std::fs::read_to_string(path)?, REPLY_LIMIT)
+        }
         SessionRef::Claude(path) => claude::parse_messages(&std::fs::read_to_string(path)?, REPLY_LIMIT),
         SessionRef::Pi(path) => pi::parse_messages(&std::fs::read_to_string(path)?, REPLY_LIMIT),
         SessionRef::Codex(path) => codex::parse_messages(&std::fs::read_to_string(path)?, REPLY_LIMIT),
@@ -311,6 +333,12 @@ pub fn load_replies(session: &SessionRef) -> Result<Vec<Reply>, LoadError> {
 #[cfg(test)]
 #[allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic, reason = "tests assert by panicking")]
 mod tests {
+    #[test]
+    fn antigravity_session_id_is_the_conversation_folder() {
+        let path = PathBuf::from("/data/brain/abc-123/.system_generated/logs/transcript_full.jsonl");
+        assert_eq!(SessionRef::Antigravity(path).id(), "abc-123");
+    }
+
     use std::cell::RefCell;
     use std::ffi::OsString;
     use std::fmt::Write as _;
@@ -428,6 +456,7 @@ mod tests {
         assert!(needs_picker(Agent::Pi, 1, &cands, now));
         assert!(needs_picker(Agent::OpenCode, 1, &cands, now));
         assert!(needs_picker(Agent::Codex, 2, &cands, now));
+        assert!(needs_picker(Agent::Antigravity, 2, &cands, now));
     }
 
     #[test]

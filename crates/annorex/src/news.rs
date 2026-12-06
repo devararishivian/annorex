@@ -16,7 +16,8 @@ const RESOLVE_EVERY: usize = 3;
 /// The stamp of the transcript of `session`, or `None` when it cannot be read.
 pub fn stamp_of(session: &SessionRef) -> Option<Stamp> {
     match session {
-        SessionRef::Claude(path)
+        SessionRef::Antigravity(path)
+        | SessionRef::Claude(path)
         | SessionRef::Pi(path)
         | SessionRef::Codex(path)
         | SessionRef::OhMyPi(path) => {

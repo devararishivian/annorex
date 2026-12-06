@@ -100,8 +100,9 @@ impl Drop for Cleanup {
                 Agent::Pi => {
                     let _ = std::fs::remove_dir_all(self.roots.pi_sessions().join(pi::encoded_dir(cwd)));
                 }
-                // The live harness does not start Codex or OhMyPi yet: no session to remove.
-                Agent::Codex | Agent::OhMyPi => {}
+                // The live harness does not start Antigravity CLI, Codex, or OhMyPi yet: no session to
+                // remove. A later task adds the start and the cleanup of Antigravity CLI.
+                Agent::Antigravity | Agent::Codex | Agent::OhMyPi => {}
                 Agent::OpenCode => {
                     for id in opencode_sessions_in(&self.roots, cwd) {
                         let _ = Command::new("opencode")
@@ -282,6 +283,8 @@ pub(crate) fn start_agents(start: Instant, cleanup: &mut Cleanup) -> (String, Ve
             Agent::ClaudeCode => [vec!["claude".into()], model_args(CLAUDE_MODEL_VAR)].concat(),
             Agent::Pi => [vec!["pi".into()], model_args(PI_MODEL_VAR)].concat(),
             Agent::Codex => vec!["codex".into()],
+            // The live harness does not start Antigravity CLI yet; a later task adds the start.
+            Agent::Antigravity => vec!["agy".into()],
             Agent::OhMyPi => vec!["omp".into()],
             Agent::OpenCode => {
                 std::fs::write(cwd.join("opencode.json"), opencode_config()).expect("opencode.json");
@@ -364,7 +367,8 @@ pub(crate) fn human_messages(rex: &Rex<SystemRunner>, roots: &Roots, live: &Live
             .and_then(|(path, _)| std::fs::read_to_string(path).ok())
             .map(|text| codex::parse_messages(&text, 1000))
             .unwrap_or_default(),
-        Agent::OhMyPi => Vec::new(),
+        // The live harness does not read Antigravity CLI replies yet; a later task adds it.
+        Agent::Antigravity | Agent::OhMyPi => Vec::new(),
         Agent::OpenCode => roots
             .opencode_databases()
             .iter()

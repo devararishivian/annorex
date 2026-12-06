@@ -53,6 +53,8 @@ fn heading(agent: Agent) -> String {
         Agent::OpenCode => "OPENCODE",
         Agent::Codex => "CODEX",
         Agent::OhMyPi => "OMP",
+        // The live harness does not start Antigravity CLI yet; a later task adds it.
+        Agent::Antigravity => "ANTIGRAVITY",
     };
     format!("ANNOREX-M2-{name}")
 }

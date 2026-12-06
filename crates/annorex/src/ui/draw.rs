@@ -529,7 +529,11 @@ fn send_button(app: &App) -> (String, Style) {
         return ("[ Send ▸ ]".to_owned(), dim);
     }
     let effect = match (&app.state.safety, app.state.agent) {
-        (Safety::Clear { state: Some(state) }, Some(Agent::ClaudeCode)) if state == "working" => " · queued",
+        (Safety::Clear { state: Some(state) }, Some(Agent::Antigravity | Agent::ClaudeCode))
+            if state == "working" =>
+        {
+            " · queued"
+        }
         (
             Safety::Clear { state: Some(state) },
             Some(Agent::Pi | Agent::OpenCode | Agent::Codex | Agent::OhMyPi),

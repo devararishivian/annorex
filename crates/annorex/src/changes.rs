@@ -7,7 +7,9 @@ use std::time::{Duration, SystemTime};
 
 use annorex_hosts::changes::Changed;
 use annorex_hosts::roots::Roots;
-use annorex_hosts::{HostError, claude, codex_changes, omp_changes, opencode_changes, pi_changes};
+use annorex_hosts::{
+    HostError, antigravity_changes, claude, codex_changes, omp_changes, opencode_changes, pi_changes,
+};
 
 use crate::replies::{self, LoadError, SessionRef, Source};
 
@@ -15,6 +17,9 @@ use crate::replies::{self, LoadError, SessionRef, Source};
 /// wrote the paths (newest first). A transcript that cannot be read gives an error.
 pub fn read(session: &SessionRef, turns: usize) -> Result<Vec<Changed>, HostError> {
     match session {
+        SessionRef::Antigravity(path) => {
+            Ok(antigravity_changes::parse_changed(&std::fs::read_to_string(path)?, turns))
+        }
         SessionRef::Claude(path) => {
             Ok(claude::changes::parse_changed(&std::fs::read_to_string(path)?, turns))
         }
@@ -159,7 +164,8 @@ pub fn looker_with(
         looks += 1;
         let current = session.as_ref()?;
         let mut unchanged = false;
-        if let SessionRef::Claude(path)
+        if let SessionRef::Antigravity(path)
+        | SessionRef::Claude(path)
         | SessionRef::Pi(path)
         | SessionRef::Codex(path)
         | SessionRef::OhMyPi(path) = current

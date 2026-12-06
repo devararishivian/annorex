@@ -140,9 +140,9 @@ impl<R: Runner> OpenApi for Rex<R> {
 pub struct Existing {
     /// The agent block that the open Annorex serves.
     pub target: String,
-    /// The name of that agent (`claude-code`, `pi`, `opencode`, `codex`, or `omp`), when Rex still reports it.
+    /// The name of that agent (`antigravity`, `claude-code`, `codex`, `opencode`, `pi`, or `omp`), when Rex still reports it.
     pub agent: Option<String>,
-    /// The product name of that agent (`Claude Code`, `Pi`, `OpenCode`, `Codex CLI`, or `OhMyPi`) for the notice.
+    /// The product name of that agent (`Antigravity CLI`, `Claude Code`, `Codex CLI`, `OpenCode`, `Pi`, or `OhMyPi`) for the notice.
     /// The JSON does not carry it.
     #[serde(skip)]
     pub agent_label: Option<&'static str>,
