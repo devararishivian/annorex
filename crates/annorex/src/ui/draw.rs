@@ -27,7 +27,7 @@ use crate::doc::{Doc, DocKind, DocSpan, SpanStyle};
 use crate::files::{FileNotice, TREE_LIMIT};
 use crate::keys::Action;
 use crate::layout::{Layout, RAIL_WIDTH, compute};
-use crate::replies::Candidate;
+use crate::replies::{Candidate, Reply};
 use crate::review::{Kind, Review, Scope};
 use crate::safety::Safety;
 use crate::wrap::{VisualLine, fit, gutter_width};
@@ -334,11 +334,16 @@ pub(super) fn centered_box(area: Rect, width: u16, height: u16) -> Rect {
 /// The most rows of a centered box, with its borders.
 const BOX_ROWS: u16 = 20;
 
+/// The width of the centered box over `body`, with its borders.
+fn box_width(body: Rect) -> u16 {
+    body.width.saturating_sub(4).min(76)
+}
+
 /// Clear the centered box over `body` and put it in the hit map: a click outside it reaches nothing
 /// below. `screen` is the whole frame. The box is high enough for `rows` rows of content, up to
 /// `BOX_ROWS`.
 fn open_box(frame: &mut Frame, app: &mut App, screen: Rect, body: Rect, rows: usize) -> Rect {
-    let width = body.width.saturating_sub(4).min(76);
+    let width = box_width(body);
     let wanted = u16::try_from(rows).unwrap_or(u16::MAX).saturating_add(2).clamp(6, BOX_ROWS);
     let height = body.height.saturating_sub(2).min(wanted);
     let rect = centered_box(body, width, height);
@@ -984,8 +989,8 @@ fn draw_open_box(frame: &mut Frame, app: &mut App, header: Rect, footer: Rect) {
         let rows = match (view, &app.reply_source) {
             (BoxView::Finder, _) => usize::from(BOX_ROWS),
             (BoxView::Replies, ReplySource::Pick(candidates)) => candidates.len() + 2,
-            (BoxView::Replies, ReplySource::Missing(_)) => app.replies.len() + 2,
-            (BoxView::Replies, ReplySource::Ready) => app.replies.len(),
+            (BoxView::Replies, ReplySource::Missing(_)) => documents_rows(app, box_width(middle)) + 2,
+            (BoxView::Replies, ReplySource::Ready) => documents_rows(app, box_width(middle)),
         };
         let rect = open_box(frame, app, screen, middle, rows);
         match view {
@@ -1643,6 +1648,35 @@ fn changed_style() -> Style {
     Style::new().fg(CHANGED)
 }
 
+/// A mark of the tree and of the documents list, with its style and the words of the legends.
+#[derive(Clone, Copy)]
+enum Mark {
+    /// The document on the screen.
+    Shown,
+    /// A document with notes that no send took.
+    Unsent,
+    /// A file that the agent changed.
+    Changed,
+}
+
+impl Mark {
+    fn span(self) -> Span<'static> {
+        match self {
+            Mark::Shown => Span::styled("▎", shown_style()),
+            Mark::Unsent => Span::styled("●", unsent_style()),
+            Mark::Changed => Span::styled("M", changed_style()),
+        }
+    }
+
+    fn words(self) -> &'static str {
+        match self {
+            Mark::Shown => "shown",
+            Mark::Unsent => "unsent notes",
+            Mark::Changed => "changed by agent",
+        }
+    }
+}
+
 /// A row of a file: the shown mark, the indent, the name, and on the right the `●` and `M` tags. A long
 /// name is cut with `…` so the tags stay.
 fn file_row(
@@ -1659,16 +1693,16 @@ fn file_row(
     let name = fit(name, u16::try_from(room).unwrap_or(u16::MAX));
     let pad = usize::from(width).saturating_sub(1 + prefix.width() + name.width() + tags);
     let (lead, name_style) = match kind {
-        FileMark::Shown => (Span::styled("▎", shown_style()), shown_style()),
+        FileMark::Shown => (Mark::Shown.span(), shown_style()),
         FileMark::Open => (Span::raw(" "), Style::new()),
         FileMark::Closed => (Span::raw(" "), DIM),
     };
     let mut spans = vec![lead, Span::raw(prefix), Span::styled(name, name_style)];
     if tags > 0 {
         spans.push(Span::raw(" ".repeat(pad + 1)));
-        spans.push(if unsent { Span::styled("●", unsent_style()) } else { Span::raw(" ") });
+        spans.push(if unsent { Mark::Unsent.span() } else { Span::raw(" ") });
         spans.push(Span::raw(" "));
-        spans.push(if changed { Span::styled("M", changed_style()) } else { Span::raw(" ") });
+        spans.push(if changed { Mark::Changed.span() } else { Span::raw(" ") });
     }
     Line::from(spans)
 }
@@ -1698,12 +1732,11 @@ fn draw_legend(frame: &mut Frame, area: Rect) {
     let block = Block::new().borders(Borders::ALL).title(Span::styled(" Legend ", BOLD));
     let inner = block.inner(area);
     frame.render_widget(block, area);
-    let lines = vec![
-        Line::from(vec![Span::raw(" "), Span::styled("▎", shown_style()), Span::raw(" shown")]),
-        Line::from(vec![Span::raw(" "), Span::styled("●", unsent_style()), Span::raw(" unsent notes")]),
-        Line::from(vec![Span::raw(" "), Span::styled("M", changed_style()), Span::raw(" changed by agent")]),
-        Line::from(vec![Span::raw(" "), Span::styled("gray", DIM), Span::raw(": not open")]),
-    ];
+    let mut lines: Vec<Line<'static>> = [Mark::Shown, Mark::Unsent, Mark::Changed]
+        .into_iter()
+        .map(|mark| Line::from(vec![Span::raw(" "), mark.span(), Span::raw(format!(" {}", mark.words()))]))
+        .collect();
+    lines.push(Line::from(vec![Span::raw(" "), Span::styled("gray", DIM), Span::raw(": not open")]));
     frame.render_widget(Paragraph::new(lines), inner);
 }
 
@@ -1743,18 +1776,147 @@ fn draw_finder(frame: &mut Frame, app: &mut App, area: Rect) {
     push_rows(app, inner, place, count, Hit::ListRow);
 }
 
-fn draw_reply_list(frame: &mut Frame, app: &mut App, area: Rect) {
-    let has_replies = app.replies.iter().any(|reply| !app.files.contains_key(&reply.id));
-    let title = match (app.has_root(), has_replies) {
-        (false, _) => " Replies ",
-        (true, false) => " Files ",
-        (true, true) => " Documents ",
+/// A row of the documents list.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ListLine {
+    Blank,
+    Header(&'static str),
+    /// The document with this index in `app.replies`.
+    Document(usize),
+}
+
+/// The rows of the documents list from the top: a blank row, then a header and the rows of each kind
+/// of document, with a blank row between the kinds. The drawing, the clicks, and the scroll all use
+/// these rows, so a row on the screen always maps to the same document.
+fn document_lines(app: &App) -> Vec<ListLine> {
+    let of_kind = |files: bool| -> Vec<usize> {
+        let same = |reply: &Reply| app.files.contains_key(&reply.id) == files;
+        app.replies.iter().enumerate().filter(|(_, reply)| same(reply)).map(|(index, _)| index).collect()
     };
+    let mut lines = vec![ListLine::Blank];
+    for (word, indexes) in [("Replies", of_kind(false)), ("Files", of_kind(true))] {
+        if indexes.is_empty() {
+            continue;
+        }
+        if lines.len() > 1 {
+            lines.push(ListLine::Blank);
+        }
+        lines.push(ListLine::Header(word));
+        lines.extend(indexes.into_iter().map(ListLine::Document));
+    }
+    lines
+}
+
+/// The legend row of the documents list, with the marks that its rows can have. `None` without documents.
+fn documents_legend(app: &App) -> Option<Line<'static>> {
+    if app.replies.is_empty() {
+        return None;
+    }
+    let mut marks = vec![Mark::Shown, Mark::Unsent];
+    if !app.files.is_empty() {
+        marks.push(Mark::Changed);
+    }
+    let mut spans = vec![Span::raw("  ")];
+    for (position, mark) in marks.into_iter().enumerate() {
+        if position > 0 {
+            spans.push(Span::raw("   "));
+        }
+        spans.push(mark.span());
+        spans.push(Span::raw(format!(" {}", mark.words())));
+    }
+    Some(Line::from(spans))
+}
+
+/// The least height of the documents list with its legend: three list rows, a blank row, and the legend.
+const LIST_LEGEND_MIN_HEIGHT: u16 = 5;
+/// Below this inner width of the box, the documents list shows no date.
+const LIST_DATE_MIN_WIDTH: u16 = 60;
+
+/// The legend of the documents list when it fits a body of `width` columns and `height` rows.
+fn fitting_legend(app: &App, width: u16, height: u16) -> Option<Line<'static>> {
+    documents_legend(app)
+        .filter(|legend| legend.width() <= usize::from(width) && height >= LIST_LEGEND_MIN_HEIGHT)
+}
+
+/// The rows of content that the documents list wants in a box of `box_width` columns with borders.
+fn documents_rows(app: &App, box_width: u16) -> usize {
+    let body = box_width.saturating_sub(4);
+    let legend = documents_legend(app).is_some_and(|legend| legend.width() <= usize::from(body));
+    document_lines(app).len() + if legend { 2 } else { 0 }
+}
+
+/// The columns of the document rows that depend on all rows: the width of the number, the date, and
+/// the width of the note count.
+struct DocumentColumns {
+    number: usize,
+    dates: bool,
+    count: usize,
+    width: usize,
+}
+
+fn note_count(app: &App, index: usize) -> String {
+    let count = app
+        .replies
+        .get(index)
+        .and_then(|reply| app.reviews.get(&reply.id))
+        .map_or(0, |r| r.annotations.len());
+    match count {
+        0 => String::new(),
+        1 => "1 note".to_owned(),
+        count => format!("{count} notes"),
+    }
+}
+
+/// A row of the documents list: the shown mark, the number, the `●` mark, the `M` mark of a file or
+/// the date of a reply, the text, and on the right the note count. A long text is cut with `…` so the
+/// count stays.
+fn document_row(app: &App, index: usize, columns: &DocumentColumns) -> Line<'static> {
+    let Some(reply) = app.replies.get(index) else { return Line::raw("") };
+    let file = app.files.get(&reply.id);
+    let shown = index == app.selected;
+    let unsent = app.reviews.get(&reply.id).is_some_and(Review::has_unsent);
+    let mut spans = vec![
+        if shown { Mark::Shown.span() } else { Span::raw(" ") },
+        Span::raw(format!(" {:>width$}  ", index + 1, width = columns.number)),
+        if unsent { Mark::Unsent.span() } else { Span::raw(" ") },
+        Span::raw("  "),
+    ];
+    let text = if let Some(file) = file {
+        let changed = app.tree.is_changed(&file.relative);
+        spans.push(if changed { Mark::Changed.span() } else { Span::raw(" ") });
+        spans.push(Span::raw("  "));
+        file.relative.display().to_string()
+    } else {
+        if columns.dates {
+            let time = fit(&short_time(reply.at.as_deref(), &app.zone), 11);
+            spans.push(Span::raw(format!("{time:<11}  ")));
+        }
+        reply.first_line().to_owned()
+    };
+    let count = if columns.count > 0 { columns.count + 2 } else { 0 };
+    let used: usize = spans.iter().map(Span::width).sum();
+    let room = columns.width.saturating_sub(used + count);
+    let text = fit(&text, u16::try_from(room).unwrap_or(u16::MAX));
+    let pad = room.saturating_sub(text.width());
+    spans.push(Span::styled(text, if shown { BOLD } else { Style::new() }));
+    if count > 0 {
+        spans.push(Span::raw(format!(
+            "{}  {:>width$}",
+            " ".repeat(pad),
+            note_count(app, index),
+            width = columns.count
+        )));
+    }
+    let line = Line::from(spans);
+    if index == app.panel_index && app.focus == Focus::Box { line.patch_style(REVERSED) } else { line }
+}
+
+fn draw_reply_list(frame: &mut Frame, app: &mut App, area: Rect) {
     let block = Block::new()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(focus_border(true))
-        .title(Span::styled(title, BOLD));
+        .title(Span::styled(" Documents ", BOLD));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.width == 0 || inner.height == 0 {
@@ -1770,53 +1932,49 @@ fn draw_reply_list(frame: &mut Frame, app: &mut App, area: Rect) {
         }
         _ => Vec::new(),
     };
-    let first_y = inner.y + u16::try_from(reason.len()).unwrap_or(0);
-    let height = usize::from(inner.height).saturating_sub(reason.len()).max(1);
-    let offset = list_top(app.scroll.boxed, app.panel_index, app.replies.len(), height);
+    let skip = u16::try_from(reason.len()).unwrap_or(u16::MAX).min(inner.height);
+    frame.render_widget(Paragraph::new(reason), Rect { height: skip, ..inner });
+    // One column of padding at each side.
+    let body = Rect {
+        x: inner.x + 1.min(inner.width),
+        y: inner.y + skip,
+        width: inner.width.saturating_sub(2),
+        height: inner.height - skip,
+    };
+    let lines = document_lines(app);
+    let legend = fitting_legend(app, body.width, body.height);
+    let height = usize::from(body.height).saturating_sub(if legend.is_some() { 2 } else { 0 });
+    let cursor = lines.iter().position(|&line| line == ListLine::Document(app.panel_index)).unwrap_or(0);
+    let offset = list_top(app.scroll.boxed, cursor, lines.len(), height);
     app.tops.boxed = offset;
     settle(&mut app.scroll.boxed, offset);
-    let lines: Vec<Line<'static>> = app
-        .replies
-        .iter()
-        .enumerate()
-        .skip(offset)
-        .take(height)
-        .map(|(index, reply)| {
-            let files = app.files.contains_key(&reply.id);
-            let marker = if index == app.selected { "▸" } else { " " };
-            let time = short_time(reply.at.as_deref(), &app.zone);
-            let unsent = app.reviews.get(&reply.id).is_some_and(Review::has_unsent);
-            let dot = if files && app.changes.contains_key(&reply.id) {
-                "≠"
-            } else if unsent {
-                "●"
-            } else {
-                " "
-            };
-            let text = if files {
-                let path = app.files.get(&reply.id).map_or_else(
-                    || reply.first_line().to_owned(),
-                    |file| file.relative.display().to_string(),
-                );
-                let count = app.reviews.get(&reply.id).map_or(0, |review| review.annotations.len());
-                format!("{marker} {:>2}{dot} {path} ({count})", index + 1)
-            } else {
-                format!("{marker} {:>2}{dot}{time} {}", index + 1, reply.first_line())
-            };
-            let style = if index == app.panel_index && app.focus == Focus::Box {
-                REVERSED
-            } else if index == app.selected {
-                BOLD
-            } else {
-                Style::new()
-            };
-            Line::styled(fit(&text, inner.width), style)
-        })
-        .collect();
-    let count = app.replies.len();
-    let lines: Vec<Line<'static>> = reason.into_iter().chain(lines).collect();
-    frame.render_widget(Paragraph::new(lines), inner);
-    push_rows(app, inner, (offset, first_y), count, Hit::ListRow);
+    let documents = lines.iter().filter_map(|&line| match line {
+        ListLine::Document(index) => Some(index),
+        _ => None,
+    });
+    let columns = DocumentColumns {
+        number: app.replies.len().to_string().len().max(2),
+        dates: inner.width >= LIST_DATE_MIN_WIDTH
+            && app.replies.iter().any(|reply| !app.files.contains_key(&reply.id) && reply.at.is_some()),
+        count: documents.map(|index| note_count(app, index).width()).max().unwrap_or(0),
+        width: usize::from(body.width),
+    };
+    let mut rows: Vec<Line<'static>> = Vec::new();
+    for (row, &line) in lines.iter().enumerate().skip(offset).take(height) {
+        rows.push(match line {
+            ListLine::Blank => Line::raw(""),
+            ListLine::Header(word) => Line::styled(fit(&format!("  {word}"), body.width), BOLD),
+            ListLine::Document(index) => {
+                let y = body.y + u16::try_from(row - offset).unwrap_or(u16::MAX);
+                app.hits.push(Rect::new(inner.x, y, inner.width, 1), Hit::ListRow(index));
+                document_row(app, index, &columns)
+            }
+        });
+    }
+    frame.render_widget(Paragraph::new(rows), body);
+    if let Some(legend) = legend {
+        frame.render_widget(Paragraph::new(legend), Rect { y: body.bottom() - 1, height: 1, ..body });
+    }
 }
 
 fn kind_word(kind: Kind) -> &'static str {

@@ -1,0 +1,28 @@
+---
+source: crates/annorex/tests/files_review.rs
+expression: "render(&mut app, 50, 24)"
+---
+file 2/2                [ Send 4 → Claude Code ▸ ]
+README.md · Markdown · 1 line · 9 B
+ Readme
+
+
+
+  ╭ Documents ─────────────────────────────────╮
+  │                                            │
+  │   Replies                                  │
+  │    1  ●  Sorry about that. My sc…  2 notes │
+  │    2     The settings flag works.          │
+  │    3  ●  The trust of a parent f…   1 note │
+  │                                            │
+  │   Files                                    │
+  │    4  ●  M  src/main.rs             1 note │
+  │ ▎  5        README.md                      │
+  ╰────────────────────────────────────────────╯
+
+
+
+
+
+
+        j/k move · enter open · esc close · ? help

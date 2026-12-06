@@ -145,9 +145,9 @@ fn list_marks_unsent_files() {
     let screen = render(&mut app, 120, 20);
     assert!(screen.contains("Files") && screen.contains("b.txt") && screen.contains("a.md"), "{screen}");
     // The list is a box over the document: its rows end with the note counts.
-    let row = |name: &str| screen.lines().find(|line| line.contains(&format!("{name} ("))).expect("row");
-    assert!(row("a.md").contains("● a.md"), "{screen}");
-    assert!(!row("b.txt").contains('●'), "{screen}");
+    let row = |name: &str| screen.lines().find(|line| line.contains(&format!("  {name}"))).expect("row");
+    assert!(row("a.md").contains("●") && row("a.md").contains("1 note"), "{screen}");
+    assert!(!row("b.txt").contains('●') && !row("b.txt").contains("note"), "{screen}");
 }
 
 #[test]
@@ -690,7 +690,9 @@ fn changed_file_shows_the_banner_and_r_clears_it() {
     assert!(screen.contains("a.txt changed on disk. Press r to read it again."), "{screen}");
     assert!(screen.contains("alpha beta") && !screen.contains("new text"), "the old text stays: {screen}");
     press(&mut app, "p");
-    assert!(render(&mut app, 80, 12).contains("≠ a.txt"), "the list marks the file");
+    // The banner tells the change. The documents list has the marks of the tree only.
+    let list = render(&mut app, 80, 12);
+    assert!(list.contains("a.txt") && !list.contains('≠'), "{list}");
     press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     press(&mut app, "r");
     let screen = render(&mut app, 80, 12);
@@ -1146,7 +1148,7 @@ fn reply_list_finder_and_picker_open_centered() {
         let (_dir, mut app) = tree_with_file();
         press(&mut app, "p");
         let screen = render(&mut app, width, height);
-        assert!(centered(&screen, " Files ", usize::from(width), usize::from(height)), "{screen}");
+        assert!(centered(&screen, " Documents ", usize::from(width), usize::from(height)), "{screen}");
         press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
         ctrl(&mut app, 'p');
         let screen = render(&mut app, width, height);
@@ -1160,7 +1162,7 @@ fn reply_list_finder_and_picker_open_centered() {
         press(&mut app, "p");
         let screen = render(&mut app, width, height);
         assert!(screen.contains("the session"), "{screen}");
-        assert!(centered(&screen, " Files ", usize::from(width), usize::from(height)), "{screen}");
+        assert!(centered(&screen, " Documents ", usize::from(width), usize::from(height)), "{screen}");
     }
 }
 
@@ -2330,4 +2332,104 @@ fn snapshot_tree_with_legend_marks_50x20() {
     press(&mut app, "main\n");
     press(&mut app, "T");
     insta::assert_snapshot!(render(&mut app, 50, 20));
+}
+
+/// The documents list with every kind of row: three replies (two with notes, the first one long), the
+/// changed file `src/main.rs` with an unsent note, and `README.md` with no note on the screen.
+fn documents_app() -> (tempfile::TempDir, App) {
+    let (dir, mut app) = tree_app(&Config::default());
+    let at = |minute: u32| Some(format!("2026-12-06T10:{minute:02}:00.000Z"));
+    app.set_replies(vec![
+        Reply {
+            id: "r0".to_owned(),
+            text:
+                "Sorry about that. My script waited for the trust dialog, and the dialog never came, so the \
+                   test stopped.\n"
+                    .to_owned(),
+            at: at(8),
+        },
+        Reply { id: "r1".to_owned(), text: "The settings flag works.\n".to_owned(), at: at(7) },
+        Reply {
+            id: "r2".to_owned(),
+            text: "The trust of a parent folder does not apply.\n".to_owned(),
+            at: at(6),
+        },
+    ]);
+    press(&mut app, "jcone\n");
+    press(&mut app, "jctwo\n");
+    press(&mut app, "pjj\n");
+    press(&mut app, "jcthree\n");
+    app.set_changed(vec!["src/main.rs".into()]);
+    ctrl(&mut app, 'p');
+    press(&mut app, "main\n");
+    press(&mut app, "jcfour\n");
+    ctrl(&mut app, 'p');
+    press(&mut app, "readme\n");
+    press(&mut app, "p");
+    (dir, app)
+}
+
+/// The documents list with two open files and no reply.
+fn files_only_app() -> (tempfile::TempDir, App) {
+    let (dir, mut app) = tree_app(&Config::default());
+    ctrl(&mut app, 'p');
+    press(&mut app, "main\n");
+    press(&mut app, "jcfour\n");
+    ctrl(&mut app, 'p');
+    press(&mut app, "readme\n");
+    press(&mut app, "p");
+    (dir, app)
+}
+
+#[test]
+fn snapshot_documents_list_100x24() {
+    let (_dir, mut app) = documents_app();
+    insta::assert_snapshot!(render(&mut app, 100, 24));
+}
+
+#[test]
+fn snapshot_documents_list_50x24() {
+    let (_dir, mut app) = documents_app();
+    insta::assert_snapshot!(render(&mut app, 50, 24));
+}
+
+#[test]
+fn snapshot_documents_list_files_only_100x20() {
+    let (_dir, mut app) = files_only_app();
+    insta::assert_snapshot!(render(&mut app, 100, 20));
+}
+
+#[test]
+fn snapshot_documents_list_files_only_50x20() {
+    let (_dir, mut app) = files_only_app();
+    insta::assert_snapshot!(render(&mut app, 50, 20));
+}
+
+#[test]
+fn the_documents_list_has_one_title_and_the_marks_of_the_tree() {
+    let (_dir, mut app) = files_only_app();
+    let screen = render(&mut app, 100, 20);
+    assert!(screen.contains("╭ Documents ") && !screen.contains("Replies"), "{screen}");
+    let (_dir, mut app) = documents_app();
+    let screen = render(&mut app, 100, 24);
+    assert!(!screen.contains('≠'), "{screen}");
+    let buffer = paint(&mut app, 100, 24);
+    let (mark, _) = find_cell(&screen, "●  M  src/main.rs");
+    let (_, row) = find_cell(&screen, "src/main.rs");
+    // The tree has a legend box too. The legend of the list is one row with all marks.
+    let (legend, legend_row) = find_cell(&screen, "▎ shown   ● unsent notes   M changed by agent");
+    let style = |x: u16, y: u16| buffer.cell((x, y)).expect("cell").style();
+    assert_eq!(style(mark + 3, row).fg, style(legend + 27, legend_row).fg, "M has the color of the legend");
+    assert_eq!(style(mark, row).fg, style(legend + 10, legend_row).fg, "● has the color of the legend");
+    assert_eq!(style(mark, row).fg, Some(ratatui::style::Color::Yellow), "the color of unsent notes");
+}
+
+#[test]
+fn j_and_k_in_the_documents_list_move_over_the_documents_only() {
+    let (_dir, mut app) = documents_app();
+    render(&mut app, 100, 24);
+    press(&mut app, "kk");
+    assert_eq!(app.shown_reply_id(), Some("r2"), "k goes from the files to the last reply");
+    press(&mut app, "j");
+    assert_eq!(app.shown_reply_id(), Some("file:src/main.rs"), "j goes over the header to the first file");
 }

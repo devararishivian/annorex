@@ -1,0 +1,28 @@
+---
+source: crates/annorex/tests/files_review.rs
+expression: "render(&mut app, 100, 24)"
+---
+Annorex · files · Claude Code (idle) · file 2/2 · unsent 1,3 · 1 file     [ Send 4 → Claude Code ▸ ]
+ Tree                      │README.md · Markdown · 1 line · 9 B
+┌ Legend ─────────────────┐│ Readme
+│ ▎ shown                 ││
+│ ● unsent notes          ││
+│ M changed ╭ Documents ───────────────────────────────────────────────────────────────╮
+│ gray: not │                                                                          │
+└───────────│   Replies                                                                │
+changed by t│    1  ●  12-06 10:08  Sorry about that. My script waited for t…  2 notes │
+     src/mai│    2     12-06 10:07  The settings flag works.                           │
+   ▸ src/ 1 │    3  ●  12-06 10:06  The trust of a parent folder does not ap…   1 note │
+▎    README.│                                                                          │
+            │   Files                                                                  │
+            │    4  ●  M  src/main.rs                                           1 note │
+            │ ▎  5        README.md                                                    │
+            │                                                                          │
+            │   ▎ shown   ● unsent notes   M changed by agent                          │
+            ╰──────────────────────────────────────────────────────────────────────────╯
+                           │
+                           │
+                           │
+                           │
+                           │
+                                                          j/k move · enter open · esc close · ? help

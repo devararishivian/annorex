@@ -458,7 +458,7 @@ fn header_lists_unsent_replies() {
     let screen = render(&mut app, 120, 24);
     let header = screen.lines().next().expect("header");
     assert!(header.contains("unsent in reply 1,3"), "{header}");
-    assert!(screen.lines().any(|line| line.contains(" 1●")), "{screen}");
+    assert!(screen.lines().any(|line| line.contains(" 1  ●  ")), "{screen}");
 }
 
 #[test]

@@ -389,7 +389,7 @@ fn click_on_a_reply_row_opens_it() {
     click(&mut app, find(&screen, "second reply"));
     assert_eq!(app.shown_reply_id(), Some("r2"));
     let screen = frame(&mut app, NARROW);
-    assert!(!rows(&screen).iter().any(|row| row.contains("Replies")), "the list closed");
+    assert!(!rows(&screen).iter().any(|row| row.contains("Documents")), "the list closed");
 
     // A row of the session picker chooses the session.
     let candidate = |name: &str| Candidate {
@@ -978,4 +978,27 @@ fn a_click_on_table_padding_goes_to_the_end_of_the_cell_on_its_left() {
             rows(&screen).join("\n")
         );
     }
+}
+
+#[test]
+fn a_click_on_a_header_or_on_the_legend_of_the_documents_list_opens_nothing() {
+    let dir = tempfile::tempdir().expect("dir");
+    std::fs::write(dir.path().join("a.txt"), "alpha\n").expect("write");
+    let mut app = files_app(dir.path());
+    app.set_replies(vec![reply("r1", "first reply\n"), reply("r2", "second reply\n")]);
+    let screen = frame(&mut app, WIDE);
+    click(&mut app, find_in_tree(&screen, "a.txt"));
+    press(&mut app, "p");
+    let screen = frame(&mut app, WIDE);
+    // The tree has a legend too: the legend of the list is the lower one.
+    for text in ["Replies", "Files", "unsent notes"] {
+        let at = find_each(&screen, text, 0).into_iter().last().expect("on the screen");
+        assert_eq!(click(&mut app, at), Effect::None, "{text}");
+        assert_eq!(app.shown_reply_id(), Some("file:a.txt"), "{text}");
+        let after = frame(&mut app, WIDE);
+        assert!(shows(&after, "Documents"), "a click on {text} keeps the list: {}", rows(&after).join("\n"));
+    }
+    click(&mut app, find(&screen, "second reply"));
+    assert_eq!(app.shown_reply_id(), Some("r2"), "a click on a document row opens it");
+    assert!(!shows(&frame(&mut app, WIDE), "Documents"), "the list closed");
 }

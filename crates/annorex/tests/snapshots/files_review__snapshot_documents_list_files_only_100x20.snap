@@ -1,0 +1,24 @@
+---
+source: crates/annorex/tests/files_review.rs
+expression: "render(&mut app, 100, 20)"
+---
+Annorex · files · Claude Code (idle) · file 2/2 · unsent in 1 file        [ Send 1 → Claude Code ▸ ]
+ Tree                      │README.md · Markdown · 1 line · 9 B
+┌ Legend ─────────────────┐│ Readme
+│ ▎ shown                 ││
+│ ● unsent notes          ││
+│ M changed by agent      ││
+│ gray: not ╭ Documents ───────────────────────────────────────────────────────────────╮
+└───────────│                                                                          │
+   ▸ src/ 1 │   Files                                                                  │
+▎    README.│    1  ●     src/main.rs                                           1 note │
+            │ ▎  2        README.md                                                    │
+            │                                                                          │
+            │   ▎ shown   ● unsent notes   M changed by agent                          │
+            ╰──────────────────────────────────────────────────────────────────────────╯
+                           │
+                           │
+                           │
+                           │
+                           │
+                                                          j/k move · enter open · esc close · ? help

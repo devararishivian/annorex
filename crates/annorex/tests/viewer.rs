@@ -762,3 +762,10 @@ fn code_block_colors() {
     app.set_time_zone(jiff::tz::TimeZone::UTC);
     insta::assert_snapshot!(render(&mut app, 60, 16));
 }
+
+#[test]
+fn snapshot_panel_overlay_100x24() {
+    let mut app = viewer();
+    press(&mut app, "p");
+    insta::assert_snapshot!(render(&mut app, 100, 24));
+}
