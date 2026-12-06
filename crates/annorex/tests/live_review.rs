@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 
 use annorex::agent::Agent;
 use annorex::open::open_files;
-use annorex::rex::Rex;
+use annorex::rex::{Rex, SystemRunner};
 use annorex_hosts::roots::Roots;
 use common::{
     ARRIVAL_TIMEOUT, Cleanup, accept_claude_trust, capture, deliver, drafts, has_block, human_messages, keys,
@@ -84,7 +84,7 @@ fn one_message_holds_a_reply_note_and_a_file_note() {
             continue;
         }
 
-        // 2. Open the viewer with the file. The reply is the item before the file.
+        // 2. Open the viewer with the file. The Documents list holds the reply first, then the file.
         if rex.focus_block(&live.block).is_err() {
             fail(format!("{name} open: cannot focus the agent"));
             continue;
@@ -102,11 +102,13 @@ fn one_message_holds_a_reply_note_and_a_file_note() {
         });
         if shown.is_none() {
             fail(format!("{name} show: the viewer does not show m6.md:\n{}", capture(&session, &viewer)));
+            close_viewer(&rex, &viewer);
             continue;
         }
 
-        // 3. A note on the file, then a note on the last reply.
-        for step in ["0", "v", "llll", "c", NOTE_FILE, "\r", "["] {
+        // 3. A note on the file, then a note on the last reply. The list opens on the file, and `k`
+        // moves to the reply before it.
+        for step in ["0", "v", "llll", "c", NOTE_FILE, "\r", "p", "k", "\r"] {
             keys(&rex, &viewer, step);
         }
         let reply =
@@ -116,6 +118,7 @@ fn one_message_holds_a_reply_note_and_a_file_note() {
                 "{name} reply: the last reply is not on the screen:\n{}",
                 capture(&session, &viewer)
             ));
+            close_viewer(&rex, &viewer);
             continue;
         }
         for step in ["0", "v", "ll", "c", NOTE_REPLY, "\r"] {
@@ -163,4 +166,14 @@ fn one_message_holds_a_reply_note_and_a_file_note() {
     drop(cleanup);
     log(start, "cleanup done");
     assert!(failures.is_empty(), "live review failures:\n{}", failures.join("\n"));
+}
+
+/// Close a viewer that a failed step left open, so the next agent starts clean.
+fn close_viewer(rex: &Rex<SystemRunner>, viewer: &str) {
+    keys(rex, viewer, "\x1b");
+    keys(rex, viewer, "q");
+    if wait_until(Duration::from_secs(5), || (!has_block(rex, viewer)).then_some(())).is_none() {
+        // A note box may hold the keys; discard the draft with `d` on the question, then retry.
+        keys(rex, viewer, "d");
+    }
 }
