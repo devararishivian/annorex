@@ -1960,9 +1960,12 @@ fn draw_reply_list(frame: &mut Frame, app: &mut App, area: Rect) {
         ListLine::Document(index) => Some(index),
         _ => None,
     });
+    // The date drops before the legend (design rule 8): it shows only when the legend fits too.
+    let legend_columns =
+        documents_legend(app).map_or(0, |legend| u16::try_from(legend.width() + 2).unwrap_or(u16::MAX));
     let columns = DocumentColumns {
         number: app.replies.len().to_string().len().max(2),
-        dates: inner.width >= LIST_DATE_MIN_WIDTH
+        dates: inner.width >= LIST_DATE_MIN_WIDTH.max(legend_columns)
             && app.replies.iter().any(|reply| !app.files.contains_key(&reply.id) && reply.at.is_some()),
         count: documents.map(|index| note_count(app, index).width()).max().unwrap_or(0),
         width: usize::from(body.width),

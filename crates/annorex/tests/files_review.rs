@@ -398,6 +398,27 @@ fn a_click_outside_the_start_box_does_nothing_and_a_click_on_a_row_opens_it() {
 }
 
 #[test]
+fn a_click_after_a_wheel_scroll_of_the_list_picks_the_row_under_the_mouse() {
+    let (_dir, mut app) = last_app_with(12);
+    let first = render(&mut app, 120, 14);
+    assert!(!first.contains("Reply 11"), "the list is longer than the box: {first}");
+    let wheel = |kind| MouseEvent { kind, column: 60, row: 7, modifiers: KeyModifiers::NONE };
+    for _ in 0..6 {
+        app.handle_mouse(wheel(MouseEventKind::ScrollDown));
+    }
+    let screen = render(&mut app, 120, 14);
+    assert_ne!(screen, first, "the wheel moved the list");
+    let (row, line) = screen
+        .lines()
+        .enumerate()
+        .find(|(_, line)| line.contains("Reply 11"))
+        .expect("the oldest reply shows after the scroll");
+    let column = line.find("Reply 11").expect("column");
+    click(&mut app, u16::try_from(column).expect("column"), u16::try_from(row).expect("row"));
+    assert_eq!(app.reply_position(), (11, 12), "the click picked Reply 11");
+}
+
+#[test]
 fn a_footer_hint_click_with_the_start_list_open_keeps_the_list() {
     let (_dir, mut app) = last_app_with(3);
     let screen = render(&mut app, 120, 20);
@@ -2424,6 +2445,21 @@ fn the_documents_list_has_one_title_and_the_marks_of_the_tree() {
     assert_eq!(style(mark + 3, row).fg, style(legend + 27, legend_row).fg, "M has the color of the legend");
     assert_eq!(style(mark, row).fg, style(legend + 10, legend_row).fg, "● has the color of the legend");
     assert_eq!(style(mark, row).fg, Some(ratatui::style::Color::Yellow), "the color of unsent notes");
+}
+
+#[test]
+fn the_date_drops_before_the_legend_in_a_narrow_list() {
+    let mut seen = (false, false);
+    for width in 60..=90 {
+        let (_dir, mut app) = documents_app();
+        let screen = render(&mut app, width, 24);
+        assert!(screen.contains('≠'), "the list has a file changed on disk at {width}: {screen}");
+        let legend = screen.contains("≠ changed on disk");
+        let date = screen.contains("12-06 10:");
+        assert!(legend || !date, "the date shows without the legend at {width}: {screen}");
+        seen = (seen.0 || legend, seen.1 || date);
+    }
+    assert_eq!(seen, (true, true), "both show in a wide enough list");
 }
 
 #[test]
