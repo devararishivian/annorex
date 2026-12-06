@@ -333,12 +333,6 @@ pub fn load_replies(session: &SessionRef) -> Result<Vec<Reply>, LoadError> {
 #[cfg(test)]
 #[allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic, reason = "tests assert by panicking")]
 mod tests {
-    #[test]
-    fn antigravity_session_id_is_the_conversation_folder() {
-        let path = PathBuf::from("/data/brain/abc-123/.system_generated/logs/transcript_full.jsonl");
-        assert_eq!(SessionRef::Antigravity(path).id(), "abc-123");
-    }
-
     use std::cell::RefCell;
     use std::ffi::OsString;
     use std::fmt::Write as _;
@@ -346,6 +340,12 @@ mod tests {
     use std::process::{ExitStatus, Output};
 
     use super::*;
+
+    #[test]
+    fn antigravity_session_id_is_the_conversation_folder() {
+        let path = PathBuf::from("/data/brain/abc-123/.system_generated/logs/transcript_full.jsonl");
+        assert_eq!(SessionRef::Antigravity(path).id(), "abc-123");
+    }
 
     fn exec_login_process() -> ProcessInfo {
         serde_json::from_str(include_str!("../tests/fixtures/rex/process-exec-login.json")).expect("process")

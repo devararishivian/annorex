@@ -471,7 +471,7 @@ fn not_an_agent_shows_in_the_pane() {
         "the focused pane is not running Antigravity CLI, Claude Code, Codex CLI, OpenCode, Pi, or OhMyPi";
     let state = AgentState { agent: None, safety: Safety::Clear { state: None } };
     let mut app = App::new(state, Screen::Error(message.into()), Vec::new(), &Config::default());
-    let screen = render(&mut app, 100, 12);
+    let screen = render(&mut app, 120, 12);
     let header = screen.lines().next().expect("header");
     assert!(header.contains("no agent"), "{header}");
     assert!(screen.contains(&format!("Annorex: {message}")), "{screen}");
