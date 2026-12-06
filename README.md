@@ -99,17 +99,17 @@ delete these lines and run `rex config reload`. The guide gives more install opt
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-shot-1-reply.png" alt="Annorex shows a reply of Claude Code with headings, a table, a Rust code block with its language label and syntax colors, and a warning alert. A part of the alert is selected, and the action bar above it shows the four note types" width="100%">
+<img src="docs/assets/annorex-shot-1-reply.png" alt="Annorex shows a reply of Claude Code with headings, two tables, a Rust code block with its language label and syntax colors, and a warning alert. A part of the alert is selected, and the action bar above it shows the four note types" width="100%">
 <br><sub>Read the reply as rich Markdown and select any text</sub>
 </td>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-shot-2-notes.png" alt="Annorex shows a reply with four notes: a comment, a replace with the new text, a remove on two code lines, and looks good on the warning alert. The note cards are in the right margin, and the note box is open below the alert" width="100%">
+<img src="docs/assets/annorex-shot-2-notes.png" alt="Annorex shows a reply with four notes: a replace with the new text, a remove on two code lines, looks good on a part of the warning alert, and a comment on a list item. The note cards are in the right margin" width="100%">
 <br><sub>Write precise notes in place</sub>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-shot-3-files.png" alt="Annorex shows the file tree with the legend box and the files that the agent changed, and src/lib.rs with syntax colors. The header row gives the path, language, lines, size, and changed. A comment card is on line 17" width="100%">
+<img src="docs/assets/annorex-shot-3-files.png" alt="Annorex shows the file tree with the legend box and the files that the agent changed, and src/lib.rs with syntax colors. The header row gives the path, language, lines, size, and changed. A comment card is on line 20" width="100%">
 <br><sub>Review the files that the agent changed</sub>
 </td>
 <td width="50%" valign="top">
@@ -119,12 +119,12 @@ delete these lines and run `rex config reload`. The guide gives more install opt
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-shot-5-sent.png" alt="Claude Code shows the message from Annorex: notes on the last reply, on an earlier reply, on PLAN.md, and on src/lib.rs, each with the text that it quotes. The agent starts to work" width="100%">
+<img src="docs/assets/annorex-shot-5-sent.png" alt="Claude Code shows the message from Annorex: notes on the last reply, on an earlier reply, on src/lib.rs, and on PLAN.md, each with the text that it quotes. The agent starts to work" width="100%">
 <br><sub>Send all notes to the agent in one message</sub>
 </td>
 <td width="50%" valign="top">
-<img src="docs/assets/annorex-shot-6-replies.png" alt="Annorex shows the list of documents over the viewer: three replies of the session and two open files. A dot marks each document with unsent notes, and each file shows its number of notes" width="100%">
-<br><sub>Review earlier replies and keep the notes of each one</sub>
+<img src="docs/assets/annorex-shot-6-replies.png" alt="Annorex shows the Documents list over the viewer. The Replies section has five replies of the session, and the Files section has two open files. A dot marks each document with unsent notes, M marks each file that the agent changed, and the note count shows in words. A legend row explains the marks" width="100%">
+<br><sub>Open each reply and file from one list. Each keeps its notes</sub>
 </td>
 </tr>
 </table>
