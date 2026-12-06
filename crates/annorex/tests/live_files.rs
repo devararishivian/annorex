@@ -1,5 +1,6 @@
-//! Live test of the files review on Claude Code, Pi, and `OpenCode` in a separate Rex session.
-//! The live harness does not start Codex yet.
+//! Live test of the files review on Claude Code, Pi, `OpenCode`, and Antigravity CLI in a separate Rex session.
+//! The live harness does not start Codex. It starts Antigravity CLI only when
+//! `ANNOREX_LIVE_ANTIGRAVITY_MODEL` is set.
 //!
 //! This test uses real agents. It runs only with `ANNOREX_LIVE=1`:
 //!

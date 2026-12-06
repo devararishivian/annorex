@@ -1,4 +1,4 @@
-//! Helpers of the live tests: the Rex session, the three agents, and the cleanup.
+//! Helpers of the live tests: the Rex session, the agents, and the cleanup.
 //!
 //! The model of each agent comes from an environment variable (see `live_model`). Without it, the
 //! agent uses its own default model. The cleanup removes the Rex session, the
@@ -24,6 +24,7 @@ use std::time::{Duration, Instant};
 
 use annorex::agent::Agent;
 use annorex::rex::{Rex, SystemRunner};
+use annorex_hosts::antigravity;
 use annorex_hosts::claude;
 use annorex_hosts::codex;
 use annorex_hosts::pi;
@@ -34,6 +35,7 @@ use annorex_hosts::{Role, opencode};
 pub(crate) const CLAUDE_MODEL_VAR: &str = "ANNOREX_LIVE_CLAUDE_MODEL";
 pub(crate) const PI_MODEL_VAR: &str = "ANNOREX_LIVE_PI_MODEL";
 pub(crate) const OPENCODE_MODEL_VAR: &str = "ANNOREX_LIVE_OPENCODE_MODEL";
+pub(crate) const ANTIGRAVITY_MODEL_VAR: &str = "ANNOREX_LIVE_ANTIGRAVITY_MODEL";
 
 /// The model of an agent from the environment variable `var`. `None` when the variable is not set
 /// or empty: then the agent uses its own default model.
@@ -100,9 +102,26 @@ impl Drop for Cleanup {
                 Agent::Pi => {
                     let _ = std::fs::remove_dir_all(self.roots.pi_sessions().join(pi::encoded_dir(cwd)));
                 }
-                // The live harness does not start Antigravity CLI, Codex, or OhMyPi yet: no session to
-                // remove. A later task adds the start and the cleanup of Antigravity CLI.
-                Agent::Antigravity | Agent::Codex | Agent::OhMyPi => {}
+                Agent::Antigravity => {
+                    let ids = antigravity_conversations_in(&self.roots.antigravity_app_data(), cwd);
+                    if !ids.is_empty() {
+                        let _ = Command::new("agy")
+                            .args(["conversations", "clean", "--yes"])
+                            .args(&ids)
+                            .stdout(Stdio::null())
+                            .stderr(Stdio::null())
+                            .status();
+                        // `clean` removes the conversation but leaves its `brain` folder [live].
+                        // The ids are safe path parts of this test folder only.
+                        for id in &ids {
+                            let _ = std::fs::remove_dir_all(
+                                self.roots.antigravity_app_data().join("brain").join(id),
+                            );
+                        }
+                    }
+                }
+                // The live harness does not start Codex or OhMyPi: no session to remove.
+                Agent::Codex | Agent::OhMyPi => {}
                 Agent::OpenCode => {
                     for id in opencode_sessions_in(&self.roots, cwd) {
                         let _ = Command::new("opencode")
@@ -138,6 +157,67 @@ pub(crate) fn opencode_sessions_in(roots: &Roots, cwd: &Path) -> Vec<String> {
         }
     }
     ids
+}
+
+/// The ids of the Antigravity CLI conversations whose folder is exactly `cwd`, from the summaries
+/// database and the prompt history (both read-only). An exact match only, never a parent folder:
+/// the cleanup must never remove a conversation of the user.
+pub(crate) fn antigravity_conversations_in(app_data: &Path, cwd: &Path) -> Vec<String> {
+    let mut wanted = vec![cwd.to_string_lossy().trim_end_matches('/').to_owned()];
+    if let Ok(real) = std::fs::canonicalize(cwd) {
+        wanted.push(real.to_string_lossy().trim_end_matches('/').to_owned());
+    }
+    let is_wanted = |path: &str| wanted.iter().any(|w| w == path.trim_end_matches('/'));
+    let mut ids: Vec<String> = Vec::new();
+    if let Ok(connection) = rusqlite::Connection::open_with_flags(
+        app_data.join(antigravity::SUMMARIES_DB),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    ) && let Ok(mut statement) =
+        connection.prepare("SELECT conversation_id, workspace_uris FROM conversation_summaries")
+        && let Ok(rows) = statement
+            .query_map([], |row| Ok((row.get::<_, Option<String>>(0)?, row.get::<_, Option<String>>(1)?)))
+    {
+        for (id, uris) in rows.filter_map(Result::ok) {
+            let (Some(id), Some(uris)) = (id, uris) else { continue };
+            let Ok(serde_json::Value::Array(uris)) = serde_json::from_str::<serde_json::Value>(&uris) else {
+                continue;
+            };
+            if uris
+                .iter()
+                .filter_map(|u| u.as_str())
+                .filter_map(antigravity::path_of_file_uri)
+                .any(|p| is_wanted(&p))
+            {
+                ids.push(id);
+            }
+        }
+    }
+    if let Ok(text) = std::fs::read_to_string(app_data.join(antigravity::HISTORY_FILE)) {
+        for line in text.lines() {
+            let Ok(entry) = serde_json::from_str::<serde_json::Value>(line.trim()) else { continue };
+            let (Some(id), Some(workspace)) = (
+                entry.get("conversationId").and_then(serde_json::Value::as_str),
+                entry.get("workspace").and_then(serde_json::Value::as_str),
+            ) else {
+                continue;
+            };
+            if is_wanted(workspace) {
+                ids.push(id.to_owned());
+            }
+        }
+    }
+    ids.retain(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
+/// The prompt that the user typed, from an Antigravity CLI `USER_INPUT` step: the text between
+/// `<USER_REQUEST>` and `</USER_REQUEST>`, else the whole text.
+pub(crate) fn unwrap_antigravity_prompt(text: &str) -> &str {
+    let trimmed = text.trim();
+    let Some(rest) = trimmed.strip_prefix("<USER_REQUEST>") else { return trimmed };
+    rest.split_once("</USER_REQUEST>").map_or(rest, |(inner, _)| inner).trim()
 }
 
 pub(crate) fn log(start: Instant, text: &str) {
@@ -271,7 +351,13 @@ pub(crate) fn trust_live_root(rex: &Rex<SystemRunner>, session: &str, anchor_blo
 
 pub(crate) fn start_agents(start: Instant, cleanup: &mut Cleanup) -> (String, Vec<LiveAgent>) {
     let mut dirs = Vec::new();
-    for agent in [Agent::ClaudeCode, Agent::Pi, Agent::OpenCode] {
+    let mut kinds = vec![Agent::ClaudeCode, Agent::Pi, Agent::OpenCode];
+    if live_model(ANTIGRAVITY_MODEL_VAR).is_some() {
+        kinds.push(Agent::Antigravity);
+    } else {
+        log(start, &format!("{ANTIGRAVITY_MODEL_VAR} is not set: the agy cases are skipped"));
+    }
+    for agent in kinds {
         let dir = live_tempdir("annorex-live-");
         let cwd = dir.path().canonicalize().expect("canonical dir");
         cleanup.agents.push((agent, cwd.clone()));
@@ -283,8 +369,14 @@ pub(crate) fn start_agents(start: Instant, cleanup: &mut Cleanup) -> (String, Ve
             Agent::ClaudeCode => [vec!["claude".into()], model_args(CLAUDE_MODEL_VAR)].concat(),
             Agent::Pi => [vec!["pi".into()], model_args(PI_MODEL_VAR)].concat(),
             Agent::Codex => vec!["codex".into()],
-            // The live harness does not start Antigravity CLI yet; a later task adds the start.
-            Agent::Antigravity => vec!["agy".into()],
+            Agent::Antigravity => {
+                let settings = serde_json::json!({ "trustedWorkspaces": [cwd.to_string_lossy()] });
+                [
+                    vec!["agy".into(), "--settings".into(), settings.to_string()],
+                    model_args(ANTIGRAVITY_MODEL_VAR),
+                ]
+                .concat()
+            }
             Agent::OhMyPi => vec!["omp".into()],
             Agent::OpenCode => {
                 std::fs::write(cwd.join("opencode.json"), opencode_config()).expect("opencode.json");
@@ -367,8 +459,19 @@ pub(crate) fn human_messages(rex: &Rex<SystemRunner>, roots: &Roots, live: &Live
             .and_then(|(path, _)| std::fs::read_to_string(path).ok())
             .map(|text| codex::parse_messages(&text, 1000))
             .unwrap_or_default(),
-        // The live harness does not read Antigravity CLI replies yet; a later task adds it.
-        Agent::Antigravity | Agent::OhMyPi => Vec::new(),
+        Agent::Antigravity => antigravity::sessions_for_cwd(&roots.antigravity_app_data(), &live.cwd, 1)
+            .into_iter()
+            .next()
+            .and_then(|(path, _)| std::fs::read_to_string(path).ok())
+            .map(|text| antigravity::parse_messages(&text, 1000))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|message| annorex_hosts::Message {
+                text: unwrap_antigravity_prompt(&message.text).to_owned(),
+                ..message
+            })
+            .collect(),
+        Agent::OhMyPi => Vec::new(),
         Agent::OpenCode => roots
             .opencode_databases()
             .iter()

@@ -1,5 +1,6 @@
-//! Live test of annotating and sending on Claude Code, Pi, and `OpenCode` in a separate Rex session.
-//! The live harness does not start Codex yet.
+//! Live test of annotating and sending on Claude Code, Pi, `OpenCode`, and Antigravity CLI in a separate Rex session.
+//! The live harness does not start Codex. It starts Antigravity CLI only when
+//! `ANNOREX_LIVE_ANTIGRAVITY_MODEL` is set.
 //!
 //! This test uses real agents and real model calls. It runs only with `ANNOREX_LIVE=1`:
 //!
@@ -53,7 +54,6 @@ fn heading(agent: Agent) -> String {
         Agent::OpenCode => "OPENCODE",
         Agent::Codex => "CODEX",
         Agent::OhMyPi => "OMP",
-        // The live harness does not start Antigravity CLI yet; a later task adds it.
         Agent::Antigravity => "ANTIGRAVITY",
     };
     format!("ANNOREX-M2-{name}")

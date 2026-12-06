@@ -1,4 +1,4 @@
-//! Live test of the `annorex_last` action on Claude Code, Pi, and `OpenCode` in a separate Rex
+//! Live test of the `annorex_last` action on Claude Code, Pi, `OpenCode`, and Antigravity CLI in a separate Rex
 //! session.
 //!
 //! This test uses real agents and real model calls. It runs only with `ANNOREX_LIVE=1`:
@@ -48,7 +48,6 @@ fn heading(agent: Agent) -> String {
         Agent::OpenCode => "OPENCODE",
         Agent::Codex => "CODEX",
         Agent::OhMyPi => "OMP",
-        // The live harness does not start Antigravity CLI yet; a later task adds it.
         Agent::Antigravity => "ANTIGRAVITY",
     };
     format!("ANNOREX-M1-{name}")

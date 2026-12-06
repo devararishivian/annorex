@@ -1,5 +1,6 @@
-//! Live delivery into Claude Code, Pi, and `OpenCode` in a separate Rex session.
-//! The live harness does not start Codex yet.
+//! Live delivery into Claude Code, Pi, `OpenCode`, and Antigravity CLI in a separate Rex session.
+//! The live harness does not start Codex. It starts Antigravity CLI only when
+//! `ANNOREX_LIVE_ANTIGRAVITY_MODEL` is set.
 //!
 //! This test uses real agents and real model calls. It runs only with `ANNOREX_LIVE=1`:
 //!
@@ -44,7 +45,6 @@ fn closest(rex: &Rex<SystemRunner>, roots: &Roots, live: &LiveAgent) -> String {
 
 fn busy_task(agent: Agent) -> &'static str {
     match agent {
-        // The live harness does not start Antigravity CLI yet; a later task adds it.
         Agent::Antigravity | Agent::ClaudeCode => {
             "Write a 1200-word essay about the history of tea. Do not use any tools."
         }
