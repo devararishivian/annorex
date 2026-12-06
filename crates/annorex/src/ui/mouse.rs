@@ -421,7 +421,8 @@ impl App {
 
     /// The wheel: scroll the part under the pointer. The focus and the selection stay.
     fn wheel(&mut self, (column, row): (u16, u16), forward: bool) {
-        let hit = self.hits.at(column, row).copied();
+        // The wheel goes through the toast to the part under it.
+        let hit = self.hits.under_toast(column, row).copied();
         if let Some(editor) = self.editor.as_mut() {
             // The note box takes the wheel over itself. Elsewhere the wheel does nothing.
             if matches!(hit, Some(Hit::Editor | Hit::EditorSave | Hit::EditorCancel)) {

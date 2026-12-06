@@ -65,6 +65,16 @@ impl HitMap {
         let point = Position::new(column, row);
         self.areas.iter().rev().find(|(area, _)| area.contains(point)).map(|(_, hit)| hit)
     }
+
+    /// The hit at a point as if the toast were not there.
+    pub(crate) fn under_toast(&self, column: u16, row: u16) -> Option<&Hit> {
+        let point = Position::new(column, row);
+        self.areas
+            .iter()
+            .rev()
+            .find(|(area, hit)| *hit != Hit::Toast && area.contains(point))
+            .map(|(_, hit)| hit)
+    }
 }
 
 #[cfg(test)]

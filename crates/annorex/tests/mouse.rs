@@ -11,7 +11,7 @@ use annorex::deliver::DeliveryMode;
 use annorex::replies::{Candidate, Reply, SessionRef};
 use annorex::review::Kind;
 use annorex::safety::Safety;
-use annorex::ui::{AgentState, App, Effect, Mode, Screen, draw};
+use annorex::ui::{AgentState, App, Effect, Level, Mode, Screen, draw};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -784,6 +784,17 @@ fn wheel_over_the_empty_part_of_a_side_part_scrolls_it() {
     let _ = frame(&mut app, WIDE);
     wheel_down(&mut app, (WIDE.0 - 2, 5));
     assert!(app.doc_scrolled(), "the wheel on the empty rail scrolled the document");
+}
+
+#[test]
+fn wheel_over_a_toast_scrolls_the_view_under_it() {
+    let mut app = viewer(&paragraphs(60));
+    app.notify(Level::Error, "a toast over the document");
+    let screen = frame(&mut app, WIDE);
+    let at = find(&screen, "a toast");
+    wheel_down(&mut app, at);
+    assert!(app.doc_scrolled(), "the wheel over the toast scrolled the document");
+    assert!(shows(&frame(&mut app, WIDE), "a toast"), "the toast stays");
 }
 
 #[test]
