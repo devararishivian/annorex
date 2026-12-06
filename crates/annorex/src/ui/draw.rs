@@ -124,7 +124,7 @@ pub(super) fn footer_hints(app: &App) -> Vec<Hint> {
     let lists = |out: &mut Vec<Hint>| {
         out.extend(send_keys());
         out.push(hint(Action::Annotations, &k(Action::Annotations), "notes"));
-        let list = hint(Action::Replies, &k(Action::Replies), "list");
+        let list = hint(Action::Replies, &k(Action::Replies), "documents");
         let tree = hint(Action::Tree, &k(Action::Tree), "tree");
         if file_keys {
             out.extend([tree, hint(Action::FindFile, &k(Action::FindFile), "find"), list]);

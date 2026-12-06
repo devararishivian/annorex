@@ -458,10 +458,10 @@ fn click_on_a_stale_card_does_nothing() {
 
 #[test]
 fn click_on_a_footer_hint_does_the_action() {
-    // At 120 columns the send keys leave no room for `p list`.
+    // At 120 columns the send keys leave no room for `p documents`.
     let mut app = viewer(THREE);
     let screen = frame(&mut app, (200, 20));
-    click(&mut app, find(&screen, "p list"));
+    click(&mut app, find(&screen, "p documents"));
     let screen = frame(&mut app, (200, 20));
     assert!(rows(&screen).iter().any(|row| row.contains("Replies")), "the reply list opened");
     let mut app = viewer(THREE);
@@ -954,7 +954,7 @@ fn the_footer_stays_on_one_row_and_keeps_help_and_quit() {
     assert!(find_from(&screen, "enter actions", 0).is_none(), "{}", rows(&screen).join("\n"));
     // A hint of the footer still takes a click.
     let screen = frame(&mut app, (160, 40));
-    let (x, y) = find(&screen, "p list");
+    let (x, y) = find(&screen, "p documents");
     click(&mut app, (x, y));
     let screen = frame(&mut app, (160, 40));
     assert!(rows(&screen).iter().any(|row| row.contains("Replies")), "the reply list opened");
