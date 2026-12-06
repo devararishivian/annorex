@@ -776,8 +776,7 @@ fn path_from_end(path: &Path, room: u16) -> String {
     last
 }
 
-/// The row above an open file: the path, the language, the number of lines, the size, and `changed`
-/// when the agent changed the file. A cut file gives the number of its first lines that the viewer shows. A narrow row cuts the path at the start, then cuts the end.
+/// The row above an open file: path, language, lines, size, and `changed`. A narrow row cuts the path, then the end.
 fn file_header(file: &OpenFile, language: Option<&str>, changed: bool, width: u16) -> Line<'static> {
     let mut lines = match file.lines {
         1 => "1 line".to_owned(),
