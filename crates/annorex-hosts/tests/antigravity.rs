@@ -239,6 +239,13 @@ fn a_step_with_only_tool_calls_is_not_a_reply() {
 }
 
 #[test]
+fn a_step_with_text_and_tool_calls_is_a_reply() {
+    let both_in_one = r#"{"step_index":1,"type":"PLANNER_RESPONSE","status":"DONE","content":"I will write it.","tool_calls":[{"name":"write_file","args":{"Path":"/abs/notes.md"}}]}"#;
+    let messages = parse_messages(&format!("{PROMPT}\n{both_in_one}\n"), 5);
+    assert!(messages.iter().any(|m| m.role == Role::Assistant && m.text == "I will write it."));
+}
+
+#[test]
 fn a_cut_last_line_is_skipped_and_n_counts_replies() {
     let older = r#"{"step_index":1,"type":"PLANNER_RESPONSE","content":"first reply"}"#;
     let jsonl = format!("{older}\n{PROMPT}\n{REPLY}\n{{\"step_index\":4,\"type\":\"PLANNER_RESP");

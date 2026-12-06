@@ -24,7 +24,11 @@ pub fn parse_changed(jsonl: &str, turns: usize) -> Vec<Changed> {
     let mut pending: VecDeque<Option<String>> = VecDeque::new();
     for (n, line) in jsonl.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).enumerate() {
         match line.get("type").and_then(Value::as_str) {
-            Some("USER_INPUT") => events.push(Event::Prompt),
+            Some("USER_INPUT") => {
+                // A new prompt cannot get the results of an older turn. Drop calls that never got one.
+                pending.clear();
+                events.push(Event::Prompt);
+            }
             Some("PLANNER_RESPONSE") => {
                 let calls = line.get("tool_calls").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
                 for (i, call) in calls.iter().enumerate() {
@@ -95,6 +99,27 @@ mod tests {
     fn a_call_with_no_result_is_not_listed() {
         let lines = [prompt(), calls(&[("write_file", "/w/a.md")])];
         assert_eq!(run(&lines, 1), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_call_with_no_result_does_not_shift_a_later_turn() {
+        let lines = [
+            prompt(),
+            calls(&[("write_file", "/w/a.md")]),
+            prompt(),
+            calls(&[("run_command", "/w/x")]),
+            result("DONE"),
+            calls(&[("edit_file", "/w/b.md")]),
+            result("ERROR"),
+        ];
+        assert_eq!(run(&lines, 2), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_reply_with_text_and_calls_counts_its_paths() {
+        let line = r#"{"type":"PLANNER_RESPONSE","status":"DONE","content":"done","tool_calls":[{"name":"write_file","args":{"Path":"/w/a.md"}}]}"#;
+        let lines = [prompt(), line.to_owned(), result("DONE")];
+        assert_eq!(run(&lines, 1), ["/w/a.md"]);
     }
 
     #[test]

@@ -47,6 +47,8 @@ pub fn transcript_path(app_data: &Path, conversation_id: &str) -> PathBuf {
 /// maximum of `limit`: those whose workspace is `cwd`, else those whose workspace contains it.
 /// Workspaces come from the summaries database and the prompt history together. When the
 /// database cannot be read, the history alone decides. Subagent conversations do not count.
+/// The parent folder fallback runs whenever no conversation of the exact folder has a reply,
+/// also when the exact folder has conversations that are still empty.
 pub fn sessions_for_cwd(app_data: &Path, cwd: &Path, limit: usize) -> Vec<(PathBuf, SystemTime)> {
     let mut wanted = vec![normalize(&cwd.to_string_lossy())];
     if let Ok(real) = std::fs::canonicalize(cwd) {
