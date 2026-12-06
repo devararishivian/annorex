@@ -6,6 +6,7 @@
 //! `projects_dir`, a process-table snapshot, and an env lookup. Only [`roots`] reads the
 //! process environment, and only through [`roots::Roots::from_env`].
 
+pub mod antigravity;
 pub mod changes;
 pub mod claude;
 pub mod codex;
@@ -25,6 +26,9 @@ use std::path::PathBuf;
 /// A supported agent host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Host {
+    /// Antigravity CLI (`agy`): one folder per conversation under `~/.gemini/antigravity-cli`,
+    /// found by the folder in the summaries database and the prompt history.
+    Antigravity,
     ClaudeCode,
     Pi,
     /// `OpenCode`: sessions, messages and parts in `SQLite` (`<xdg data>/opencode/opencode.db`),
@@ -41,6 +45,7 @@ impl Host {
     /// The short label the UI uses.
     pub fn label(self) -> &'static str {
         match self {
+            Self::Antigravity => "antigravity",
             Self::ClaudeCode => "claude",
             Self::Pi => "pi",
             Self::OpenCode => "opencode",
@@ -52,6 +57,7 @@ impl Host {
     /// The product name the UI shows to people.
     pub fn display_name(self) -> &'static str {
         match self {
+            Self::Antigravity => "Antigravity CLI",
             Self::ClaudeCode => "Claude Code",
             Self::Pi => "Pi",
             Self::OpenCode => "OpenCode",
@@ -60,8 +66,10 @@ impl Host {
         }
     }
 
-    /// Every host with a transcript reader, for messages that list them.
-    pub const ALL: [Host; 5] = [Host::ClaudeCode, Host::Pi, Host::OpenCode, Host::Codex, Host::OhMyPi];
+    /// Every host with a transcript reader, for messages that list them: alphabetical, `OhMyPi` last
+    /// because its support is best effort.
+    pub const ALL: [Host; 6] =
+        [Host::Antigravity, Host::ClaudeCode, Host::Codex, Host::OpenCode, Host::Pi, Host::OhMyPi];
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

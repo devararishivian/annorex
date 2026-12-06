@@ -8,14 +8,20 @@ fn display_name_is_the_product_name() {
 }
 
 #[test]
-fn codex_is_the_fourth_host() {
-    assert_eq!(Host::Codex.display_name(), "Codex CLI");
-    assert_eq!(Host::ALL[3], Host::Codex);
+fn antigravity_is_the_first_host() {
+    assert_eq!(Host::Antigravity.display_name(), "Antigravity CLI");
+    assert_eq!(Host::ALL[0], Host::Antigravity);
 }
 
 #[test]
-fn ohmypi_is_the_fifth_host() {
+fn codex_is_the_third_host() {
+    assert_eq!(Host::Codex.display_name(), "Codex CLI");
+    assert_eq!(Host::ALL[2], Host::Codex);
+}
+
+#[test]
+fn ohmypi_is_the_last_host() {
     assert_eq!(Host::OhMyPi.display_name(), "OhMyPi");
-    assert_eq!(Host::ALL.len(), 5);
-    assert_eq!(Host::ALL[4], Host::OhMyPi);
+    assert_eq!(Host::ALL.len(), 6);
+    assert_eq!(Host::ALL[5], Host::OhMyPi);
 }

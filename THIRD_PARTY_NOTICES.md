@@ -14,7 +14,8 @@ and the licenses of their grammars and themes.
 - Commit: `83b0cd91e287df391d5b27029140ff72c32c085d`, for all parts except the keys of the note box, the skipped
   folders, the hidden toggle, and the hanging indent. These parts come from the later commit
   `e537abdefa7f404c62bb51f927cbe426fbdf500c`. The license did not change. The Codex reader `codex.rs` comes from
-  the commit `34c238ad49a498740bdad60343df18528d68d6f6`.
+  the commit `34c238ad49a498740bdad60343df18528d68d6f6`. The Antigravity reader `antigravity.rs` comes from the commit
+  `5613c99`.
 - License: MIT
 - Files in Annorex that come from plannotator-tui:
     - `crates/annorex-hosts/src/lib.rs`, `claude/mod.rs`, `claude/entries.rs`, `claude/ladder.rs`,
@@ -24,6 +25,10 @@ and the licenses of their grammars and themes.
       Annorex changed the reader to take the sessions folder, and removed `find_transcripts`,
       `find_transcripts_by_id`, and `thread_of`. It added `sessions_for_cwd`. It keeps only the final answers and the
       prompts.
+    - `crates/annorex-hosts/src/antigravity.rs` (from `crates/plannotator-tui-hosts/src/antigravity.rs` at commit
+      `5613c99`). Annorex changed the reader to take the app data folder. It does not read `ANTIGRAVITY_CLI_HOME`. It
+      removed `find_transcript`, `find_transcript_by_id`, `conversation_of`, and the shell marker constants. It added
+      `sessions_for_cwd`.
     - `crates/annorex-hosts/src/roots.rs` (from `crates/plannotator-tui/src/last/roots.rs`)
     - `crates/annorex-hosts/tests/claude.rs`, `exact_session.rs`, `ladder.rs`, `opencode.rs`, `pi.rs`, and `roots.rs`
       (from `crates/plannotator-tui-hosts/tests/`)
@@ -38,7 +43,7 @@ and the licenses of their grammars and themes.
       (from `crates/plannotator-tui/src/wrap/hang.rs` at commit `e537abd`)
     - The lint table in the root `Cargo.toml` and the root `rustfmt.toml`
 - These files in `crates/annorex-hosts/` are Annorex code: `changes.rs`, `claude/changes.rs`, `pi_changes.rs`,
-  `opencode_changes.rs`, `codex_changes.rs`, `tests/display_name.rs`, `tests/codex.rs`,
+  `opencode_changes.rs`, `codex_changes.rs`, `tests/display_name.rs`, `tests/codex.rs`, `tests/antigravity.rs`,
   `tests/fixtures/claude-code-new-records.jsonl`, `tests/fixtures/pi-new-records.jsonl`, and the folder
   `tests/fixtures/codex/`.
 

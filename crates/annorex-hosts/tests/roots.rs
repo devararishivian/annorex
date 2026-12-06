@@ -79,3 +79,18 @@ fn omp_sessions_follow_the_agent_dir_then_the_config_dir_then_the_default() {
         PathBuf::from("/h/.omp/agent/sessions")
     );
 }
+
+#[test]
+fn antigravity_app_data_follows_its_variable() {
+    let set: HashMap<&str, OsString> =
+        [("ANTIGRAVITY_APP_DATA_DIR", "root/agy".into())].into_iter().collect();
+    let roots = Roots::from_lookup(PathBuf::from("home"), |key| set.get(key).cloned());
+    assert_eq!(roots.antigravity_app_data(), PathBuf::from("root/agy"));
+    let empty: HashMap<&str, OsString> =
+        [("ANTIGRAVITY_APP_DATA_DIR", OsString::new())].into_iter().collect();
+    let roots = Roots::from_lookup(PathBuf::from("home"), |key| empty.get(key).cloned());
+    assert_eq!(roots.antigravity_app_data(), PathBuf::from("home/.gemini/antigravity-cli"));
+    let other: HashMap<&str, OsString> = [("ANTIGRAVITY_CLI_HOME", "root/cli".into())].into_iter().collect();
+    let roots = Roots::from_lookup(PathBuf::from("home"), |key| other.get(key).cloned());
+    assert_eq!(roots.antigravity_app_data(), PathBuf::from("home/.gemini/antigravity-cli"));
+}

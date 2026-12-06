@@ -21,6 +21,7 @@ pub struct Roots {
     omp_config_dir: Option<PathBuf>,
     opencode_db: Option<PathBuf>,
     codex_home: PathBuf,
+    antigravity_app_data: PathBuf,
     xdg_data_home: PathBuf,
 }
 
@@ -40,6 +41,8 @@ impl Roots {
             omp_config_dir: path("PI_CONFIG_DIR"),
             opencode_db: path("OPENCODE_DB"),
             codex_home: path("CODEX_HOME").unwrap_or_else(|| home.join(".codex")),
+            antigravity_app_data: path("ANTIGRAVITY_APP_DATA_DIR")
+                .unwrap_or_else(|| home.join(crate::antigravity::DEFAULT_APP_DATA_DIR)),
             xdg_data_home,
             home,
         }
@@ -78,6 +81,11 @@ impl Roots {
     /// Codex CLI's rollout files: `$CODEX_HOME/sessions`, else `~/.codex/sessions`.
     pub fn codex_sessions(&self) -> PathBuf {
         self.codex_home.join("sessions")
+    }
+
+    /// Antigravity CLI's app data folder: `$ANTIGRAVITY_APP_DATA_DIR`, else `~/.gemini/antigravity-cli`.
+    pub fn antigravity_app_data(&self) -> PathBuf {
+        self.antigravity_app_data.clone()
     }
 
     pub fn opencode_databases(&self) -> Vec<PathBuf> {
