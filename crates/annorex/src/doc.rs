@@ -112,12 +112,18 @@ pub(crate) fn apply_syntax(spans: Vec<DocSpan>, ranges: &[(Range<usize>, Style)]
         ranges.iter().find(|(range, _)| range.contains(&at)).map_or_else(Style::default, |(_, style)| *style)
     };
     let mut out = Vec::with_capacity(spans.len());
+    // The text that the parser made up (spaces for a partly used tab) is longer than its source. The
+    // ranges count the made-up text, so the spans after it move by its extra length.
+    let mut extra = 0;
     for span in spans {
         let Some(source) = span.source.clone() else {
             out.push(span);
             continue;
         };
-        let from = source.range.start.saturating_sub(base);
+        let from = source.range.start.saturating_sub(base) + extra;
+        if !source.exact && span.text != TAB {
+            extra += span.text.len().saturating_sub(source.range.len());
+        }
         if !source.exact || span.text.is_empty() {
             out.push(DocSpan { style: SpanStyle { syntax: Some(style_at(from)), ..span.style }, ..span });
             continue;
@@ -1473,6 +1479,16 @@ mod tests {
             let source_range = keyword.source.as_ref().map(|s| s.range.clone()).expect("source");
             assert_eq!(&doc.source[source_range], "fn");
         }
+    }
+
+    #[test]
+    fn colors_stay_on_their_text_after_a_partly_used_tab() {
+        // The tab ends at column 4 and the list item uses 2 columns, so pulldown-cmark makes up 2 spaces.
+        let doc = Doc::parse("- item\n\n  ```rust\n\tfn a() {}\n  ```\n");
+        assert_exact_sources(&doc);
+        let keyword = doc.lines.iter().flat_map(|line| line.spans.iter()).find(|span| span.text == "fn");
+        let colored = keyword.is_some_and(|span| span.style.syntax.is_some_and(|style| style.fg.is_some()));
+        assert!(colored, "`fn` has no color: {:?}", doc.lines[2].spans);
     }
 
     #[test]
