@@ -45,7 +45,7 @@ start, read the [README](../README.md). For the design, read [ARCHITECTURE.md](A
 - `annorex deliver` sends text from standard input to the agent in a pane. It removes escape characters and control
   characters, pastes the text as one bracketed paste, and presses Enter.
 
-The tests show that a multi-line Markdown message arrives intact in Claude Code, OpenCode, and Pi, also when the agent
+The tests show that a multi-line Markdown message arrives intact in Antigravity CLI, Claude Code, OpenCode, and Pi, also when the agent
 is busy.
 
 ## Install
@@ -149,7 +149,8 @@ open one. It does not open a second one, also for another agent. A second tab op
 Rex ends the zoom of a pane when the layer opens. Rex does not restore the zoom when you close the viewer. If the open
 Annorex is for another agent, the action shows this message:
 
-`Annorex is already open in this tab, for {agent}. It is in front now. Press q there to close it, then open Annorex again.`
+`Annorex is already open in this tab, for {agent}. It is in front now. Press q there to close it, then open Annorex
+again.`
 
 `{agent}` is the product name: Antigravity CLI, Claude Code, Codex CLI, OpenCode, Pi, or OhMyPi.
 
@@ -161,7 +162,11 @@ newest reply is selected. Press `enter` to open the selected reply. Press `esc` 
 keys of the document on the screen: reply keys for a reply, file keys for a file. All keys work in both viewers. One
 send gives the notes on all replies and files to the agent.
 
-The list of replies and files is called Documents. Its title is always `Documents`. The list has a section `Replies` and a section `Files`. A section appears when the list has a document of that kind. A count such as `2 notes` appears only when a document has notes. The marks are `▎` for the document on the screen, `●` for unsent notes, `M` for a file that the agent changed, and `≠` for a file that changed on disk. A legend row at the bottom explains the marks. In a narrow box, Annorex first leaves out the date. It leaves out the legend row when the row does not fit.
+The list of replies and files is called Documents. Its title is always `Documents`. The list has a section `Replies` and
+a section `Files`. A section appears when the list has a document of that kind. A count such as `2 notes` appears only
+when a document has notes. The marks are `▎` for the document on the screen, `●` for unsent notes, `M` for a file that
+the agent changed, and `≠` for a file that changed on disk. A legend row at the bottom explains the marks. In a narrow
+box, Annorex first leaves out the date. It leaves out the legend row when the row does not fit.
 
 ## Update
 
@@ -232,9 +237,9 @@ picker](#the-agent-picker).
 
 ## Review the last reply
 
-Focus the pane of Antigravity CLI, Claude Code, Codex CLI, OpenCode, Pi, or OhMyPi. Press the key that you bound, or run "Annorex: review
-the last reply" from the command palette. The action `annorex_last` opens the viewer over the full window. If an Annorex
-is already open in the tab, the action focuses it.
+Focus the pane of Antigravity CLI, Claude Code, Codex CLI, OpenCode, Pi, or OhMyPi. Press the key that you bound, or run
+"Annorex: review the last reply" from the command palette. The action `annorex_last` opens the viewer over the full
+window. If an Annorex is already open in the tab, the action focuses it.
 
 The header shows the agent and its state, for example `Claude Code (idle)` or `OpenCode (waiting for permission)`.
 Annorex reads the state again every 2 seconds.
@@ -335,7 +340,7 @@ and an open note box close it too.
 | `X`           | Discard the notes of the document on the screen (asks first)     |
 | `/`           | Find text (the case is ignored)                                  |
 | `n` / `N`     | Go to the next or the previous match                             |
-| `p`           | Open or close the Documents list                 |
+| `p`           | Open or close the Documents list                                 |
 | `tab`         | Move the focus between the tree, the document, and the card rail |
 | `r`           | Read the transcript again                                        |
 | `?`           | Open the help screen                                             |
@@ -410,12 +415,13 @@ reply. The last-reply viewer starts without the tree. `T` shows the tree with th
 narrow window, `T` opens and closes the tree. The Documents list (`p`), the file finder (`ctrl+p`), and the session
 picker open in a box in the center, at all widths.
 
-The header shows the view, the agent and its state, and the position. It adds `unsent in reply 1,3` or
-`unsent in 2 files` when notes are not sent. On the right, it has the send button `[ Send N → agent ▸ ]`. With no notes,
-the button is dim: `[ Send ▸ ]`. It is dim while the agent shows a dialog too. While the agent works, the button adds
-`queued` for Antigravity CLI and Claude Code, or `steers` for Codex CLI, OpenCode, Pi, and OhMyPi. After a send, it shows `[ Sent HH:MM ]`.
-The footer shows the keys of the current mode. The note keys and `S send`, `P paste`, and `Y copy` come first. The
-footer always has one row. Annorex leaves out the hints that do not fit, from the end. `? help` and `q quit` stay while they fit.
+The header shows the view, the agent and its state, and the position. It adds `unsent in reply 1,3` or `unsent in 2
+files` when notes are not sent. On the right, it has the send button `[ Send N → agent ▸ ]`. With no notes, the button
+is dim: `[ Send ▸ ]`. It is dim while the agent shows a dialog too. While the agent works, the button adds `queued` for
+Antigravity CLI and Claude Code, or `steers` for Codex CLI, OpenCode, Pi, and OhMyPi. After a send, it shows `[ Sent
+HH:MM ]`. The footer shows the keys of the current mode. The note keys and `S send`, `P paste`, and `Y copy` come first.
+The footer always has one row. Annorex leaves out the hints that do not fit, from the end. `? help` and `q quit` stay
+while they fit.
 
 The card rail marks one active note. When the document has the focus, it is the first note at the focus. When the rail
 has the focus, it is the note under the rail cursor. The active card has a thick border, a filled title bar, and the
@@ -426,8 +432,8 @@ green underline. A comment has a yellow underline. Remove is red and crossed out
 bar in the note color shows in the left margin of each row under a note. The cyan focus bar shows on the focused block
 instead.
 
-Annorex shows code in color. A fenced code block in a Markdown document, and a whole source file, use the grammar of
-the language. The colors are terminal palette colors, so they follow the palette of your terminal. A code block has a dim
+Annorex shows code in color. A fenced code block in a Markdown document, and a whole source file, use the grammar of the
+language. The colors are terminal palette colors, so they follow the palette of your terminal. A code block has a dim
 row above it with the name of its language. Annorex shows no colors for a file of more than 512 KiB or a file with a
 line of more than 4000 bytes. The header of the file then says `no colors: large file` or `no colors: long line`.
 
@@ -473,17 +479,23 @@ While a question or the whole-file dialog is open, only a click on one of its bu
 mouse event. There is no right click and no hover action.
 Annorex has no key that copies the selected text. `Y` copies the notes with their quoted text.
 
-Pi and OpenCode can have more than one session in the same directory. If Annorex cannot find the session of the agent
+Antigravity CLI, Codex CLI, OpenCode, Pi, and OhMyPi can have more than one session in the same directory. If Annorex cannot find the session of the agent
 with certainty, the list shows the sessions, newest first. Select one with `enter`. If Annorex finds no replies (for
 example, the agent did not answer yet), the list says why, and `r` looks again. The files still work.
 
 ### Antigravity CLI
 
-Antigravity CLI needs no extension and no install step. Annorex finds it in a pane through the program status of Rex (`app: "antigravity"`). It can also use the process names `antigravity` and `agy`.
+Antigravity CLI needs no extension and no install step. Annorex finds it in a pane through the program status of Rex
+(`app: "antigravity"`). It can also use the process names `antigravity` and `agy`.
+If you set `AGY_CLI_OSC7501=off`, Antigravity CLI reports no state to Rex. Annorex then finds the agent from its
+process name and shows its replies. It refuses to send notes, because the agent has not reported its state.
 
-Antigravity CLI keeps its data in `~/.gemini/antigravity-cli`. The variable `ANTIGRAVITY_APP_DATA_DIR` changes this folder. Annorex does not read `ANTIGRAVITY_CLI_HOME`.
+Antigravity CLI keeps its data in `~/.gemini/antigravity-cli`. The variable `ANTIGRAVITY_APP_DATA_DIR` changes this
+folder. Annorex does not read `ANTIGRAVITY_CLI_HOME`.
 
-Annorex reads the conversations of the work directory of the agent, newest first. An exact match of the folder comes first, and a parent folder is the fallback. Annorex skips the conversations of subagents. It reads the steps of each conversation from `brain/<id>/.system_generated/logs/transcript_full.jsonl`.
+Annorex reads the conversations of the work directory of the agent, newest first. An exact match of the folder comes
+first, and a parent folder is the fallback. Annorex skips the conversations of subagents. It reads the steps of each
+conversation from `brain/<id>/.system_generated/logs/transcript_full.jsonl`.
 
 ### OpenCode and Claude Code storage
 
@@ -578,8 +590,8 @@ A send follows these steps. `annorex deliver` uses the same steps.
 
 Annorex never sends again automatically. If a step before the paste fails, Annorex writes nothing to the agent.
 
-An idle agent starts to work on the notes. When the agent is busy, it still gets the message. Antigravity CLI and Claude Code queue the
-message. Codex CLI, OpenCode, Pi, and OhMyPi use it to steer the current task.
+An idle agent starts to work on the notes. When the agent is busy, it still gets the message. Antigravity CLI and Claude
+Code queue the message. Codex CLI, OpenCode, Pi, and OhMyPi use it to steer the current task.
 
 `S` refuses to send when the agent shows a dialog, such as a permission prompt. A toast says
 `Not sent: the agent shows a permission dialog. Your notes are kept.` Your notes stay in the draft.
@@ -607,10 +619,10 @@ discard (`d`), or go back (`esc`).
 
 ## Review files
 
-Focus the pane of Antigravity CLI, Claude Code, Codex CLI, OpenCode, Pi, or OhMyPi. Press the key that you bound, or run "Annorex: review
-files" from the command palette. The action `annorex_files` opens the file viewer over the full window. If an Annorex is
-already open in the tab, the action focuses it. Then Annorex ignores the new paths. The root is the work directory of
-the agent process.
+Focus the pane of Antigravity CLI, Claude Code, Codex CLI, OpenCode, Pi, or OhMyPi. Press the key that you bound, or run
+"Annorex: review files" from the command palette. The action `annorex_files` opens the file viewer over the full window.
+If an Annorex is already open in the tab, the action focuses it. Then Annorex ignores the new paths. The root is the
+work directory of the agent process.
 
 The viewer starts with the file tree. Open a file with `enter`. Annorex shows a Markdown file (`.md` or `.markdown`) as
 Markdown, without line numbers. It shows all other files as plain text with line numbers. It shows the text of a file
@@ -630,7 +642,7 @@ These keys are for files:
 | `T`       | Hide or show the file tree (over a narrow window: open or close it)         |
 | `.`       | Show or hide hidden files (in the tree)                                     |
 | `ctrl+p`  | Open the fuzzy find of files                                                |
-| `p`       | Open or close the Documents list (`●` marks unsent notes)   |
+| `p`       | Open or close the Documents list (`●` marks unsent notes)                   |
 | `[` / `]` | Show the previous or the next open file (replies are skipped)               |
 | `W`       | Close the file on the screen (asks first when it has unsent notes)          |
 | `r`       | Read the file again, and look for new replies                               |
@@ -652,21 +664,22 @@ only after you press `.` in the tree. Press `.` again to hide them. These folder
 work directory, also through a link.
 
 Annorex reads the size and the time of each open file every 2 seconds. When a file changes on disk, a banner shows
-`<path> changed on disk. Press r to read it again.` The Documents list marks the file with `≠`. Press `r`. The text is new, and
-each note moves to its quoted text. If the text is gone, the note stays and the export says `text not found`. When the
-agent deletes a file, the banner says `<path> was deleted. Your notes are kept.` and the text stays.
+`<path> changed on disk. Press r to read it again.` The Documents list marks the file with `≠`. Press `r`. The text is
+new, and each note moves to its quoted text. If the text is gone, the note stays and the export says `text not found`.
+When the agent deletes a file, the banner says `<path> was deleted. Your notes are kept.` and the text stays.
 
 The tree puts the files that the agent changed since your last prompt at the top, under the line
 `changed by the agent: N`, and marks them with `M`. Annorex reads the transcript of the agent: the files of its
 successful `Edit`, `Write`, `edit`, `write`, and `apply_patch` calls. The fuzzy find lists them first too. When the
 agent changes more files, a banner says `The agent changed N more files.` until you open the tree.
 
-The list is a hint, not the full list. A file that the agent changed with a shell command (for example `sed -i`) or
-with a tool of an MCP server is not shown. Neither is a file that the agent wrote and deleted, or that is outside the
-work directory. Your own send is a prompt. After it, the list holds only what the agent changes next. Raise
-`changes_turns` to look back further. Annorex follows the newest session of the agent in the work directory. With two
-Antigravity CLI, Codex CLI, OpenCode, or Pi panes in one directory, the list can belong to the other pane.
-For Codex, Annorex reads the `FileChange` records. It does not show a change that you declined. For Antigravity CLI, Annorex reads the `write_file` and `edit_file` calls. It does not show a failed call.
+The list is a hint, not the full list. A file that the agent changed with a shell command (for example `sed -i`) or with
+a tool of an MCP server is not shown. Neither is a file that the agent wrote and deleted, or that is outside the work
+directory. Your own send is a prompt. After it, the list holds only what the agent changes next. Raise `changes_turns`
+to look back further. Annorex follows the newest session of the agent in the work directory. With two Antigravity CLI,
+Codex CLI, OpenCode, or Pi panes in one directory, the list can belong to the other pane. For Codex, Annorex reads the
+`FileChange` records. It does not show a change that you declined. For Antigravity CLI, Annorex reads the `write_file`
+and `edit_file` calls. It does not show a failed call.
 
 One send gives the general notes and the notes of all documents in one message. It has one section for each
 document: `# Annotations on last reply` (or `earlier reply (HH:MM)`) for a reply, and `# Annotations on PATH` for a
@@ -829,8 +842,8 @@ and does not press Enter. It refuses to send when:
 If the agent opens a dialog after the paste, `annorex deliver` does not press Enter. The text stays in the input box of
 the agent. Answer the dialog, then press Enter yourself.
 
-When the agent is busy, Antigravity CLI and Claude Code queue the message. Codex CLI, OpenCode, Pi, and OhMyPi use it to steer the current
-task.
+When the agent is busy, Antigravity CLI and Claude Code queue the message. Codex CLI, OpenCode, Pi, and OhMyPi use it to
+steer the current task.
 
 Exit codes:
 
@@ -868,7 +881,8 @@ Exit codes:
 
 ## Known limits
 
-- Antigravity CLI asks whether to trust the contents of a folder that is not in its list of trusted workspaces. Do not send notes while this question shows.
+- Antigravity CLI asks whether to trust the contents of a folder that is not in its list of trusted workspaces. Do not
+  send notes while this question shows.
 - Claude Code asks whether to trust a folder when it starts in a new folder. Claude Code does not report this dialog to
   Rex. Annorex cannot see it. Do not send while this dialog is open.
 - At the first start of Codex in a new folder, Codex asks whether you trust the folder. Do not send notes while this
