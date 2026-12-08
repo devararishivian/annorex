@@ -22,7 +22,8 @@ The workspace has two crates: `crates/annorex` (the program) and `crates/annorex
 
 ## Run the CI commands
 
-CI runs these commands on every push and pull request. Run the same commands before you open a pull request.
+CI runs these commands on every push to `develop` and every pull request. Run the same commands before you open a
+pull request.
 
 1. Format: `cargo fmt --all -- --check`
 2. Lint: `cargo clippy --workspace --all-targets -- -D warnings`
@@ -91,8 +92,11 @@ Keep each pull request to one change. Explain what the change does and why.
 
 ## Releases
 
-The release workflow builds the binaries when you push a version tag. After a release, update the source-build
-formula `packaging/homebrew/annorex.rb`:
+The release workflow builds the binaries when you push a version tag. It also updates the formula in the Homebrew
+tap.
+
+The source-build formula `packaging/homebrew/annorex.rb` does not change for each release. Update it only before a
+homebrew-core submission:
 
 1. Set `url` to the source archive of the new tag, for example
    `https://github.com/devararishivian/annorex/archive/refs/tags/v0.2.0.tar.gz`.

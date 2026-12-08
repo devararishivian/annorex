@@ -7,7 +7,7 @@
 Annotate the replies and files of your coding agent in [Rex](https://www.superlogical.com/rex).\
 Send every note back to the agent in one message.
 
-[![CI](https://github.com/devararishivian/annorex/actions/workflows/ci.yml/badge.svg)](https://github.com/devararishivian/annorex/actions/workflows/ci.yml)
+[![CI](https://github.com/devararishivian/annorex/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/devararishivian/annorex/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/devararishivian/annorex)](https://github.com/devararishivian/annorex/releases/latest)
 [![Built for Rex](https://img.shields.io/badge/built%20for-Rex-ff4f9a)](https://www.superlogical.com/rex)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey)](#install)

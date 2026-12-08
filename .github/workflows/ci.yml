@@ -1,8 +1,9 @@
 name: CI
 
+# main only moves to commits that CI already checked on develop. A check belongs to the commit, so it is not run again.
 on:
   push:
-    branches: [main, develop]
+    branches: [develop]
   pull_request:
     branches: [main, develop]
 

@@ -94,8 +94,9 @@ fallback for the executable.
 
 ## Build, CI, and release
 
-- CI (`.github/workflows/ci.yml`, built). It runs on each push and each pull request to `main` and `develop`. It runs
-  on a macOS runner with Rust 1.99.1. It runs `cargo fmt`, `cargo clippy` with warnings as errors, `cargo test`, and
+- CI (`.github/workflows/ci.yml`, built). It runs on each push to `develop` and each pull request to `main` and
+  `develop`. `main` only moves to commits that CI checked on `develop`. It runs on a macOS runner with Rust 1.99.1.
+  It runs `cargo fmt`, `cargo clippy` with warnings as errors, `cargo test`, and
   `cargo deny check licenses sources bans`. `deny.toml` lists the allowed licenses and sources. It also runs
   `cargo deny check advisories`. A new advisory gives a warning, not a failure.
 - Release (`.github/workflows/release.yml` and `dist-workspace.toml`, built). cargo-dist 0.34.0
@@ -106,6 +107,7 @@ fallback for the executable.
   `~/.cargo/bin`. A Homebrew formula goes to the tap `devararishivian/homebrew-tap` and puts the binary in the
   Homebrew `bin` directory. The Lua module finds the binary in both places.
 - Source formula (`packaging/homebrew/annorex.rb`, built). It builds Annorex from the source archive of a tag with
-  `cargo`, with the update check turned off. CI checks it with `brew style`.
+  `cargo`, with the update check turned off. CI checks it with `brew style`. It changes only for a homebrew-core
+  submission, not for each release.
 - Install methods: the shell installer, the Homebrew tap formula `devararishivian/tap/annorex`, and `cargo install` from
   the source.
