@@ -80,6 +80,10 @@ Annorex has two parts:
 - `annorex-hosts` (built): the adapted transcript readers. This crate is separate, so the license boundary is clear.
 - `annorex` (built): a library and a binary for all other parts. The Lua module is in `crates/annorex/lua/`.
 
+On Linux, Annorex reads `/proc/<pid>/exe` to find the parent executable and `/proc/<pid>/cwd` to find an agent's
+working directory. If the link cannot be read, the usual lookups apply: `lsof` for either path, with `ps` as a
+fallback for the executable.
+
 ## Key constraints
 
 - Rust 1.99.1, edition 2024, ratatui 0.30.2, crossterm 0.29.0. The Lua version in Rex is 5.1.

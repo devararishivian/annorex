@@ -120,8 +120,12 @@ pub fn exec_child(parent: u32, process_table: &[(u32, u32)]) -> Option<u32> {
     children.next().is_none().then_some(child)
 }
 
-/// The working directory of a process, from `lsof -a -p PID -d cwd -Fn`.
+/// The working directory of a process, from procfs on Linux or `lsof`.
 pub fn process_cwd(pid: u32) -> Option<PathBuf> {
+    #[cfg(target_os = "linux")]
+    if let Ok(path) = std::fs::read_link(format!("/proc/{pid}/cwd")) {
+        return Some(path);
+    }
     let output = std::process::Command::new("/usr/sbin/lsof")
         .args(["-a", "-p", &pid.to_string(), "-d", "cwd", "-Fn"])
         .stdin(std::process::Stdio::null())
@@ -363,12 +367,17 @@ mod tests {
     }
 
     #[test]
-    fn process_cwd_reads_the_directory_of_this_process() {
-        let here = std::env::current_dir().expect("cwd").canonicalize().expect("canonical");
-        assert_eq!(
-            process_cwd(std::process::id()).map(|dir| dir.canonicalize().expect("canonical")),
-            Some(here)
-        );
+    fn process_cwd_reads_the_directory_of_the_target_process() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        // cat waits on its stdin, keeping the child and its distinct cwd alive during lookup.
+        let mut child = std::process::Command::new("/bin/cat")
+            .current_dir(dir.path())
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .expect("spawn cat");
+        let cwd = process_cwd(child.id());
+        child.wait().expect("close stdin and wait for cat");
+        assert_eq!(cwd.and_then(|p| p.canonicalize().ok()), Some(dir.path().canonicalize().expect("cwd")));
     }
 
     #[test]

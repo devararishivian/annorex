@@ -200,10 +200,12 @@ pub(crate) fn find_binary_with(
     Err(RexError::BinaryNotFound { tried })
 }
 
-/// The path of the executable of process `pid`. `lsof` gives the text file of the process, which is
-/// the real executable. `ps -o comm=` is the fallback: it gives `argv[0]`, which is a full path only
-/// when the process was started by its full path.
+/// The executable of process `pid`, from procfs on Linux, then `lsof` or an absolute path from `ps`.
 fn executable_of(pid: u32) -> Option<PathBuf> {
+    #[cfg(target_os = "linux")]
+    if let Ok(path) = std::fs::read_link(format!("/proc/{pid}/exe")) {
+        return Some(path);
+    }
     let pid = pid.to_string();
     let run = |program: &str, args: &[&str]| -> Option<String> {
         let output =
@@ -1032,9 +1034,8 @@ mod tests {
     }
 
     #[test]
-    fn executable_of_reads_the_comm_of_a_process() {
-        // This test process is a real process; ps gives the path of its executable.
-        let me = executable_of(std::process::id()).expect("ps gives a path");
+    fn executable_of_finds_the_executable_of_this_process() {
+        let me = executable_of(std::process::id()).expect("executable path");
         let exe = std::env::current_exe().expect("exe");
         let canonical = |path: &Path| std::fs::canonicalize(path).expect("canonical");
         assert_eq!(canonical(&me), canonical(&exe));
