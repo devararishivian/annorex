@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-08
+
+### Fixed
+
+- On Linux, Annorex reads `/proc/<pid>/exe` and `/proc/<pid>/cwd` to find the `rex` binary and the work directory of
+  the agent. If a link cannot be read, the `lsof` and `ps` lookups apply. Linux is not officially supported. This
+  fix is best effort. Thanks to @phyjswang (#5).
+
 ## [0.8.0] - 2026-12-06
 
 ### Added
@@ -238,7 +246,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
   `annorex rex open last|files`.
 - Installers for Homebrew and for the shell, and a Lua module for Rex.
 
-[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/devararishivian/annorex/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/devararishivian/annorex/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/devararishivian/annorex/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/devararishivian/annorex/compare/v0.6.0...v0.6.1
