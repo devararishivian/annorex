@@ -19,6 +19,8 @@ Send every note back to the agent in one message.
 
 ![Annorex: mark up the reply of your coding agent, then send every note back in one message](docs/assets/annorex-banner.png)
 
+https://github.com/user-attachments/assets/63a9a025-44bc-4119-bdfb-341bf0ca886b
+
 A reply of a coding agent is often long. In the chat box of the agent, it is hard to point at one line of that reply.
 Annorex opens over the agent pane. You mark the exact text and write a note on it. Each note quotes its text, so the
 agent knows which part you mean.
