@@ -187,18 +187,22 @@ You can change the keys in `config.toml`. The guide lists all keys, the mouse ac
 Annorex tells you about a newer release in one banner line. It checks at most once each 24 hours. Run
 `annorex update` to upgrade. Read [Update](docs/guide.md#update) for the details.
 
-`setup{}` in `init.lua` takes two options:
+`setup{}` in `init.lua` takes three options:
 
 ```lua
 require("annorex").setup{
   bin = "/path/to/annorex", -- the binary, if the module cannot find it
   update_check = false,     -- turn off the check for a newer release
+  remote_bin = "annorex",   -- the binary on the host of a remote session
 }
 ```
 
 Rex runs actions with a short `PATH`, so the module looks for the binary in known places. Read
 [Lua options](docs/guide.md#lua-options) for the search order. The environment variable `ANNOREX_NO_UPDATE_CHECK=1`
 also turns off the check when you start Annorex from a shell.
+
+For a session on another host, install Annorex on that host too. Read
+[Sessions on another host](docs/guide.md#sessions-on-another-host).
 
 ## Documentation
 
