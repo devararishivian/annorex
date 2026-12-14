@@ -206,8 +206,9 @@ prepared for homebrew-core. The tap formula `devararishivian/tap/annorex` keeps 
 
 ## Lua options
 
-`setup{}` takes two options. The option `bin` gives the `annorex` binary that the actions start. The option
-`update_check = false` turns off the check for a newer release. The default is `true`:
+`setup{}` takes three options. The option `bin` gives the `annorex` binary that the actions start. The option
+`update_check = false` turns off the check for a newer release. The default is `true`. The option `remote_bin` gives
+the binary on the host of a remote session. Read [Sessions on another host](#sessions-on-another-host):
 
 ```lua
 require("annorex").setup{ bin = "/path/to/annorex", update_check = false }
@@ -234,6 +235,24 @@ with a timeout of 25 seconds:
 
 If the focused pane is not an agent, each action also runs `annorex rex agents`. See [The agent
 picker](#the-agent-picker).
+
+### Sessions on another host
+
+Rex for Mac runs each action on the Mac, also when the session is on another host. The agent, its replies, and its files
+are on that host. So for a session that another server owns, the module starts `annorex` on the host of the session
+with `rex.exec.session`. The viewer runs there too.
+
+- Install Annorex on the host of the session. The module starts the name `annorex` from the `PATH` of the login shell
+  on that host. The option `bin` and the list above do not apply there.
+- Set `remote_bin` when the binary has another name or is not on that `PATH`:
+
+  ```lua
+  require("annorex").setup{ remote_bin = "/home/me/.cargo/bin/annorex" }
+  ```
+
+- The Rex on your machine must have `rex.exec.session`. Rex Server 1.0.1 does not have it. The check used Rex
+  1.0.2-preview.2 on both machines.
+- The setup lines and the keys stay in the `init.lua` of your machine. The host of the session does not need them.
 
 ## Review the last reply
 
@@ -863,6 +882,10 @@ Exit codes:
 - "annorex was not found; tried: ...". The binary is not in one of the places that [Lua options](#lua-options) lists.
   Run `annorex rex install` again with the binary that you use. Or set the path with `bin =` in the `setup` call.
 - "the annorex binary ... from setup{} does not exist". Correct the path in `bin =`, or remove `bin =`.
+- "... was not found on the host of the session". The session is on another host and Annorex is not on the `PATH` of
+  the shell there. Install Annorex on that host, or set `remote_bin =` in the `setup` call.
+- "this Rex has no rex.exec.session". The session is on another host, and the Rex on your machine cannot start a
+  command there. Update Rex.
 - "the rex binary was not found". Annorex looks for `rex` in `REX_BIN_DIR`, then in the Rex process that started it,
   then in `PATH`. Update Annorex.
 - "Not sent: the agent has not reported its state yet". The agent is starting, or it shows a prompt that it does not
