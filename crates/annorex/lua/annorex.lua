@@ -13,6 +13,8 @@
 --   bin           The annorex binary: a path, or a name that Rex looks up on its own PATH.
 --                 Default: found as described below.
 --   update_check  false: the viewer does not check GitHub for a newer release. Default: true.
+--   remote_bin    The annorex binary on the host of a remote session: a path, or a name that the
+--                 shell of that host looks up on its PATH. Default: "annorex".
 --
 -- Rex runs actions with a short PATH (/usr/bin:/bin:/usr/sbin:/sbin), not the PATH of your shell.
 -- So without bin, the module uses the first of these files that exists:
@@ -20,6 +22,10 @@
 --   2. $CARGO_HOME/bin/annorex, else ~/.cargo/bin/annorex (cargo install)
 --   3. /opt/homebrew/bin/annorex and /usr/local/bin/annorex (Homebrew)
 --   4. ~/.local/bin/annorex
+--
+-- A session on another host: Rex for Mac runs these actions on the Mac, but the agent and its files
+-- are on the host of the session. So when ctx.server names another server, the module starts annorex
+-- on that host with rex.exec.session. Install annorex there too. bin and the list above do not apply.
 --
 -- This module only starts `annorex rex open last`, `annorex rex open files`, and `annorex rex agents`.
 -- When the focused pane runs no supported agent, it asks in the command palette which agent pane to open.
@@ -30,12 +36,16 @@ local M = {}
 M.options = {
   bin = nil,
   update_check = true,
+  remote_bin = nil,
 }
 
 local INSTALLED_BIN = nil -- set by annorex rex install
 
 -- The options that setup{} accepts.
-local KNOWN = { bin = true, update_check = true }
+local KNOWN = { bin = true, update_check = true, remote_bin = true }
+
+-- How long one annorex command can take, in seconds.
+local TIMEOUT = 25
 
 local function first_line(text)
   for line in (text or ""):gmatch("[^\n]+") do
@@ -107,17 +117,66 @@ local function error_line(result, default)
   return (line:gsub("^annorex: ", ""))
 end
 
+-- The exit code of a shell when it does not find the program.
+local NOT_FOUND_CODE = 127
+
+-- The command line of annorex: bin, then args.
+local function command(bin, args)
+  local argv = { bin }
+  for _, arg in ipairs(args) do argv[#argv + 1] = arg end
+  return argv
+end
+
+-- Run annorex on the machine of this configuration file.
+local function run_here(args)
+  local result, err = rex.exec(command(binary(), args), { timeout = TIMEOUT })
+  if result == nil then fail(err) end
+  return result
+end
+
+-- The annorex binary on the host of a remote session.
+local function remote_binary()
+  local bin = M.options.remote_bin
+  if bin ~= nil and bin ~= "" then return bin end
+  return "annorex"
+end
+
+-- Run annorex on the host of the session, which is not this machine. rex.exec.session gives one
+-- string, as a terminal shows it. The result has the fields of a rex.exec result.
+local function run_on_host(args)
+  if rex.exec.session == nil then
+    fail("the session is on another host, and this Rex has no rex.exec.session to start annorex there. "
+      .. "Update Rex.")
+  end
+  local bin = remote_binary()
+  local result, err = rex.exec.session(command(bin, args), { timeout = TIMEOUT })
+  if result == nil then fail(err) end
+  if result.timed_out then
+    fail(bin .. " did not answer in " .. TIMEOUT .. " s on the host of the session")
+  end
+  if result.code == NOT_FOUND_CODE then
+    fail(bin .. " was not found on the host of the session. Install annorex there, or give the path with "
+      .. 'setup{ remote_bin = "..." }.')
+  end
+  return { ok = result.ok, code = result.code, stdout = result.output or "", stderr = "" }
+end
+
+-- Run annorex where the agent of the session is. ctx.server is set only when another server owns
+-- the session.
+local function run(ctx, args)
+  if ctx.server ~= nil then return run_on_host(args) end
+  return run_here(args)
+end
+
 -- Run `annorex rex open VIEW` for the agent pane target.
 local function run_open(ctx, view, target)
-  local argv = {
-    binary(), "rex", "open", view,
+  local args = {
+    "rex", "open", view,
     "--target", target,
     "--session", ctx.session_id,
   }
-  if M.options.update_check == false then argv[#argv + 1] = "--no-update-check" end
-  local result, err = rex.exec(argv, { timeout = 25 })
-  if result == nil then fail(err) end
-  return result
+  if M.options.update_check == false then args[#args + 1] = "--no-update-check" end
+  return run(ctx, args)
 end
 
 local function check_open(result)
@@ -127,10 +186,10 @@ end
 
 -- The agent panes of the session, from `annorex rex agents`.
 local function agent_panes(ctx)
-  local result, err = rex.exec({ binary(), "rex", "agents", "--session", ctx.session_id }, { timeout = 25 })
-  if result == nil then fail(err) end
+  local result = run(ctx, { "rex", "agents", "--session", ctx.session_id })
   if not result.ok then fail(error_line(result, "annorex rex agents failed")) end
-  local list, why = rex.json.decode(result.stdout)
+  -- The list is one line of JSON. A terminal can break a long line, so join the lines again.
+  local list, why = rex.json.decode((result.stdout:gsub("[\r\n]", "")))
   if type(list) ~= "table" or type(list.agents) ~= "table" then
     fail("cannot read the list of agent panes: " .. tostring(why))
   end

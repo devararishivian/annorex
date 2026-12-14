@@ -482,6 +482,14 @@ fn the_module_has_the_update_check_option() {
     assert!(annorex::install::MODULE_SOURCE.contains("--no-update-check"));
 }
 
+#[test]
+fn the_module_starts_annorex_on_the_host_of_a_remote_session() {
+    let module = annorex::install::MODULE_SOURCE;
+    assert!(module.contains("ctx.server ~= nil"));
+    assert!(module.contains("rex.exec.session(command(bin, args)"));
+    assert!(module.contains("remote_bin = true"));
+}
+
 /// A fake `rex` in a new folder: every block is a shell pane. Give the folder as `REX_BIN_DIR`.
 fn fake_rex_with_a_shell_pane() -> tempfile::TempDir {
     use std::os::unix::fs::PermissionsExt as _;
