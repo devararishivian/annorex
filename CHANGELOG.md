@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ### Changed
 
-- `rusqlite` 0.44.0 reads the OpenCode and Antigravity CLI databases. It bundles SQLite 3.55.0.
+- Updated `rusqlite` to 0.44.0. It reads the OpenCode and Antigravity CLI databases and bundles SQLite 3.55.0.
 
 ### Security
 
