@@ -172,7 +172,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- mio 1.2.5
+- mio 1.2.6
 
 ```text
 Copyright (c) 2014 Carl Lerche and other MIO contributors
@@ -274,8 +274,8 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- libsqlite3-sys 0.40.0
-- rusqlite 0.43.0
+- libsqlite3-sys 0.41.0
+- rusqlite 0.44.0
 
 ```text
 Copyright (c) 2014 The rusqlite developers
@@ -406,7 +406,7 @@ DEALINGS IN THE SOFTWARE.
 Used by:
 
 - heck 0.5.0
-- unicode-segmentation 1.13.3
+- unicode-segmentation 1.14.0
 - unicode-width 0.2.3
 
 ```text
@@ -713,7 +713,7 @@ DEALINGS IN THE SOFTWARE.
 Used by:
 
 - signal-hook-mio 0.2.5
-- signal-hook-registry 1.4.8
+- signal-hook-registry 1.4.9
 - signal-hook 0.3.18
 - signal-hook 0.4.6
 
@@ -1772,17 +1772,17 @@ SOFTWARE.
 Used by:
 
 - adler2 2.0.1
-- indoc 2.0.8
+- indoc 2.0.9
 - itoa 1.0.19
 - once_cell 1.21.4
 - proc-macro2 1.0.107
 - quote 1.0.47
 - rustix 1.1.6
 - rustversion 1.0.23
-- serde 1.0.229
-- serde_core 1.0.229
-- serde_derive 1.0.229
-- serde_json 1.0.154
+- serde 1.0.230
+- serde_core 1.0.230
+- serde_derive 1.0.230
+- serde_json 1.0.157
 - syn 2.0.119
 - syn 3.0.10
 - thiserror-impl 1.0.69
@@ -1947,9 +1947,9 @@ THE SOFTWARE.
 Used by:
 
 - aho-corasick 1.1.5
-- jiff-core 1.1.0
-- jiff 1.1.0
-- memchr 2.8.3
+- jiff-core 1.1.1
+- jiff 1.1.1
+- memchr 2.8.4
 - walkdir 2.5.1
 
 ```text
@@ -2175,7 +2175,7 @@ SOFTWARE.
 
 Used by:
 
-- hashlink 0.12.2
+- hashlink 0.12.3
 
 ```text
 This work is derived in part from the `linked-hash-map` crate, Copyright (c)
