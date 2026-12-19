@@ -1,7 +1,6 @@
-// Derived from plannotator-tui (https://github.com/plannotator/plannotator-tui) @ 83b0cd9, Copyright (c) 2026 Michael Ramos, MIT License. Changes for Annorex: none in logic; the header line only.
+// Derived from plannotator-tui (https://github.com/plannotator/plannotator-tui) @ 83b0cd9, Copyright (c) 2026 Michael Ramos, MIT License. Changes for Annorex: a session registered for the pid is never replaced by a guess; no transcript replaces a registered session after `/clear`.
 //! Which transcript belongs to the agent we were launched from.
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -10,11 +9,15 @@ use crate::{Match, SessionMeta};
 
 const MAX_ANCESTOR_HOPS: usize = 8;
 
-/// The ladder, most precise first; the first candidate that yields a reply wins, and
-/// the returned [`Match`] says which rung it came from:
-/// 1. `sessions/<pid>.json` for `start_pid` and up to eight of its ancestors — with a ghost
-///    check: a newer transcript in the same project dir that no running session claims is a
-///    `/clear` session and is preferred ([`Match::Session`]);
+/// The ladder, most precise first; the returned [`Match`] says which rung the transcript
+/// came from:
+/// 1. `sessions/<pid>.json` for `start_pid` and up to eight of its ancestors
+///    ([`Match::Session`]). This rung is final: the session's own transcript is returned even
+///    when it holds no reply yet, and `None` when it does not exist yet. Claude Code writes
+///    the new session id to this file on `/clear`;
+///
+/// Only when no pid in the chain is registered, the first candidate that yields a reply wins:
+///
 /// 2. every session whose `cwd` is ours, newest `startedAt` first ([`Match::Cwd`]);
 /// 3. the project dir for our cwd (case-insensitive fallback), newest transcript first
 ///    ([`Match::Folder`]);
@@ -27,30 +30,46 @@ pub fn find_transcript(
     start_pid: u32,
 ) -> Option<(PathBuf, Match)> {
     let sessions = registered_sessions(sessions_dir);
-    let registered: HashSet<&str> = sessions.iter().map(|s| s.session_id.as_str()).collect();
 
-    let mut pid = Some(start_pid);
-    for _ in 0..=MAX_ANCESTOR_HOPS {
-        let Some(current) = pid else { break };
-        if let Some(meta) = sessions.iter().find(|s| s.pid == current)
-            && let Some(found) = transcript_for_session(projects_dir, meta, &registered)
-        {
-            return Some((found, Match::Session));
-        }
-        pid = process_table.iter().find(|(p, _)| *p == current).map(|(_, ppid)| *ppid).filter(|&p| p > 1);
+    if let Some(meta) = session_of_pid(&sessions, process_table, start_pid) {
+        return own_transcript(projects_dir, meta)
+            .filter(|own| own.is_file())
+            .map(|found| (found, Match::Session));
     }
 
     let mut same_cwd: Vec<&SessionMeta> = sessions.iter().filter(|s| same_dir(&s.cwd, cwd)).collect();
     same_cwd.sort_by_key(|s| std::cmp::Reverse(s.started_at));
     for meta in same_cwd {
-        if let Some(found) = transcript_for_session(projects_dir, meta, &registered) {
+        if let Some(found) = own_transcript(projects_dir, meta).filter(|own| holds_reply(own)) {
             return Some((found, Match::Cwd));
         }
     }
 
     cwd.ancestors()
-        .find_map(|dir| newest_with_messages(&project_dir(projects_dir, dir)?, None))
+        .find_map(|dir| newest_with_messages(&project_dir(projects_dir, dir)?))
         .map(|found| (found, Match::Folder))
+}
+
+/// The session registered for `start_pid`, or for the nearest ancestor that has one.
+fn session_of_pid<'a>(
+    sessions: &'a [SessionMeta],
+    process_table: &[(u32, u32)],
+    start_pid: u32,
+) -> Option<&'a SessionMeta> {
+    let mut pid = Some(start_pid);
+    for _ in 0..=MAX_ANCESTOR_HOPS {
+        let current = pid?;
+        if let Some(meta) = sessions.iter().find(|s| s.pid == current) {
+            return Some(meta);
+        }
+        pid = process_table.iter().find(|(p, _)| *p == current).map(|(_, ppid)| *ppid).filter(|&p| p > 1);
+    }
+    None
+}
+
+/// Where the transcript of `meta` is written, whether or not it exists yet.
+fn own_transcript(projects_dir: &Path, meta: &SessionMeta) -> Option<PathBuf> {
+    Some(project_dir(projects_dir, &meta.cwd)?.join(format!("{}.jsonl", meta.session_id)))
 }
 
 fn registered_sessions(sessions_dir: &Path) -> Vec<SessionMeta> {
@@ -61,23 +80,6 @@ fn registered_sessions(sessions_dir: &Path) -> Vec<SessionMeta> {
         .filter_map(|e| std::fs::read_to_string(e.path()).ok())
         .filter_map(|json| parse_session_meta(&json))
         .collect()
-}
-
-fn transcript_for_session(
-    projects_dir: &Path,
-    meta: &SessionMeta,
-    registered: &HashSet<&str>,
-) -> Option<PathBuf> {
-    let dir = project_dir(projects_dir, &meta.cwd)?;
-    let own = dir.join(format!("{}.jsonl", meta.session_id));
-    let own_mtime = mtime(&own);
-    // A newer transcript nobody registered is a `/clear` session in the same process.
-    if let Some(ghost) = newest_with_messages(&dir, Some(registered))
-        && own_mtime.is_none_or(|own| mtime(&ghost).is_some_and(|g| g > own))
-    {
-        return Some(ghost);
-    }
-    (own_mtime.is_some() && holds_reply(&own)).then_some(own)
 }
 
 /// The project dir for `cwd`, exact name first, then case-insensitively (Windows lowercases).
@@ -92,18 +94,13 @@ pub(super) fn project_dir(projects_dir: &Path, cwd: &Path) -> Option<PathBuf> {
     })
 }
 
-/// Newest transcript in `dir` that renders at least one reply. With `unregistered`, only
-/// transcripts whose session id is not in that set count.
-fn newest_with_messages(dir: &Path, unregistered: Option<&HashSet<&str>>) -> Option<PathBuf> {
+/// Newest transcript in `dir` that renders at least one reply.
+fn newest_with_messages(dir: &Path) -> Option<PathBuf> {
     let mut files: Vec<(SystemTime, PathBuf)> = std::fs::read_dir(dir)
         .ok()?
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
-        .filter(|p| {
-            unregistered
-                .is_none_or(|set| p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| !set.contains(s)))
-        })
         .filter_map(|p| Some((mtime(&p)?, p)))
         .collect();
     files.sort_by_key(|(when, _)| std::cmp::Reverse(*when));
