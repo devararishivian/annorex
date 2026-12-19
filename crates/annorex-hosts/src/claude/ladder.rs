@@ -1,7 +1,6 @@
-// Derived from plannotator-tui (https://github.com/plannotator/plannotator-tui) @ 83b0cd9, Copyright (c) 2026 Michael Ramos, MIT License. Changes for Annorex: a session registered for the pid is never replaced by a guess.
+// Derived from plannotator-tui (https://github.com/plannotator/plannotator-tui) @ 83b0cd9, Copyright (c) 2026 Michael Ramos, MIT License. Changes for Annorex: a session registered for the pid is never replaced by a guess; no transcript replaces a registered session after `/clear`.
 //! Which transcript belongs to the agent we were launched from.
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -12,11 +11,10 @@ const MAX_ANCESTOR_HOPS: usize = 8;
 
 /// The ladder, most precise first; the returned [`Match`] says which rung the transcript
 /// came from:
-/// 1. `sessions/<pid>.json` for `start_pid` and up to eight of its ancestors — with a ghost
-///    check: a newer transcript in the same project dir that no running session claims is a
-///    `/clear` session and is preferred ([`Match::Session`]). This rung is final: without a
-///    ghost the session's own transcript is returned even when it holds no reply yet, and
-///    `None` when it does not exist yet;
+/// 1. `sessions/<pid>.json` for `start_pid` and up to eight of its ancestors
+///    ([`Match::Session`]). This rung is final: the session's own transcript is returned even
+///    when it holds no reply yet, and `None` when it does not exist yet. Claude Code writes
+///    the new session id to this file on `/clear`;
 ///
 /// Only when no pid in the chain is registered, the first candidate that yields a reply wins:
 ///
@@ -32,24 +30,23 @@ pub fn find_transcript(
     start_pid: u32,
 ) -> Option<(PathBuf, Match)> {
     let sessions = registered_sessions(sessions_dir);
-    let registered: HashSet<&str> = sessions.iter().map(|s| s.session_id.as_str()).collect();
 
     if let Some(meta) = session_of_pid(&sessions, process_table, start_pid) {
-        return transcript_for_session(projects_dir, meta, &registered)
-            .or_else(|| own_transcript(projects_dir, meta).filter(|own| own.is_file()))
+        return own_transcript(projects_dir, meta)
+            .filter(|own| own.is_file())
             .map(|found| (found, Match::Session));
     }
 
     let mut same_cwd: Vec<&SessionMeta> = sessions.iter().filter(|s| same_dir(&s.cwd, cwd)).collect();
     same_cwd.sort_by_key(|s| std::cmp::Reverse(s.started_at));
     for meta in same_cwd {
-        if let Some(found) = transcript_for_session(projects_dir, meta, &registered) {
+        if let Some(found) = own_transcript(projects_dir, meta).filter(|own| holds_reply(own)) {
             return Some((found, Match::Cwd));
         }
     }
 
     cwd.ancestors()
-        .find_map(|dir| newest_with_messages(&project_dir(projects_dir, dir)?, None))
+        .find_map(|dir| newest_with_messages(&project_dir(projects_dir, dir)?))
         .map(|found| (found, Match::Folder))
 }
 
@@ -85,23 +82,6 @@ fn registered_sessions(sessions_dir: &Path) -> Vec<SessionMeta> {
         .collect()
 }
 
-fn transcript_for_session(
-    projects_dir: &Path,
-    meta: &SessionMeta,
-    registered: &HashSet<&str>,
-) -> Option<PathBuf> {
-    let dir = project_dir(projects_dir, &meta.cwd)?;
-    let own = dir.join(format!("{}.jsonl", meta.session_id));
-    let own_mtime = mtime(&own);
-    // A newer transcript nobody registered is a `/clear` session in the same process.
-    if let Some(ghost) = newest_with_messages(&dir, Some(registered))
-        && own_mtime.is_none_or(|own| mtime(&ghost).is_some_and(|g| g > own))
-    {
-        return Some(ghost);
-    }
-    (own_mtime.is_some() && holds_reply(&own)).then_some(own)
-}
-
 /// The project dir for `cwd`, exact name first, then case-insensitively (Windows lowercases).
 pub(super) fn project_dir(projects_dir: &Path, cwd: &Path) -> Option<PathBuf> {
     let slug = project_slug(cwd);
@@ -114,18 +94,13 @@ pub(super) fn project_dir(projects_dir: &Path, cwd: &Path) -> Option<PathBuf> {
     })
 }
 
-/// Newest transcript in `dir` that renders at least one reply. With `unregistered`, only
-/// transcripts whose session id is not in that set count.
-fn newest_with_messages(dir: &Path, unregistered: Option<&HashSet<&str>>) -> Option<PathBuf> {
+/// Newest transcript in `dir` that renders at least one reply.
+fn newest_with_messages(dir: &Path) -> Option<PathBuf> {
     let mut files: Vec<(SystemTime, PathBuf)> = std::fs::read_dir(dir)
         .ok()?
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
-        .filter(|p| {
-            unregistered
-                .is_none_or(|set| p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| !set.contains(s)))
-        })
         .filter_map(|p| Some((mtime(&p)?, p)))
         .collect();
     files.sort_by_key(|(when, _)| std::cmp::Reverse(*when));
