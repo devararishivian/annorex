@@ -107,17 +107,28 @@ fn an_ancestor_within_eight_hops_is_found_and_the_ninth_is_not() {
 }
 
 #[test]
-fn a_newer_unregistered_transcript_in_the_project_is_a_clear_session_and_wins() {
-    let home = Home::new("ghost");
+fn a_newer_transcript_that_no_session_claims_does_not_replace_the_session_of_the_pid() {
+    let home = Home::new("unclaimed");
     let cwd = Path::new("/w/repo");
     home.session(700, "s700", cwd, 10);
-    home.transcript(cwd, "s700", TRANSCRIPT, 600);
-    let ghost = home.transcript(cwd, "after-clear", TRANSCRIPT, 5);
+    let own = home.transcript(cwd, "s700", TRANSCRIPT, 600);
+    // A session that was closed, or that another pane left with `/clear`.
+    home.transcript(cwd, "closed", TRANSCRIPT, 5);
     assert_eq!(
         find_transcript(&home.sessions(), &home.projects(), cwd, &[], 700),
-        Some((ghost, Match::Session)),
-        "the ghost stands in for the registered session, so it is still the pid's own"
+        Some((own, Match::Session)),
+        "Claude Code writes the new session id to the registry on /clear, so the registry is right"
     );
+}
+
+#[test]
+fn without_a_pid_hit_a_newer_transcript_that_no_session_claims_does_not_replace_a_session_of_the_cwd() {
+    let home = Home::new("unclaimed-cwd");
+    let cwd = Path::new("/w/repo");
+    home.session(700, "s700", cwd, 10);
+    let own = home.transcript(cwd, "s700", TRANSCRIPT, 600);
+    home.transcript(cwd, "closed", TRANSCRIPT, 5);
+    assert_eq!(find_transcript(&home.sessions(), &home.projects(), cwd, &[], 9999), Some((own, Match::Cwd)));
 }
 
 /// A transcript that holds a prompt and no reply: a session that just started, or one whose agent
