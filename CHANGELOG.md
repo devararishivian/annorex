@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+### Fixed
+
+- The viewer no longer shows the replies of another Claude Code session when the session of the pane has no reply
+  yet. A new session, or one whose agent had only called tools, was passed over for another session of the same
+  directory or the newest session of a parent directory, often a closed one. The session that Claude Code registers
+  for the process of the pane is now final: the viewer says that the agent has no reply yet.
+
 ## [0.8.2] - 2026-12-16
 
 ### Changed

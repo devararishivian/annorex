@@ -1,4 +1,4 @@
-// Derived from plannotator-tui (https://github.com/plannotator/plannotator-tui) @ 83b0cd9, Copyright (c) 2026 Michael Ramos, MIT License. Changes for Annorex: none in logic; the header line only.
+// Derived from plannotator-tui (https://github.com/plannotator/plannotator-tui) @ 83b0cd9, Copyright (c) 2026 Michael Ramos, MIT License. Changes for Annorex: a session registered for the pid is never replaced by a guess.
 //! Which transcript belongs to the agent we were launched from.
 
 use std::collections::HashSet;
@@ -10,11 +10,16 @@ use crate::{Match, SessionMeta};
 
 const MAX_ANCESTOR_HOPS: usize = 8;
 
-/// The ladder, most precise first; the first candidate that yields a reply wins, and
-/// the returned [`Match`] says which rung it came from:
+/// The ladder, most precise first; the returned [`Match`] says which rung the transcript
+/// came from:
 /// 1. `sessions/<pid>.json` for `start_pid` and up to eight of its ancestors — with a ghost
 ///    check: a newer transcript in the same project dir that no running session claims is a
-///    `/clear` session and is preferred ([`Match::Session`]);
+///    `/clear` session and is preferred ([`Match::Session`]). This rung is final: without a
+///    ghost the session's own transcript is returned even when it holds no reply yet, and
+///    `None` when it does not exist yet;
+///
+/// Only when no pid in the chain is registered, the first candidate that yields a reply wins:
+///
 /// 2. every session whose `cwd` is ours, newest `startedAt` first ([`Match::Cwd`]);
 /// 3. the project dir for our cwd (case-insensitive fallback), newest transcript first
 ///    ([`Match::Folder`]);
@@ -29,15 +34,10 @@ pub fn find_transcript(
     let sessions = registered_sessions(sessions_dir);
     let registered: HashSet<&str> = sessions.iter().map(|s| s.session_id.as_str()).collect();
 
-    let mut pid = Some(start_pid);
-    for _ in 0..=MAX_ANCESTOR_HOPS {
-        let Some(current) = pid else { break };
-        if let Some(meta) = sessions.iter().find(|s| s.pid == current)
-            && let Some(found) = transcript_for_session(projects_dir, meta, &registered)
-        {
-            return Some((found, Match::Session));
-        }
-        pid = process_table.iter().find(|(p, _)| *p == current).map(|(_, ppid)| *ppid).filter(|&p| p > 1);
+    if let Some(meta) = session_of_pid(&sessions, process_table, start_pid) {
+        return transcript_for_session(projects_dir, meta, &registered)
+            .or_else(|| own_transcript(projects_dir, meta).filter(|own| own.is_file()))
+            .map(|found| (found, Match::Session));
     }
 
     let mut same_cwd: Vec<&SessionMeta> = sessions.iter().filter(|s| same_dir(&s.cwd, cwd)).collect();
@@ -51,6 +51,28 @@ pub fn find_transcript(
     cwd.ancestors()
         .find_map(|dir| newest_with_messages(&project_dir(projects_dir, dir)?, None))
         .map(|found| (found, Match::Folder))
+}
+
+/// The session registered for `start_pid`, or for the nearest ancestor that has one.
+fn session_of_pid<'a>(
+    sessions: &'a [SessionMeta],
+    process_table: &[(u32, u32)],
+    start_pid: u32,
+) -> Option<&'a SessionMeta> {
+    let mut pid = Some(start_pid);
+    for _ in 0..=MAX_ANCESTOR_HOPS {
+        let current = pid?;
+        if let Some(meta) = sessions.iter().find(|s| s.pid == current) {
+            return Some(meta);
+        }
+        pid = process_table.iter().find(|(p, _)| *p == current).map(|(_, ppid)| *ppid).filter(|&p| p > 1);
+    }
+    None
+}
+
+/// Where the transcript of `meta` is written, whether or not it exists yet.
+fn own_transcript(projects_dir: &Path, meta: &SessionMeta) -> Option<PathBuf> {
+    Some(project_dir(projects_dir, &meta.cwd)?.join(format!("{}.jsonl", meta.session_id)))
 }
 
 fn registered_sessions(sessions_dir: &Path) -> Vec<SessionMeta> {
