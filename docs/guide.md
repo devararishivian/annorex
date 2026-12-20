@@ -493,7 +493,7 @@ Each mouse action has a key. The help screen does not list the mouse actions.
 | Tree row                   | Click          | Open the file, or open or close the directory                                                                          |
 | Row of a list or picker    | Click          | Open that reply, session, or file                                                                                      |
 | Footer hint                | Click          | Do that action                                                                                                         |
-| Question box button        | Click          | The same as its key. A click outside the box does nothing                                                              |
+| Question box button        | Click          | The same as its key. Another click cancels the send question. In other questions, it does nothing                      |
 | Whole-file dialog button   | Click          | The same as its key. A click outside the dialog does nothing                                                           |
 | Toast                      | Click          | Close the toast. The click does nothing else                                                                           |
 | Note box                   | Click          | Move the caret. Click `save` or `cancel` to save or cancel. A click outside the box does nothing. The wheel scrolls it |
@@ -587,8 +587,8 @@ Press any key to close it. The action name in the configuration file is `help`. 
    `s` to replace it. Type the note. Press `enter`.
 3. Press `S` or click the send button in the header. The button shows `[ Send N → agent ▸ ]`, with N the number of
    notes. A question with the title `Send notes` shows first. It says `Send N notes to AGENT?`. For more than one
-   document, it says `Send N notes in D documents to AGENT?`. Press `y` to send. Any other key, or a click outside the
-   box, cancels and a toast says `not sent`. Your notes stay. No setting turns the question off.
+   document, it says `Send N notes in D documents to AGENT?`. Press `y` to send. Any other key, or a click that is not
+   on a button, cancels and a toast says `not sent`. Your notes stay. No setting turns the question off.
    After the agent got the message, Annorex deletes the notes that the send took from their drafts and closes.
    `P` asks first. After the paste, Annorex closes and keeps the notes as sent. When Enter was held, Annorex stays
    open and keeps the notes as sent. If the send fails, Annorex stays open and keeps the drafts. A toast shows the
