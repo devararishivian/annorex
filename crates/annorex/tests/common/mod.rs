@@ -528,6 +528,17 @@ pub(crate) fn keys(rex: &Rex<SystemRunner>, block: &str, text: &str) {
     std::thread::sleep(Duration::from_millis(500));
 }
 
+/// Press `S`, wait for the send question, and answer `y`. The question shows as a box (`Send notes`)
+/// or in the footer (`y send`). Without the question, `y` still goes to the viewer after the wait.
+pub(crate) fn send_with_answer(rex: &Rex<SystemRunner>, session: &str, block: &str) {
+    keys(rex, block, "S");
+    let _ = wait_until(Duration::from_secs(5), || {
+        let screen = capture(session, block);
+        (screen.contains("Send notes") || screen.contains("y send")).then_some(())
+    });
+    keys(rex, block, "y");
+}
+
 /// The draft files of one agent in the private state directory.
 pub(crate) fn drafts(state: &Path, agent: Agent) -> Vec<serde_json::Value> {
     let dir = state.join("annorex").join("drafts");

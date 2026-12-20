@@ -28,7 +28,8 @@ use annorex::rex::{Rex, SystemRunner};
 use annorex_hosts::roots::Roots;
 use common::{
     ARRIVAL_TIMEOUT, Cleanup, accept_claude_trust, capture, deliver, drafts, has_block, human_messages, keys,
-    live_enabled, log, start_agents, unwrap_paste, wait_for_state, wait_until, write_wrapper,
+    live_enabled, log, send_with_answer, start_agents, unwrap_paste, wait_for_state, wait_until,
+    write_wrapper,
 };
 
 const NOTE_REPLY: &str = "ANNOREX-M6-NOTE-REPLY";
@@ -128,7 +129,7 @@ fn one_message_holds_a_reply_note_and_a_file_note() {
         if !screen.contains("[ Send 2") {
             fail(format!("{name} annotate: no [ Send 2 ▸] button:\n{screen}"));
         }
-        keys(&rex, &viewer, "S");
+        send_with_answer(&rex, &session, &viewer);
 
         // 4. One message holds both notes and both sections.
         let arrived = wait_until(ARRIVAL_TIMEOUT, || {

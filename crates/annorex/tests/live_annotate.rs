@@ -39,8 +39,8 @@ use annorex::ui::{AgentState, App, Screen};
 use annorex_hosts::roots::Roots;
 use common::{
     ARRIVAL_TIMEOUT, Cleanup, LiveAgent, accept_claude_trust, capture, deliver, drafts, has_block,
-    human_messages, keys, live_enabled, log, start_agents, unwrap_paste, wait_for_state, wait_until,
-    write_wrapper,
+    human_messages, keys, live_enabled, log, send_with_answer, start_agents, unwrap_paste, wait_for_state,
+    wait_until, write_wrapper,
 };
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -251,7 +251,7 @@ fn annotate_and_send_for_each_agent() {
         if !screen.contains("[ Send 1") {
             fail(format!("{name} annotate: no [ Send 1 ▸] button:\n{screen}"));
         }
-        keys(&rex, &viewer, "S");
+        send_with_answer(&rex, &session, &viewer);
         let screen = capture(&session, &viewer);
         log(start, &format!("{name} send: toast after S: {}", toast_message(&screen)));
 
@@ -385,7 +385,7 @@ fn annotate_and_send_for_each_agent() {
         // Send during the dialog: refused.
         let before = human_messages(&rex, &roots, live).len();
         let sent_before = drafts(&state_dir, live.agent).iter().filter(|d| d["sent_at"].is_string()).count();
-        keys(&rex, &viewer, "S");
+        send_with_answer(&rex, &session, &viewer);
         std::thread::sleep(Duration::from_secs(2));
         let screen = capture(&session, &viewer);
         let after = human_messages(&rex, &roots, live).len();

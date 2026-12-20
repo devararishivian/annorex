@@ -36,7 +36,8 @@ use annorex::ui::{AgentState, App};
 use annorex_hosts::roots::Roots;
 use common::{
     ARRIVAL_TIMEOUT, Cleanup, accept_claude_trust, capture, drafts, has_block, human_messages, keys,
-    live_enabled, log, start_agents, unwrap_paste, wait_for_state, wait_until, write_wrapper,
+    live_enabled, log, send_with_answer, start_agents, unwrap_paste, wait_for_state, wait_until,
+    write_wrapper,
 };
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -205,7 +206,7 @@ fn review_files_for_each_agent() {
         if !screen.contains("[ Send 2") {
             fail(format!("{name} annotate: no [ Send 2 ▸] button:\n{screen}"));
         }
-        keys(&rex, &viewer, "S");
+        send_with_answer(&rex, &session, &viewer);
 
         // 3. One message with the sections in the order of opening.
         let expected = expected_export(live.agent, &live.cwd);
