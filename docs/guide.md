@@ -586,9 +586,10 @@ Press any key to close it. The action name in the configuration file is `help`. 
 2. Press `f` to mark the text as good. This needs no text. Press `c` to comment, `d` to mark the text for removal, or
    `s` to replace it. Type the note. Press `enter`.
 3. Press `S` or click the send button in the header. The button shows `[ Send N → agent ▸ ]`, with N the number of
-   notes. A question with the title `Send notes` shows first. It says `Send N notes to AGENT?`. For more than one
-   document, it says `Send N notes in D documents to AGENT?`. Press `y` to send. Any other key, or a click that is not
-   on a button, cancels and a toast says `not sent`. Your notes stay. No setting turns the question off.
+   notes. A general note counts as one note. A question with the title `Send notes` shows first. It says
+   `Send N notes to AGENT?`. For more than one document, it says `Send N notes in D documents to AGENT?`. Press `y` to
+   send. Any other key, or a click that is not on a button, cancels and a toast says `not sent`. Your notes stay. No
+   setting turns the question off.
    After the agent got the message, Annorex deletes the notes that the send took from their drafts and closes.
    `P` asks first. After the paste, Annorex closes and keeps the notes as sent. When Enter was held, Annorex stays
    open and keeps the notes as sent. If the send fails, Annorex stays open and keeps the drafts. A toast shows the

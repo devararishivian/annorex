@@ -533,8 +533,9 @@ fn send_button(app: &App) -> (String, Style) {
     if let Some(at) = app.shown_sent() {
         return (format!("[ Sent {} ]", clock(at, &app.zone)), bold);
     }
-    let count = app.unsent_count();
-    if count == 0 && !app.has_unsent_note() {
+    // The same count as the send question: a general note counts as one note.
+    let (count, _) = app.send_counts();
+    if count == 0 {
         return ("[ Send ▸ ]".to_owned(), dim);
     }
     let effect = match (&app.state.safety, app.state.agent) {

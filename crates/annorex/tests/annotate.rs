@@ -2319,6 +2319,32 @@ fn a_cancelled_note_send_keeps_the_general_note_unsent() {
 }
 
 #[test]
+fn the_send_button_counts_a_general_note_alone() {
+    let mut app = App::new(
+        state_of(Agent::ClaudeCode, idle()),
+        Screen::Viewer,
+        vec![reply("r1", "alpha beta\n")],
+        &Config::default(),
+    );
+    press(&mut app, "MPlease fix all.");
+    assert_eq!(press_key(&mut app, KeyCode::Enter, KeyModifiers::NONE), Effect::SaveDraft);
+    assert!(app.question_footer(120).is_some_and(|text| text.starts_with("Send 1 note to")));
+    press_key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
+    assert!(header(&mut app).contains("[ Send 1 → Claude Code ▸ ]"), "{}", header(&mut app));
+}
+
+#[test]
+fn the_send_button_and_the_question_count_the_same_notes() {
+    let mut app = annotated(Agent::ClaudeCode, idle());
+    press(&mut app, "MPlease fix all.");
+    assert_eq!(press_key(&mut app, KeyCode::Enter, KeyModifiers::NONE), Effect::SaveDraft);
+    press_key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
+    assert!(header(&mut app).contains("[ Send 2 → Claude Code ▸ ]"), "{}", header(&mut app));
+    press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT);
+    assert!(app.question_footer(120).is_some_and(|text| text.starts_with("Send 2 notes to")));
+}
+
+#[test]
 fn the_quit_question_still_sends_at_once() {
     use annorex::deliver::DeliveryMode;
     let mut app = annotated(Agent::ClaudeCode, idle());
