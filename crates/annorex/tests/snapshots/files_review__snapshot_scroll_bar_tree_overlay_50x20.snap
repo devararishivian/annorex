@@ -4,15 +4,15 @@ expression: screen
 ---
 Claude Code (idle) · no file open       [ Send ▸ ]
 ┌ Tree ──────────────────────────────────────────┐
-│┌ Legend ──────────────────────────────────────┐┃
-││ ▎ shown                                      │┃
-││ ● unsent notes                               │┃
-││ M changed by agent                           │┃
+│┌ Legend ──────────────────────────────────────┐│
+││ ▎ shown                                      ││
+││ ● unsent notes                               ││
+││ M changed by agent                           ││
 ││ gray: not open                               ││
 │└──────────────────────────────────────────────┘│
-│     f00.txt                                    │
-│     f01.txt                                    │
-│     f02.txt                                    │
+│     f00.txt                                    ┃
+│     f01.txt                                    ┃
+│     f02.txt                                    ┃
 │     f03.txt                                    │
 │     f04.txt                                    │
 │     f05.txt                                    │

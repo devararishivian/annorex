@@ -825,5 +825,10 @@ fn snapshot_scroll_bar_picker_80x24() {
         App::new(state(Agent::Pi, "idle"), Screen::Picker(candidates), Vec::new(), &Config::default());
     let screen = render(&mut app, 80, 24);
     assert!(screen.contains('┃'), "{screen}");
+    // The bar runs beside the session rows only: the text above them keeps the plain border.
+    let intro = screen.lines().find(|line| line.contains("More than one session")).expect("intro");
+    assert!(!intro.contains('┃'), "{screen}");
+    let first = screen.lines().find(|line| line.contains("session 0")).expect("first row");
+    assert!(first.ends_with('┃'), "{screen}");
     insta::assert_snapshot!(screen);
 }

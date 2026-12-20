@@ -4,18 +4,18 @@ expression: screen
 ---
 Annorex · files · Claude Code (idle) · no file open                                                           [ Send ▸ ]
  Tree                      │
-┌ Legend ─────────────────┐┃
-│ ▎ shown                 │┃
-│ ● unsent notes          │┃
-│ M changed by agent      │┃
-│ gray: not open          │┃
-└─────────────────────────┘┃
+┌ Legend ─────────────────┐│
+│ ▎ shown                 ││
+│ ● unsent notes          ││
+│ M changed by agent      ││
+│ gray: not open          ││
+└─────────────────────────┘│
      f00.txt               ┃
      f01.txt               ┃
-     f02.txt               │
-     f03.txt               │
-     f04.txt               │Open a file from the tree (enter), or find one (ctrl+p).
-     f05.txt               │
+     f02.txt               ┃
+     f03.txt               ┃
+     f04.txt               ┃Open a file from the tree (enter), or find one (ctrl+p).
+     f05.txt               ┃
      f06.txt               │
      f07.txt               │
      f08.txt               │

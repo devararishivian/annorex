@@ -43,9 +43,17 @@ pub(super) fn right_border(area: Rect, inner: Rect) -> Rect {
     Rect::new(area.right().saturating_sub(1), inner.y, 1.min(area.width), inner.height)
 }
 
+/// The part of `track` beside the `rows` item rows that start at the screen row `y`, so the bar does not
+/// run beside a header, a legend, or other text that does not scroll.
+pub(super) fn beside(track: Rect, y: u16, rows: usize) -> Rect {
+    let y = y.clamp(track.y, track.bottom());
+    let height = u16::try_from(rows).unwrap_or(u16::MAX).min(track.bottom() - y);
+    Rect { y, height, ..track }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{bar_state, draw_bar};
+    use super::{bar_state, beside, draw_bar};
     use ratatui::buffer::Buffer;
     use ratatui::layout::Rect;
     use ratatui::style::Style;
@@ -87,5 +95,13 @@ mod tests {
     #[test]
     fn the_thumb_moves_down_with_the_view() {
         assert_eq!(column(10, 40, 15), "││││┃┃┃│││");
+    }
+
+    #[test]
+    fn the_track_beside_the_rows_skips_the_other_text() {
+        let track = Rect::new(9, 2, 1, 10);
+        assert_eq!(beside(track, 4, 6), Rect::new(9, 4, 1, 6));
+        // Rows past the end of the track are cut.
+        assert_eq!(beside(track, 8, 20), Rect::new(9, 8, 1, 4));
     }
 }

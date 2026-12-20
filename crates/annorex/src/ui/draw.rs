@@ -20,7 +20,7 @@ use super::editor::MAX_ROWS;
 use super::focus::{Mode, View};
 use super::hits::Hit;
 use super::modal;
-use super::scroll::{draw_bar, right_border};
+use super::scroll::{beside, draw_bar, right_border};
 use super::theme::{BOLD, CHANGED, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED, WARN, alert_color};
 use super::toast;
 use crate::agent::Agent;
@@ -302,7 +302,8 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             frame.render_widget(block, rect);
             draw_picker(frame, app, inner, &candidates, app.picker_index);
             let place = (candidates.len(), picker_rows(inner), app.tops.boxed);
-            draw_bar(frame.buffer_mut(), right_border(rect, inner), place, focus_border(true));
+            let track = beside(right_border(rect, inner), inner.y + PICKER_TEXT_ROWS, place.1);
+            draw_bar(frame.buffer_mut(), track, place, focus_border(true));
             draw_footer(frame, app, footer, left, rows);
         }
         Screen::Viewer => {
@@ -1621,7 +1622,8 @@ fn draw_tree(frame: &mut Frame, app: &mut App, area: Rect, borders: Borders) {
     push_rows(app, area, place, count, Hit::TreeRow);
     if borders.contains(Borders::RIGHT) {
         let view = usize::from(area.bottom().saturating_sub(place.1));
-        draw_bar(frame.buffer_mut(), right_border(outer, inner), (count, view, place.0), border);
+        let track = beside(right_border(outer, inner), place.1, view);
+        draw_bar(frame.buffer_mut(), track, (count, view, place.0), border);
     }
 }
 
@@ -1794,7 +1796,8 @@ fn draw_finder(frame: &mut Frame, app: &mut App, area: Rect) {
     settle(&mut app.scroll.boxed, place.0);
     push_rows(app, inner, place, count, Hit::ListRow);
     let view = usize::from(inner.bottom().saturating_sub(place.1));
-    draw_bar(frame.buffer_mut(), right_border(area, inner), (count, view, place.0), focus_border(true));
+    let track = beside(right_border(area, inner), place.1, view);
+    draw_bar(frame.buffer_mut(), track, (count, view, place.0), focus_border(true));
 }
 
 /// A row of the documents list.
@@ -1951,7 +1954,8 @@ fn draw_reply_list(frame: &mut Frame, app: &mut App, area: Rect) {
     if let ReplySource::Pick(candidates) = app.reply_source.clone() {
         draw_picker(frame, app, inner, &candidates, app.picker_index);
         let place = (candidates.len(), picker_rows(inner), app.tops.boxed);
-        draw_bar(frame.buffer_mut(), right_border(area, inner), place, focus_border(true));
+        let track = beside(right_border(area, inner), inner.y + PICKER_TEXT_ROWS, place.1);
+        draw_bar(frame.buffer_mut(), track, place, focus_border(true));
         return;
     }
     let reason: Vec<Line<'static>> = match &app.reply_source {
@@ -2007,7 +2011,8 @@ fn draw_reply_list(frame: &mut Frame, app: &mut App, area: Rect) {
         frame.render_widget(Paragraph::new(legend), Rect { y: body.bottom() - 1, height: 1, ..body });
     }
     let place = (lines.len(), height, offset);
-    draw_bar(frame.buffer_mut(), right_border(area, inner), place, focus_border(true));
+    let track = beside(right_border(area, inner), body.y, height);
+    draw_bar(frame.buffer_mut(), track, place, focus_border(true));
 }
 
 fn kind_word(kind: Kind) -> &'static str {
@@ -2252,12 +2257,15 @@ fn draw_picker(frame: &mut Frame, app: &mut App, area: Rect, candidates: &[Candi
         lines.push(Line::styled(fit(&text, area.width), style));
     }
     frame.render_widget(Paragraph::new(lines), area);
-    push_rows(app, area, (offset, area.y + 2), candidates.len(), Hit::ListRow);
+    push_rows(app, area, (offset, area.y + PICKER_TEXT_ROWS), candidates.len(), Hit::ListRow);
 }
+
+/// The rows of text above the session rows of the picker.
+const PICKER_TEXT_ROWS: u16 = 2;
 
 /// The number of session rows of the picker in `area`: the rows under its two lines of text.
 fn picker_rows(area: Rect) -> usize {
-    usize::from(area.height).saturating_sub(2).max(1)
+    usize::from(area.height.saturating_sub(PICKER_TEXT_ROWS)).max(1)
 }
 
 fn age(now: SystemTime, then: SystemTime) -> String {

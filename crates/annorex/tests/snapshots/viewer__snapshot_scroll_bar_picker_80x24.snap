@@ -5,8 +5,8 @@ expression: screen
 Annorex · choose the session · Pi (idle)
 
   ╭ Sessions ────────────────────────────────────────────────────────────────╮
-  │More than one session can belong to this agent. Choose one (newest first):┃
-  │                                                                          ┃
+  │More than one session can belong to this agent. Choose one (newest first):│
+  │                                                                          │
   │▸ updated just now · session 0                                            ┃
   │  updated just now · session 1                                            ┃
   │  updated just now · session 2                                            ┃
@@ -15,7 +15,7 @@ Annorex · choose the session · Pi (idle)
   │  updated just now · session 5                                            ┃
   │  updated just now · session 6                                            ┃
   │  updated just now · session 7                                            ┃
-  │  updated just now · session 8                                            │
+  │  updated just now · session 8                                            ┃
   │  updated just now · session 9                                            │
   │  updated just now · session 10                                           │
   │  updated just now · session 11                                           │

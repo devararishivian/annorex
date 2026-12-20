@@ -2553,6 +2553,18 @@ fn snapshot_scroll_bar_documents_list_80x24() {
 }
 
 #[test]
+fn at_the_end_of_the_documents_list_the_thumb_stops_above_the_legend() {
+    let (_dir, mut app) = last_app_with(40);
+    press(&mut app, &"j".repeat(40));
+    let screen = render(&mut app, 80, 24);
+    let rows: Vec<&str> = screen.lines().collect();
+    let legend = rows.iter().position(|line| line.contains("unsent notes")).expect("legend");
+    // The legend and the blank row above it are not rows of the list.
+    assert!(!rows[legend].ends_with('┃') && !rows[legend - 1].ends_with('┃'), "{screen}");
+    assert!(rows[legend - 2].ends_with('┃'), "{screen}");
+}
+
+#[test]
 fn a_short_list_has_no_scroll_bar() {
     let (_dir, mut app) = last_app_with(3);
     let screen = render(&mut app, 80, 24);
