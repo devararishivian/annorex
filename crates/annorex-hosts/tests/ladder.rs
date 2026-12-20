@@ -175,7 +175,11 @@ fn the_session_of_the_pid_with_no_transcript_yet_gives_no_other_session() {
     home.session(801, "s801", cwd, 20);
     home.transcript(cwd, "s801", TRANSCRIPT, 600);
     home.transcript(Path::new("/w"), "closed", TRANSCRIPT, 600);
-    assert_eq!(find_transcript(&home.sessions(), &home.projects(), cwd, &[], 800), None);
+    let expected = home.projects().join(project_slug(cwd)).join("s800.jsonl");
+    assert_eq!(
+        find_transcript(&home.sessions(), &home.projects(), cwd, &[], 800),
+        Some((expected, Match::Session))
+    );
 }
 
 #[test]

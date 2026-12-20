@@ -315,7 +315,12 @@ pub fn load_replies(session: &SessionRef) -> Result<Vec<Reply>, LoadError> {
         SessionRef::Antigravity(path) => {
             antigravity::parse_messages(&std::fs::read_to_string(path)?, REPLY_LIMIT)
         }
-        SessionRef::Claude(path) => claude::parse_messages(&std::fs::read_to_string(path)?, REPLY_LIMIT),
+        SessionRef::Claude(path) => match std::fs::read_to_string(path) {
+            Ok(text) => claude::parse_messages(&text, REPLY_LIMIT),
+            // Claude Code registers a session before it writes the first line of the transcript.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Err(LoadError::NoReply),
+            Err(error) => return Err(error.into()),
+        },
         SessionRef::Pi(path) => pi::parse_messages(&std::fs::read_to_string(path)?, REPLY_LIMIT),
         SessionRef::Codex(path) => codex::parse_messages(&std::fs::read_to_string(path)?, REPLY_LIMIT),
         SessionRef::OhMyPi(path) => omp::parse_messages(&std::fs::read_to_string(path)?, REPLY_LIMIT),
@@ -538,6 +543,14 @@ mod tests {
         assert_eq!(replies[0].first_line(), "reply 30");
         assert_eq!(replies[24].first_line(), "reply 6");
         assert_eq!(replies[0].at.as_deref(), Some("2026-11-09T10:30:30.000Z"));
+    }
+
+    #[test]
+    fn a_transcript_that_is_not_written_yet_is_no_reply_yet() {
+        let dir = tempfile::tempdir().expect("dir");
+        let path = dir.path().join("missing.jsonl");
+        let error = load_replies(&SessionRef::Claude(path)).expect_err("no reply");
+        assert!(matches!(error, LoadError::NoReply));
     }
 
     #[test]

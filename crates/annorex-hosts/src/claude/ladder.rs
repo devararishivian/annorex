@@ -1,4 +1,4 @@
-// Derived from plannotator-tui (https://github.com/plannotator/plannotator-tui) @ 83b0cd9, Copyright (c) 2026 Michael Ramos, MIT License. Changes for Annorex: a session registered for the pid is never replaced by a guess; no transcript replaces a registered session after `/clear`.
+// Derived from plannotator-tui (https://github.com/plannotator/plannotator-tui) @ 83b0cd9, Copyright (c) 2026 Michael Ramos, MIT License. Changes for Annorex: a session registered for the pid is never replaced by a guess; no transcript replaces a registered session after `/clear`; a registered session with no transcript file yet still gives its path.
 //! Which transcript belongs to the agent we were launched from.
 
 use std::path::{Path, PathBuf};
@@ -12,8 +12,8 @@ const MAX_ANCESTOR_HOPS: usize = 8;
 /// The ladder, most precise first; the returned [`Match`] says which rung the transcript
 /// came from:
 /// 1. `sessions/<pid>.json` for `start_pid` and up to eight of its ancestors
-///    ([`Match::Session`]). This rung is final: the session's own transcript is returned even
-///    when it holds no reply yet, and `None` when it does not exist yet. Claude Code writes
+///    ([`Match::Session`]). This rung is final: the session's own transcript path is returned even
+///    when the file holds no reply yet or does not exist yet. Claude Code writes
 ///    the new session id to this file on `/clear`;
 ///
 /// Only when no pid in the chain is registered, the first candidate that yields a reply wins:
@@ -32,15 +32,13 @@ pub fn find_transcript(
     let sessions = registered_sessions(sessions_dir);
 
     if let Some(meta) = session_of_pid(&sessions, process_table, start_pid) {
-        return own_transcript(projects_dir, meta)
-            .filter(|own| own.is_file())
-            .map(|found| (found, Match::Session));
+        return Some((own_transcript(projects_dir, meta), Match::Session));
     }
 
     let mut same_cwd: Vec<&SessionMeta> = sessions.iter().filter(|s| same_dir(&s.cwd, cwd)).collect();
     same_cwd.sort_by_key(|s| std::cmp::Reverse(s.started_at));
     for meta in same_cwd {
-        if let Some(found) = own_transcript(projects_dir, meta).filter(|own| holds_reply(own)) {
+        if let Some(found) = Some(own_transcript(projects_dir, meta)).filter(|own| holds_reply(own)) {
             return Some((found, Match::Cwd));
         }
     }
@@ -68,8 +66,10 @@ fn session_of_pid<'a>(
 }
 
 /// Where the transcript of `meta` is written, whether or not it exists yet.
-fn own_transcript(projects_dir: &Path, meta: &SessionMeta) -> Option<PathBuf> {
-    Some(project_dir(projects_dir, &meta.cwd)?.join(format!("{}.jsonl", meta.session_id)))
+fn own_transcript(projects_dir: &Path, meta: &SessionMeta) -> PathBuf {
+    let dir =
+        project_dir(projects_dir, &meta.cwd).unwrap_or_else(|| projects_dir.join(project_slug(&meta.cwd)));
+    dir.join(format!("{}.jsonl", meta.session_id))
 }
 
 fn registered_sessions(sessions_dir: &Path) -> Vec<SessionMeta> {
