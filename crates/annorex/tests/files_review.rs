@@ -85,6 +85,20 @@ fn render(app: &mut App, width: u16, height: u16) -> String {
 }
 
 #[test]
+fn the_send_question_counts_the_notes_and_the_documents() {
+    let mut app = two_files();
+    press(&mut app, "jcnote a\n");
+    press(&mut app, "[");
+    press(&mut app, "jcnote b\n");
+    assert_eq!(press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT), Effect::None);
+    render(&mut app, 120, 20);
+    assert_eq!(
+        app.question_footer(120).as_deref(),
+        Some("Send 2 notes in 2 documents to Claude Code? · y send · n cancel")
+    );
+}
+
+#[test]
 fn export_joins_files_in_open_order() {
     let mut app = two_files();
     press(&mut app, "jcnote a\n"); // a.md is on the screen: annotate it first
