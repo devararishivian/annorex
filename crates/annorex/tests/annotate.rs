@@ -525,10 +525,8 @@ fn header(app: &mut App) -> String {
 fn send_keys_ask_the_caller() {
     use annorex::deliver::DeliveryMode;
     let mut app = annotated(Agent::ClaudeCode, Safety::Clear { state: Some("idle".to_owned()) });
-    assert_eq!(
-        press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT),
-        Effect::Send(DeliveryMode::Send)
-    );
+    assert_eq!(press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT), Effect::None);
+    assert_eq!(press_key(&mut app, KeyCode::Char('y'), KeyModifiers::NONE), Effect::Send(DeliveryMode::Send));
     // `P` asks first. The question is tested below.
     assert_eq!(press_key(&mut app, KeyCode::Char('P'), KeyModifiers::SHIFT), Effect::None);
     press_key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
@@ -700,7 +698,12 @@ fn send_with_note_puts_the_note_first() {
     press(&mut app, "M");
     assert!(app.editor().is_some_and(|editor| editor.general));
     press(&mut app, "Please fix all.");
-    assert_eq!(press_key(&mut app, KeyCode::Enter, KeyModifiers::NONE), Effect::SendWithNote);
+    // The note is stored and the draft is saved first. Then the question opens.
+    assert_eq!(press_key(&mut app, KeyCode::Enter, KeyModifiers::NONE), Effect::SaveDraft);
+    assert_eq!(
+        press_key(&mut app, KeyCode::Char('y'), KeyModifiers::NONE),
+        Effect::Send(annorex::deliver::DeliveryMode::Send)
+    );
     let export = app.export();
     assert!(export.starts_with("# Note\n\n> Please fix all.\n\n# Annotations on last reply\n"), "{export}");
     assert!(export.contains("## Annotation 1 (line 1)"), "{export}");
@@ -2265,4 +2268,74 @@ fn a_click_on_a_question_button_gives_the_same_footer_as_its_key() {
     }
     assert!(!footers[1].contains("notes here"), "{}", footers[1]);
     assert_eq!(footers[0], footers[1], "a click and a key give the same footer");
+}
+
+const SEND_QUESTION: &str = "Send 1 note to Claude Code? · y send · n cancel";
+
+#[test]
+fn s_asks_first_and_y_sends() {
+    use annorex::deliver::DeliveryMode;
+    let mut app = annotated(Agent::ClaudeCode, idle());
+    assert_eq!(press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT), Effect::None);
+    assert!(question(&mut app, 120, 12).contains(SEND_QUESTION), "{}", question(&mut app, 120, 12));
+    assert_eq!(press_key(&mut app, KeyCode::Char('y'), KeyModifiers::NONE), Effect::Send(DeliveryMode::Send));
+}
+
+#[test]
+fn each_other_key_cancels_the_send_question() {
+    for (code, modifiers) in [
+        (KeyCode::Char('n'), KeyModifiers::NONE),
+        (KeyCode::Char('S'), KeyModifiers::SHIFT),
+        (KeyCode::Esc, KeyModifiers::NONE),
+        (KeyCode::Char('y'), KeyModifiers::CONTROL),
+    ] {
+        let mut app = annotated(Agent::ClaudeCode, idle());
+        press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT);
+        assert_eq!(press_key(&mut app, code, modifiers), Effect::None);
+        assert!(app.question_footer(120).is_none(), "{code:?} closes the question");
+        assert_eq!(app.status(), Some("not sent"), "{code:?}");
+        assert_eq!(app.unsent_count(), 1, "the notes stay");
+    }
+}
+
+#[test]
+fn s_with_no_notes_warns_and_asks_nothing() {
+    let mut app = app("alpha beta\n");
+    assert_eq!(press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT), Effect::None);
+    assert!(app.question_footer(120).is_none());
+    assert!(app.status().is_some_and(|text| text.contains("Nothing to send")), "{:?}", app.status());
+}
+
+#[test]
+fn a_cancelled_note_send_keeps_the_general_note_unsent() {
+    let mut app = annotated(Agent::ClaudeCode, idle());
+    press(&mut app, "MPlease fix all.");
+    assert_eq!(press_key(&mut app, KeyCode::Enter, KeyModifiers::NONE), Effect::SaveDraft);
+    assert!(app.question_footer(120).is_some_and(|text| text.starts_with("Send 2 notes to")));
+    assert_eq!(press_key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE), Effect::None);
+    assert!(app.export().contains("> Please fix all."), "{}", app.export());
+    assert!(app.has_unsent_note());
+}
+
+#[test]
+fn the_quit_question_still_sends_at_once() {
+    use annorex::deliver::DeliveryMode;
+    let mut app = annotated(Agent::ClaudeCode, idle());
+    press(&mut app, "q");
+    assert_eq!(press_key(&mut app, KeyCode::Char('s'), KeyModifiers::NONE), Effect::Send(DeliveryMode::Send));
+}
+
+#[test]
+fn the_send_question_names_the_documents_and_the_agent() {
+    let mut app = annotated(Agent::ClaudeCode, idle());
+    app.set_state(AgentState { agent: None, safety: idle() });
+    press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT);
+    assert_eq!(question(&mut app, 120, 12), "Send 1 note to the agent? · y send · n cancel");
+}
+
+#[test]
+fn the_send_question_is_a_box_in_a_large_window() {
+    let mut app = annotated(Agent::ClaudeCode, idle());
+    press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT);
+    insta::assert_snapshot!(render(&mut app, 100, 24));
 }

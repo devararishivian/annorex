@@ -63,6 +63,16 @@ pub(super) fn body_parts(app: &App, what: Confirm) -> (String, String, String) {
             let path = app.shown_file().map_or_else(String::new, |path| path.display().to_string());
             ("Close ".to_owned(), path, "? It has unsent notes".to_owned())
         }
+        Confirm::Send => {
+            let (notes, documents) = app.send_counts();
+            let agent = app.state.agent.map_or("the agent", |agent| agent.host().display_name());
+            let count = format!("{notes} {}", if notes == 1 { "note" } else { "notes" });
+            if documents > 1 {
+                plain(&format!("Send {count} in {documents} documents to {agent}?"))
+            } else {
+                plain(&format!("Send {count} to {agent}?"))
+            }
+        }
         Confirm::Paste => plain("Paste without Enter? Annorex closes after"),
         Confirm::Quit => {
             let count = app.unsent_file_count();
@@ -91,6 +101,7 @@ pub(super) fn question(app: &App, what: Confirm) -> Question {
         }
         Confirm::Discard => ("Discard notes", vec![(y, "Discard"), (n, "Keep")], true),
         Confirm::CloseFile => ("Close file", vec![(y, "Close"), (n, "Keep open")], false),
+        Confirm::Send => ("Send notes", vec![(y, "Send"), (n, "Cancel")], false),
         Confirm::Paste => ("Paste notes", vec![(y, "Paste"), (n, "Cancel")], false),
         Confirm::Quit => {
             let keep = if app.unsent_file_count() > 1 { "Keep the drafts" } else { "Keep the draft" };

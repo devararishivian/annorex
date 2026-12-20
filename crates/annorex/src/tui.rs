@@ -558,10 +558,6 @@ impl<R: Runner> Viewer<'_, R> {
             Effect::None | Effect::Quit => {}
             Effect::SaveDraft => self.save_draft(app),
             Effect::Send(mode) => self.send(app, mode),
-            Effect::SendWithNote => {
-                self.save_draft(app);
-                self.send(app, DeliveryMode::Send);
-            }
             Effect::Copy => copy_review(app, &mut SystemClipboard::new()),
             Effect::Discard => self.discard(app),
             Effect::FileOpened => {

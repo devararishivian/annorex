@@ -342,9 +342,25 @@ fn click_on_send_is_the_same_as_shift_s() {
     let mut app = two_notes();
     let screen = frame(&mut app, WIDE);
     let effect = click(&mut app, find(&screen, "[ Send"));
-    assert_eq!(effect, Effect::Send(DeliveryMode::Send));
+    assert_eq!(effect, Effect::None);
+    assert!(app.question_footer(WIDE.0).is_some_and(|text| text.starts_with("Send 2 notes")));
     let mut keys = two_notes();
     assert_eq!(keys.handle_key(KeyEvent::new(KeyCode::Char('S'), KeyModifiers::NONE)), effect);
+    assert_eq!(keys.question_footer(WIDE.0), app.question_footer(WIDE.0));
+    let answer = KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE);
+    assert_eq!(app.handle_key(answer), Effect::Send(DeliveryMode::Send));
+}
+
+#[test]
+fn a_click_outside_the_send_question_cancels_it() {
+    let mut app = two_notes();
+    let screen = frame(&mut app, WIDE);
+    click(&mut app, find(&screen, "[ Send"));
+    let screen = frame(&mut app, WIDE);
+    assert_eq!(click(&mut app, find(&screen, "para two")), Effect::None);
+    assert!(app.question_footer(WIDE.0).is_none());
+    assert_eq!(app.status(), Some("not sent"));
+    assert_eq!(app.unsent_count(), 2);
     // With nothing to send, the click gives the same message as the key.
     let mut empty = viewer(THREE);
     let screen = frame(&mut empty, WIDE);

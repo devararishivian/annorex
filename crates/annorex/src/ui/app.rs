@@ -95,8 +95,6 @@ pub enum Effect {
     SaveDraft,
     /// Give the notes of the reply on the screen to the agent.
     Send(DeliveryMode),
-    /// The same, after the user wrote the general note (`App::export` has it).
-    SendWithNote,
     /// Copy the notes to the clipboard.
     Copy,
     /// The review of the reply on the screen is gone. The caller removes the draft file.
@@ -184,6 +182,8 @@ pub(crate) enum Confirm {
     CloseFile,
     /// Paste the notes without Enter? `y` or `n`.
     Paste,
+    /// Send the notes to the agent? `y`. Each other key cancels.
+    Send,
 }
 
 /// Where the keys go.
@@ -2073,6 +2073,15 @@ impl App {
                     Effect::None
                 }
             }
+            Confirm::Send => {
+                self.confirm = None;
+                if code == KeyCode::Char('y') {
+                    self.request_send(DeliveryMode::Send)
+                } else {
+                    self.notify(Level::Info, "not sent");
+                    Effect::None
+                }
+            }
         }
     }
 
@@ -2144,7 +2153,7 @@ impl App {
     /// the tree, and the rail use them. `None` for each other action.
     fn send_key(&mut self, action: Action) -> Option<Effect> {
         Some(match action {
-            Action::Send => self.request_send(DeliveryMode::Send),
+            Action::Send => self.ask_send(),
             Action::Paste if self.export().is_empty() => {
                 self.notify(Level::Warning, self.nothing_to_send());
                 Effect::None
@@ -2156,6 +2165,29 @@ impl App {
             Action::Copy => Effect::Copy,
             _ => return None,
         })
+    }
+
+    /// `S`, the send button, and `M` with Enter: ask first, when there is something to send.
+    pub(super) fn ask_send(&mut self) -> Effect {
+        if self.export().is_empty() {
+            self.notify(Level::Warning, self.nothing_to_send());
+        } else {
+            self.confirm = Some(Confirm::Send);
+        }
+        Effect::None
+    }
+
+    /// The number of notes that a send takes, and the number of documents that have them. A general
+    /// note counts as one note.
+    pub(super) fn send_counts(&self) -> (usize, usize) {
+        let mut notes = 0;
+        let mut documents = 0;
+        for review in self.replies.iter().filter_map(|reply| self.reviews.get(&reply.id)) {
+            let here = review.unsent().len() + usize::from(!review.note.trim().is_empty());
+            notes += here;
+            documents += usize::from(here > 0);
+        }
+        (notes, documents)
     }
 
     /// Send or paste the export, when there is something to send.
@@ -2655,7 +2687,7 @@ impl App {
         }
     }
 
-    /// Store the general note and ask for the send.
+    /// Store the general note, save it, and ask for the send.
     fn commit_note(&mut self) -> Effect {
         let (Some(editor), Some(reply)) = (self.editor.take(), self.shown_id.clone()) else {
             return Effect::None;
@@ -2665,9 +2697,10 @@ impl App {
         self.sent.remove(&reply);
         if self.export().is_empty() {
             self.notify(Level::Warning, self.nothing_to_send());
-            return Effect::SaveDraft;
+        } else {
+            self.confirm = Some(Confirm::Send);
         }
-        Effect::SendWithNote
+        Effect::SaveDraft
     }
 
     /// Put the editor into the review: a new annotation, or the change of an old one.

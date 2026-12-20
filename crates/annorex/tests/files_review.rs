@@ -100,7 +100,11 @@ fn export_joins_files_in_open_order() {
     press(&mut with_note, "jcnote a\n");
     press(&mut with_note, "M");
     press(&mut with_note, "Please fix all.");
-    assert_eq!(press_key(&mut with_note, KeyCode::Enter, KeyModifiers::NONE), Effect::SendWithNote);
+    assert_eq!(press_key(&mut with_note, KeyCode::Enter, KeyModifiers::NONE), Effect::SaveDraft);
+    assert_eq!(
+        press_key(&mut with_note, KeyCode::Char('y'), KeyModifiers::NONE),
+        Effect::Send(annorex::deliver::DeliveryMode::Send)
+    );
     assert!(
         with_note.export().starts_with("# Note\n\n> Please fix all.\n\n# Annotations on a.md"),
         "{}",
@@ -304,10 +308,8 @@ fn send_keys_work_in_the_file_tree() {
     let screen = render(&mut app, 120, 20);
     assert!(footer(&screen).contains("close/open"), "the tree has the focus: {}", footer(&screen));
     assert!(footer(&screen).contains("S send"), "{}", footer(&screen));
-    assert_eq!(
-        press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT),
-        Effect::Send(DeliveryMode::Send)
-    );
+    assert_eq!(press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT), Effect::None);
+    assert_eq!(press_key(&mut app, KeyCode::Char('y'), KeyModifiers::NONE), Effect::Send(DeliveryMode::Send));
 }
 
 #[test]

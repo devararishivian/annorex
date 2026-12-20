@@ -7,11 +7,10 @@ use std::time::{Duration, Instant};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use unicode_width::UnicodeWidthStr;
 
-use super::app::{App, BoxView, Effect, Focus, ReplySource, Screen, Selection, is_word};
+use super::app::{App, BoxView, Confirm, Effect, Focus, ReplySource, Screen, Selection, is_word};
 use super::focus::{Mode, Move};
 use super::hits::Hit;
 use super::toast::Level;
-use crate::deliver::DeliveryMode;
 use crate::doc::joins;
 use crate::keys::Action;
 use crate::review::Kind;
@@ -64,6 +63,10 @@ impl App {
                 // A click on a button is the same as its key.
                 (MouseEventKind::Down(MouseButton::Left), Some(Hit::Answer(code))) => {
                     self.handle_key(KeyEvent::new(code, KeyModifiers::NONE))
+                }
+                // A click outside the buttons cancels the send question.
+                (MouseEventKind::Down(MouseButton::Left), _) if self.confirm == Some(Confirm::Send) => {
+                    self.confirm_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE), Confirm::Send)
                 }
                 _ => Effect::None,
             };
@@ -220,7 +223,7 @@ impl App {
                 self.focus = Focus::Doc;
                 return self.act_on_note(id, matches!(hit, Hit::CardRemove(_)));
             }
-            Hit::Send => return self.request_send(DeliveryMode::Send),
+            Hit::Send => return self.ask_send(),
             Hit::TreeRow(index) => return self.tree_row(index),
             Hit::ListRow(index) => {
                 let id = self.review().and_then(|review| review.in_order().get(index).map(|a| a.id));
