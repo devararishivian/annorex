@@ -586,14 +586,16 @@ Press any key to close it. The action name in the configuration file is `help`. 
 2. Press `f` to mark the text as good. This needs no text. Press `c` to comment, `d` to mark the text for removal, or
    `s` to replace it. Type the note. Press `enter`.
 3. Press `S` or click the send button in the header. The button shows `[ Send N → agent ▸ ]`, with N the number of
-   notes. A question `Send notes` shows first: `Send N notes to AGENT?` Press `y` to send. Any other key, or a click
-   outside the box, cancels and a toast says `not sent`. Your notes stay. No setting turns the question off.
+   notes. A question with the title `Send notes` shows first. It says `Send N notes to AGENT?`. For more than one
+   document, it says `Send N notes in D documents to AGENT?`. Press `y` to send. Any other key, or a click outside the
+   box, cancels and a toast says `not sent`. Your notes stay. No setting turns the question off.
    After the agent got the message, Annorex deletes the notes that the send took from their drafts and closes.
    `P` asks first. After the paste, Annorex closes and keeps the notes as sent. When Enter was held, Annorex stays
    open and keeps the notes as sent. If the send fails, Annorex stays open and keeps the drafts. A toast shows the
    reason. `S`, `P`, and `Y` work in the document, the file tree, and the list of notes, but not in the note box.
    `M` with `enter` stores the general note and then asks the same question. After a key other than `y`, the general
-   note stays unsent. The question `Unsent notes` at quit (`s`) and `annorex deliver` send at once.
+   note stays unsent. The key `s` in the quit question `Unsent notes` sends without the new question. `annorex deliver`
+   has no question.
 
 The export is Markdown. Without a general note, it starts with `# Annotations on last reply`. For an older reply, the
 name is `earlier reply (HH:MM)` in your local time. If you wrote a general note with `M`, the export starts with the
@@ -630,7 +632,7 @@ Code queue the message. Codex CLI, OpenCode, Pi, and OhMyPi use it to steer the 
 
 Annorex sends and pastes only when the agent process owns its Rex status record. Otherwise it refuses. A toast says
 `Not sent: the agent has not reported its state yet; wait until it is ready. Your notes are kept.` This happens while
-the agent starts or shows a prompt that it does not report. Wait until the agent is ready, then press `S` again.
+the agent starts or shows a prompt that it does not report. Wait until the agent is ready, then press `S`, then `y`.
 
 If the agent opens a dialog after the paste, Annorex does not press Enter. A toast says
 `Pasted, but Enter was held`. The notes are in the input box of the agent. Annorex stays open and marks the notes as
@@ -807,7 +809,7 @@ The `[keys]` table takes these action names.
 | `find`           | `/`         | Find text                                   |
 | `find_next`      | `n`         | Next match                                  |
 | `find_prev`      | `N`         | Previous match                              |
-| `send`           | `S`         | Send the notes                              |
+| `send`           | `S`         | Send the notes (asks first)                 |
 | `send_with_note` | `M`         | General note, then send                     |
 | `paste`          | `P`         | Paste without Enter                         |
 | `copy`           | `Y`         | Copy the notes                              |
@@ -904,9 +906,9 @@ Exit codes:
 - "the rex binary was not found". Annorex looks for `rex` in `REX_BIN_DIR`, then in the Rex process that started it,
   then in `PATH`. Update Annorex.
 - "Not sent: the agent has not reported its state yet". The agent is starting, or it shows a prompt that it does not
-  report, for example the Claude Code trust prompt. Wait until the agent is ready. Then press `S` again. Annorex keeps
-  your notes.
-- "The agent shows a dialog". Answer the dialog in the agent pane. Then press `S` again.
+  report, for example the Claude Code trust prompt. Wait until the agent is ready. Then press `S`, then `y`.
+  Annorex keeps your notes.
+- "The agent shows a dialog". Answer the dialog in the agent pane. Then press `S`, then `y`.
 - "Pasted, but Enter was held". A dialog opened after the paste. Answer it. Then press Enter in the agent pane.
 - `alt+enter` does not add a new line. Set the Option key to send Alt in the Rex settings. Or use `ctrl+j`.
 - The pane zoom ends when Annorex opens. This is Rex behavior. Rex does not restore the zoom when you close the viewer.

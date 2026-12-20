@@ -95,8 +95,8 @@ delete these lines and run `rex config reload`. The guide gives more install opt
 4. Press <kbd>T</kbd> to show the file tree. Open a file that the agent changed and write a note on it. To start with
    the files, press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>F</kbd> in the agent pane.
 
-5. Press <kbd>S</kbd> and then <kbd>y</kbd> to confirm. Annorex sends all notes in one message and closes. Each note quotes its text. The agent works on
-   the notes.
+5. Press <kbd>S</kbd>, then <kbd>y</kbd> to confirm. Annorex sends all notes in one message and closes. Each note
+   quotes its text. The agent works on the notes.
 
 <table>
 <tr>

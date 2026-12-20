@@ -22,11 +22,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 ### Fixed
 
 - The viewer keeps a session only after you chose it in the session picker. Before, a new session in the same pane did
-  not raise the new reply banner for Antigravity CLI, Codex CLI, OpenCode, Pi, and OhMyPi, and `r` did not show it. An
-  example is a new folder in Antigravity CLI, or `/new` in Pi or OpenCode. Now the banner and `r` find the session of
-  the pane again, as for Claude Code.
+  not raise the new reply banner for Antigravity CLI, Codex CLI, OpenCode, Pi, and OhMyPi. `r` did not show it either.
+  An example is a new folder in Antigravity CLI, or `/new` in Pi or OpenCode. Now the banner and `r` find the session
+  of the pane again, as for Claude Code.
 - Claude Code before the first prompt says that the agent has no reply yet. It no longer says that it found no session.
-
 - The viewer no longer shows the replies of another Claude Code session when the session of the pane has no reply
   yet. A new session, or one whose agent had only called tools, was passed over for another session of the same
   directory or the newest session of a parent directory, often a closed one. The session that Claude Code registers
