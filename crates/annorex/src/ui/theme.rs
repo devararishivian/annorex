@@ -35,6 +35,13 @@ pub(super) const DIM: Style = Style::new().add_modifier(Modifier::DIM);
 /// Reversed text.
 pub(super) const REVERSED: Style = Style::new().add_modifier(Modifier::REVERSED);
 
+/// Symbol of the track of a scroll bar.
+pub(super) const BAR_TRACK: &str = "│";
+/// Symbol of the thumb of a scroll bar. Its style is the style of the border of the panel.
+pub(super) const BAR_THUMB: &str = "┃";
+/// Style of the track of a scroll bar.
+pub(super) const BAR_TRACK_STYLE: Style = DIM;
+
 /// Color of a note kind.
 pub(super) fn kind_color(kind: Kind) -> Color {
     match kind {

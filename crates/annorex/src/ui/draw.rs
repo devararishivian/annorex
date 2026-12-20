@@ -20,6 +20,7 @@ use super::editor::MAX_ROWS;
 use super::focus::{Mode, View};
 use super::hits::Hit;
 use super::modal;
+use super::scroll::draw_bar;
 use super::theme::{BOLD, CHANGED, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED, WARN, alert_color};
 use super::toast;
 use crate::agent::Agent;
@@ -923,12 +924,22 @@ fn draw_viewer(frame: &mut Frame, app: &mut App, layout: Layout, header: Rect) -
     };
     app.docked =
         Docked { tree: tree.is_some(), rail: rail.is_some() || list.is_some(), cards: rail.is_some() };
-    // The focus background also fills the marker margin, so it reaches the end of the row.
+    // The last column of the document is always for the scroll bar, so the wrap width does not change
+    // when the bar comes or goes. The bar column is not text: a click there reaches nothing.
+    let bar = Rect { x: doc_area.right().saturating_sub(1), width: 1.min(doc_area.width), ..doc_area };
+    let doc_area = Rect { width: doc_area.width - bar.width, ..doc_area };
+    // The focus background also fills the bar column and the marker margin, so it reaches the end of
+    // the row.
     let fill_width = match side {
-        Side::Markers(column) => doc_area.width + column.width,
-        Side::Rail(_) | Side::Nothing => doc_area.width,
+        Side::Markers(column) => doc_area.width + bar.width + column.width,
+        Side::Rail(_) | Side::Nothing => doc_area.width + bar.width,
     };
     draw_doc(frame, app, doc_area, fill_width);
+    if bar.width > 0 && doc_area.width > 0 {
+        let rows = app.cache.get(&app.doc, app.width).len();
+        let place = (rows, usize::from(doc_area.height), app.top_row);
+        draw_bar(frame.buffer_mut(), bar, place, Style::new());
+    }
     if app.shown_id().is_none() && app.has_root() {
         draw_no_document(frame, app, doc_area);
     }

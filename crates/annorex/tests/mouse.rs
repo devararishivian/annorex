@@ -1029,3 +1029,18 @@ fn a_click_on_a_header_or_on_the_legend_of_the_documents_list_opens_nothing() {
     assert_eq!(app.shown_reply_id(), Some("r2"), "a click on a document row opens it");
     assert!(!shows(&frame(&mut app, WIDE), "Documents"), "the list closed");
 }
+
+#[test]
+fn a_click_on_the_scroll_bar_of_the_document_does_nothing() {
+    // At 80 × 24 the document has the columns 0 to 77, and the bar is in column 77.
+    let mut app = viewer(&paragraphs(30));
+    let screen = frame(&mut app, NARROW);
+    assert!(rows(&screen)[1..23].iter().any(|row| row.chars().nth(77) == Some('┃')), "the bar shows");
+    let (_, y) = find(&screen, "para 3");
+    let (mode, cursor) = (app.mode(), app.cursor());
+    click(&mut app, (77, y));
+    assert_eq!((app.mode(), app.cursor()), (mode, cursor), "the bar column is not text");
+    // A click in the text left of the bar still reaches the block.
+    click(&mut app, (76, y));
+    assert_ne!(app.mode(), mode);
+}

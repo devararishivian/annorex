@@ -1011,14 +1011,15 @@ fn ctrl_c_asks_once() {
 #[test]
 fn cursor_is_visible_on_a_trailing_space() {
     use ratatui::style::Modifier;
-    // 40 columns: the margin, 37 columns of text, and the marker margin of 2 columns.
-    let text = format!("{} {}\n", "a".repeat(36), "b".repeat(10));
+    // 40 columns: the margin, 36 columns of text, the scroll bar column, and the marker margin of 2
+    // columns.
+    let text = format!("{} {}\n", "a".repeat(35), "b".repeat(10));
     let mut app = app(&text);
     press(&mut app, "0");
-    for _ in 0..36 {
+    for _ in 0..35 {
         press(&mut app, "l");
     }
-    assert_eq!(app.cursor(), 36, "the cursor is on the space");
+    assert_eq!(app.cursor(), 35, "the cursor is on the space");
     let mut terminal = Terminal::new(TestBackend::new(40, 12)).expect("terminal");
     terminal.draw(|frame| draw(frame, &mut app)).expect("draw");
     let buffer = terminal.backend().buffer();
@@ -1028,7 +1029,7 @@ fn cursor_is_visible_on_a_trailing_space() {
             buffer.cell((x, y)).expect("cell").style().add_modifier.contains(Modifier::REVERSED)
         })
         .collect::<Vec<_>>();
-    assert_eq!(reversed, [(37, 1)], "the cursor shows on the trailing space");
+    assert_eq!(reversed, [(36, 1)], "the cursor shows on the trailing space");
 }
 
 #[test]

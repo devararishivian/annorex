@@ -80,9 +80,10 @@ fn render(app: &mut App, width: u16, height: u16) -> String {
     lines.join("\n")
 }
 
-/// The text of the first document row (row 1), without the margin.
+/// The text of the first document row (row 1), without the margin and the scroll bar.
 fn first_row_text(screen: &str) -> String {
-    screen.lines().nth(1).unwrap_or_default().trim_start_matches(['\u{258d}', ' ']).trim_end().to_owned()
+    let row = screen.lines().nth(1).unwrap_or_default().trim_start_matches(['\u{258d}', ' ']);
+    row.trim_end().trim_end_matches(['│', '┃']).trim_end().to_owned()
 }
 
 /// True when the first document row shows the start of the display line `index`.
@@ -768,4 +769,45 @@ fn snapshot_panel_overlay_100x24() {
     let mut app = viewer();
     press(&mut app, "p");
     insta::assert_snapshot!(render(&mut app, 100, 24));
+}
+
+/// The symbols of the column `x` in the rows `rows`, from the top down.
+fn column_of(app: &mut App, (width, height): (u16, u16), x: u16, rows: std::ops::Range<u16>) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("terminal");
+    terminal.draw(|frame| draw(frame, app)).expect("draw");
+    let buffer = terminal.backend().buffer();
+    rows.map(|y| buffer.cell((x, y)).map_or(" ", |cell| cell.symbol()).to_owned()).collect()
+}
+
+/// At 80 × 24, the document has the rows 1 to 22 and the columns 0 to 77; the marker margin follows.
+/// The bar is in the last column of the document.
+const DOC_BAR: u16 = 77;
+
+#[test]
+fn a_long_reply_shows_the_scroll_bar_with_the_thumb_at_the_top() {
+    let mut app = viewer();
+    let bar = column_of(&mut app, (80, 24), DOC_BAR, 1..23);
+    assert!(bar.starts_with('┃'), "{bar}");
+    assert!(bar.ends_with('│'), "{bar}");
+    assert!(bar.chars().all(|c| c == '┃' || c == '│'), "{bar}");
+}
+
+#[test]
+fn after_g_the_thumb_is_at_the_bottom() {
+    let mut app = viewer();
+    press(&mut app, "G");
+    let bar = column_of(&mut app, (80, 24), DOC_BAR, 1..23);
+    assert!(bar.starts_with('│'), "{bar}");
+    assert!(bar.ends_with('┃'), "{bar}");
+    insta::assert_snapshot!(render(&mut app, 80, 24));
+}
+
+#[test]
+fn a_short_reply_has_no_scroll_bar() {
+    let short = vec![reply("r2", "## Earlier answer\n\nThe older reply.")];
+    let mut app = App::new(state(Agent::ClaudeCode, "idle"), Screen::Viewer, short, &Config::default());
+    let screen = render(&mut app, 80, 24);
+    assert!(screen.contains("The older reply."), "{screen}");
+    let bar = column_of(&mut app, (80, 24), DOC_BAR, 1..23);
+    assert!(!bar.contains('┃') && !bar.contains('│'), "{bar}");
 }

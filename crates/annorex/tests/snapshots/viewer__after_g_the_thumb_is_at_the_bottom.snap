@@ -1,0 +1,28 @@
+---
+source: crates/annorex/tests/viewer.rs
+expression: "render(&mut app, 80, 24)"
+---
+Annorex · last reply · Claude Code (idle) · reply 1/3                 [ Send ▸ ]
+                                                                             │
+ Note 26: the text of note 26 has bold words, emphasis, and code.            │
+ 日本語の文も含みます。                                                      │
+                                                                             │
+ Note 27: the text of note 27 has bold words, emphasis, and code.            │
+ 日本語の文も含みます。                                                      │
+                                                                             │
+ Note 28: the text of note 28 has bold words, emphasis, and code.            │
+ 日本語の文も含みます。                                                      │
+                                                                             │
+ Note 29: the text of note 29 has bold words, emphasis, and code.            │
+ 日本語の文も含みます。                                                      │
+                                                                             │
+ Note 30: the text of note 30 has bold words, emphasis, and code.            │
+ 日本語の文も含みます。                                                      │
+                                                                             │
+ │ A quote at the end.                                                       │
+                                                                             │
+ ───                                                                         ┃
+                                                                             ┃
+▍Last line of the reply.                                                     ┃
+                                                                             ┃
+block 49/49           f c d s note · S send · P paste · Y copy · ? help · q quit

@@ -9,6 +9,7 @@ mod focus;
 mod hits;
 mod modal;
 mod mouse;
+mod scroll;
 mod theme;
 mod toast;
 mod tree;

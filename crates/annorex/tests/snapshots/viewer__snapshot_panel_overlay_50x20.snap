@@ -3,11 +3,11 @@ source: crates/annorex/tests/viewer.rs
 expression: "render(&mut app, 50, 20)"
 ---
 Claude Code (idle) · reply 1/3          [ Send ▸ ]
-▍Migration plan
-
- We change the login page and the session store.
- The work has four steps, and each step has a
- t╭ Documents ─────────────────────────────────╮
+▍Migration plan                                ┃
+                                               ┃
+ We change the login page and the session      │
+ store. The work has four steps, and each step │
+ h╭ Documents ─────────────────────────────────╮
   │                                            │
  S│   Replies                                  │
   │ ▎  1     # Migration plan                  │
@@ -16,9 +16,9 @@ Claude Code (idle) · reply 1/3          [ Send ▸ ]
   │                                            │
  2│   ▎ shown   ● unsent notes                 │
   ╰────────────────────────────────────────────╯
-    a narrow pane.
- 3. Step 3: update the module number 3 and run
-    its tests. This item is long, so it wraps on
-    a narrow pane.
- 4. Step 4: update the module number 4 and run
+    on a narrow pane.                          │
+ 3. Step 3: update the module number 3 and run │
+    its tests. This item is long, so it wraps  │
+    on a narrow pane.                          │
+ 4. Step 4: update the module number 4 and run │
         j/k move · enter open · esc close · ? help
