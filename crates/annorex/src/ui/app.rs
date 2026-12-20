@@ -383,11 +383,13 @@ pub struct App {
     /// True when the tree lists the names that start with a dot.
     show_hidden: bool,
     /// The ids of the newest reply, from the thread of `news::reply_looker`.
-    replies_rx: Option<std::sync::mpsc::Receiver<String>>,
+    replies_rx: Option<std::sync::mpsc::Receiver<crate::news::ReplyLook>>,
     /// Keeps the thread of `replies_rx` alive.
     replies_token: Option<Arc<()>>,
     /// True when the agent has a reply that the viewer has not read.
     new_reply: bool,
+    /// The id of the session that holds the replies on the screen, when it is known.
+    reply_session: Option<String>,
     /// The notice of a newer release, from the thread of the update check.
     update_rx: Option<std::sync::mpsc::Receiver<String>>,
     /// The notice of a newer release. It shows last in the banner.
@@ -468,6 +470,7 @@ impl App {
             replies_rx: None,
             replies_token: None,
             new_reply: false,
+            reply_session: None,
             update_rx: None,
             update_notice: None,
         };
@@ -690,7 +693,10 @@ impl App {
     }
 
     /// Watch for new replies on a thread. A new look replaces the old thread.
-    pub fn start_reply_poll(&mut self, look: impl FnMut() -> Option<String> + Send + 'static) {
+    pub fn start_reply_poll(
+        &mut self,
+        look: impl FnMut() -> Option<crate::news::ReplyLook> + Send + 'static,
+    ) {
         let (receiver, token) = crate::changes::spawn_poll(crate::changes::EVERY, look);
         self.replies_rx = Some(receiver);
         self.replies_token = Some(token);
@@ -713,11 +719,18 @@ impl App {
         self.replies_token = None;
     }
 
-    /// The newest reply of the agent has the id `newest`. The banner shows when the viewer has another one.
-    pub fn reply_polled(&mut self, newest: &str) {
+    /// Set the session that holds the replies on the screen.
+    pub fn set_reply_session(&mut self, session: Option<String>) {
+        self.reply_session = session;
+    }
+
+    /// The newest reply of the agent has the id `newest` in `session`. The banner shows when the viewer has
+    /// another reply or another session: two sessions can have the same reply id.
+    pub fn reply_polled(&mut self, session: &str, newest: &str) {
         let mine =
             self.replies.iter().find(|reply| !self.files.contains_key(&reply.id)).map(|r| r.id.as_str());
-        self.new_reply = mine != Some(newest);
+        let other_session = self.reply_session.as_deref().is_some_and(|own| own != session);
+        self.new_reply = mine != Some(newest) || other_session;
     }
 
     /// Take a new list of changed files. A later list that holds files the tree did not have
@@ -746,8 +759,8 @@ impl App {
             self.changed_list(list);
             changed = true;
         }
-        while let Some(id) = self.replies_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
-            self.reply_polled(&id);
+        while let Some(look) = self.replies_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.reply_polled(&look.session, &look.id);
             changed = true;
         }
         while let Some(change) = self.watch_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {

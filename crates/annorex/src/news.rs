@@ -45,13 +45,21 @@ pub fn newest_reply_id(session: &SessionRef) -> Option<String> {
     replies::load_replies(session).ok()?.into_iter().next().map(|reply| reply.id)
 }
 
+/// The newest reply of the agent and the session that holds it. Reply ids can repeat in two sessions
+/// (Antigravity CLI uses step indexes), so a banner needs both.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplyLook {
+    pub session: String,
+    pub id: String,
+}
+
 /// The look of the thread for a viewer. `fixed` is the session that the user chose (Pi and `OpenCode`):
 /// it never changes. Without it, the look finds the newest session of the agent.
 pub fn reply_looker(
     source: Source,
     roots: Roots,
     fixed: Option<SessionRef>,
-) -> impl FnMut() -> Option<String> + Send + 'static {
+) -> impl FnMut() -> Option<ReplyLook> + Send + 'static {
     reply_looker_with(
         move || {
             if let Some(session) = &fixed {
@@ -66,13 +74,13 @@ pub fn reply_looker(
 }
 
 /// A look that finds the session with `find` (again every [`RESOLVE_EVERY`] looks), reads the replies with
-/// `read` only when `stamp` changed, and gives `Some(id)` of the newest reply when that id is new. A failure
+/// `read` only when `stamp` changed, and gives the newest reply with its session when that id is new in the session. A failure
 /// gives `None`: the next look tries again.
 pub fn reply_looker_with(
     mut find: impl FnMut() -> Option<SessionRef> + Send + 'static,
     mut stamp: impl FnMut(&SessionRef) -> Option<Stamp> + Send + 'static,
     mut read: impl FnMut(&SessionRef) -> Option<String> + Send + 'static,
-) -> impl FnMut() -> Option<String> + Send + 'static {
+) -> impl FnMut() -> Option<ReplyLook> + Send + 'static {
     let mut session: Option<SessionRef> = None;
     let mut last_stamp: Option<Stamp> = None;
     let mut last_id: Option<String> = None;
@@ -100,7 +108,7 @@ pub fn reply_looker_with(
             return None;
         }
         last_id = Some(id.clone());
-        Some(id)
+        Some(ReplyLook { session: current.id(), id })
     }
 }
 
@@ -116,6 +124,11 @@ mod tests {
 
     fn session(name: &str) -> SessionRef {
         SessionRef::Pi(PathBuf::from(format!("/{name}.jsonl")))
+    }
+
+    #[allow(clippy::unnecessary_wraps, reason = "it matches the look of the thread")]
+    fn look_of(session: &str, id: &str) -> Option<ReplyLook> {
+        Some(ReplyLook { session: session.to_owned(), id: id.to_owned() })
     }
 
     #[test]
@@ -134,7 +147,7 @@ mod tests {
                 Some("r1".to_owned())
             },
         );
-        assert_eq!(look(), Some("r1".to_owned()), "the first look gives the newest id");
+        assert_eq!(look(), look_of("a", "r1"), "the first look gives the newest id");
         assert_eq!(look(), None);
         assert_eq!(look(), None);
         assert_eq!(reads.load(Ordering::SeqCst), 1, "the same stamp reads nothing");
@@ -158,10 +171,10 @@ mod tests {
             },
             move |_| Some(format!("r{}", read_id.load(Ordering::SeqCst))),
         );
-        assert_eq!(look(), Some("r1".to_owned()));
+        assert_eq!(look(), look_of("a", "r1"));
         id.store(2, Ordering::SeqCst);
         tick.store(2, Ordering::SeqCst);
-        assert_eq!(look(), Some("r2".to_owned()));
+        assert_eq!(look(), look_of("a", "r2"));
         assert_eq!(look(), None);
     }
 
@@ -174,12 +187,12 @@ mod tests {
             |_| Some((1, SystemTime::UNIX_EPOCH)),
             |_| Some("r1".to_owned()),
         );
-        assert_eq!(look(), Some("r1".to_owned()));
+        assert_eq!(look(), look_of("a", "r1"));
         which.store(1, Ordering::SeqCst);
         // The session is searched again at look 4 (after RESOLVE_EVERY looks). The same id in a new session counts as new.
         assert_eq!(look(), None);
         assert_eq!(look(), None);
-        assert_eq!(look(), Some("r1".to_owned()));
+        assert_eq!(look(), look_of("b", "r1"), "the look names the new session");
     }
 
     #[test]

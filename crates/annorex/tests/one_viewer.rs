@@ -293,21 +293,31 @@ fn screen_with_banner(app: &mut App) -> String {
 #[test]
 fn a_new_newest_reply_raises_the_banner() {
     let mut app = both();
-    app.reply_polled("r9");
+    app.reply_polled("s", "r9");
     assert!(screen_with_banner(&mut app).contains(NEW_REPLY));
 }
 
 #[test]
 fn the_reply_the_user_already_sees_raises_no_banner() {
     let mut app = both();
-    app.reply_polled("r1");
+    app.reply_polled("s", "r1");
     assert!(!screen_with_banner(&mut app).contains(NEW_REPLY));
+}
+
+#[test]
+fn a_new_session_with_the_same_newest_id_raises_the_banner() {
+    let mut app = both();
+    app.set_reply_session(Some("a".to_owned()));
+    app.reply_polled("a", "r1");
+    assert!(!screen_with_banner(&mut app).contains(NEW_REPLY), "the same session and id");
+    app.reply_polled("b", "r1");
+    assert!(screen_with_banner(&mut app).contains(NEW_REPLY), "another session with the same id");
 }
 
 #[test]
 fn reading_the_replies_again_clears_the_banner() {
     let mut app = both();
-    app.reply_polled("r9");
+    app.reply_polled("s", "r9");
     app.set_replies(vec![reply("r9", "new\n"), reply("r1", "alpha beta gamma\n")]);
     assert!(!screen_with_banner(&mut app).contains(NEW_REPLY));
 }
@@ -316,7 +326,7 @@ fn reading_the_replies_again_clears_the_banner() {
 fn the_first_reply_of_an_empty_viewer_raises_the_banner() {
     let mut app = files_only();
     app.set_reply_source(ReplySource::Missing("no reply yet".to_owned()));
-    app.reply_polled("r1");
+    app.reply_polled("s", "r1");
     assert!(screen_with_banner(&mut app).contains(NEW_REPLY));
 }
 
@@ -325,7 +335,7 @@ fn the_reply_banner_shows_beside_the_banner_of_files() {
     let mut app = both();
     app.changed_list(vec!["a.rs".into()]);
     app.changed_list(vec!["b.rs".into(), "a.rs".into()]);
-    app.reply_polled("r9");
+    app.reply_polled("s", "r9");
     // Below 100 columns the tree is not docked, so the banner about its files stays.
     let screen = render(&mut app, 99, 24);
     assert!(screen.contains(NEW_REPLY) && screen.contains("The agent changed 1 more file"), "{screen}");
@@ -340,7 +350,7 @@ fn a_poll_of_the_viewer_delivers_the_id_from_the_thread() {
             return None;
         }
         sent = true;
-        Some("r9".to_owned())
+        Some(annorex::news::ReplyLook { session: "s".to_owned(), id: "r9".to_owned() })
     });
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     while !screen_with_banner(&mut app).contains(NEW_REPLY) {

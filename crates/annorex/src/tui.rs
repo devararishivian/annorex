@@ -391,6 +391,7 @@ impl<R: Runner> Viewer<'_, R> {
     /// session that the user saw. While the user must choose a session, nothing is watched.
     fn watch_replies(&self, app: &mut App) {
         let Some(source) = self.work.clone() else { return };
+        app.set_reply_session(self.session.as_ref().map(SessionRef::id));
         if matches!(app.reply_source(), ReplySource::Pick(_)) {
             app.stop_reply_poll();
             return;
