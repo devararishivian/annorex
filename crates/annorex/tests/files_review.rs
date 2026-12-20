@@ -2504,3 +2504,57 @@ fn the_documents_list_marks_a_file_changed_on_disk_and_explains_the_mark() {
     assert!(!readme.contains('≠'), "{screen}");
     assert!(screen.contains("≠ changed on disk"), "{screen}");
 }
+
+/// The files view of a work directory with 40 files: more rows than a list shows.
+fn forty_files_app() -> (tempfile::TempDir, App) {
+    let dir = tempfile::tempdir().expect("dir");
+    for n in 0..40 {
+        std::fs::write(dir.path().join(format!("f{n:02}.txt")), "text\n").expect("write");
+    }
+    let mut app =
+        App::new(state(), Screen::Viewer, Vec::new(), &Config::default()).with_root(dir.path().to_path_buf());
+    app.set_time_zone(jiff::tz::TimeZone::UTC);
+    app.set_scan(annorex::files::scan(dir.path(), false));
+    (dir, app)
+}
+
+#[test]
+fn snapshot_scroll_bar_tree_side_120x24() {
+    let (_dir, mut app) = forty_files_app();
+    let screen = render(&mut app, 120, 24);
+    assert!(screen.contains('┃'), "{screen}");
+    insta::assert_snapshot!(screen);
+}
+
+#[test]
+fn snapshot_scroll_bar_tree_overlay_50x20() {
+    let (_dir, mut app) = forty_files_app();
+    press(&mut app, "T");
+    let screen = render(&mut app, 50, 20);
+    assert!(screen.contains('┃'), "{screen}");
+    insta::assert_snapshot!(screen);
+}
+
+#[test]
+fn snapshot_scroll_bar_finder_80x24() {
+    let (_dir, mut app) = forty_files_app();
+    ctrl(&mut app, 'p');
+    let screen = render(&mut app, 80, 24);
+    assert!(screen.contains('┃'), "{screen}");
+    insta::assert_snapshot!(screen);
+}
+
+#[test]
+fn snapshot_scroll_bar_documents_list_80x24() {
+    let (_dir, mut app) = last_app_with(40);
+    let screen = render(&mut app, 80, 24);
+    assert!(screen.contains('┃'), "{screen}");
+    insta::assert_snapshot!(screen);
+}
+
+#[test]
+fn a_short_list_has_no_scroll_bar() {
+    let (_dir, mut app) = last_app_with(3);
+    let screen = render(&mut app, 80, 24);
+    assert!(!screen.contains('┃'), "{screen}");
+}

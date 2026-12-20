@@ -2340,3 +2340,50 @@ fn the_send_question_is_a_box_in_a_large_window() {
     press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT);
     insta::assert_snapshot!(render(&mut app, 100, 24));
 }
+
+#[test]
+fn snapshot_scroll_bar_note_box_80x24() {
+    let mut app = app("alpha beta\n");
+    press(&mut app, "c");
+    app.handle_paste(&thirty_rows());
+    let screen = render(&mut app, 80, 24);
+    assert!(screen.contains('┃'), "{screen}");
+    insta::assert_snapshot!(screen);
+}
+
+#[test]
+fn a_short_note_box_has_no_scroll_bar() {
+    let mut app = app("alpha beta\n");
+    press(&mut app, "cone line");
+    let screen = render(&mut app, 80, 24);
+    assert!(!screen.contains('┃'), "{screen}");
+}
+
+/// A reply with 25 items and a comment on each item.
+fn many_notes() -> App {
+    let text = (1..=25).map(|n| format!("- item {n}")).collect::<Vec<_>>().join("\n") + "\n";
+    let mut app = app(&text);
+    for n in 1..=25 {
+        press(&mut app, &format!("cnote {n}\nj"));
+    }
+    assert_eq!(app.review().expect("review").annotations.len(), 25);
+    app
+}
+
+#[test]
+fn snapshot_scroll_bar_annotations_side_110x30() {
+    let mut app = many_notes();
+    press(&mut app, "a");
+    let screen = render(&mut app, 110, 30);
+    assert!(screen.contains('┃'), "{screen}");
+    insta::assert_snapshot!(screen);
+}
+
+#[test]
+fn snapshot_scroll_bar_annotations_overlay_80x24() {
+    let mut app = many_notes();
+    press(&mut app, "a");
+    let screen = render(&mut app, 80, 24);
+    assert!(screen.contains('┃'), "{screen}");
+    insta::assert_snapshot!(screen);
+}

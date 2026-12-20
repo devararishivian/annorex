@@ -1,0 +1,28 @@
+---
+source: crates/annorex/tests/annotate.rs
+expression: screen
+---
+Claude Code (idle) · reply 1/1 · unsent 1            [ Send 25 → Claude Code ▸ ]
+┌ Annotations ─────────────────────────────────────────────────────────────────┐
+│ 16  l.16  comment                                                            │
+│    note 16                                                                   │
+│ 17  l.17  comment                                                            │
+│    note 17                                                                   │
+│ 18  l.18  comment                                                            │
+│    note 18                                                                   │
+│ 19  l.19  comment                                                            │
+│    note 19                                                                   │
+│ 20  l.20  comment                                                            │
+│    note 20                                                                   │
+│ 21  l.21  comment                                                            │
+│    note 21                                                                   │
+│ 22  l.22  comment                                                            ┃
+│    note 22                                                                   ┃
+│ 23  l.23  comment                                                            ┃
+│    note 23                                                                   ┃
+│ 24  l.24  comment                                                            ┃
+│    note 24                                                                   ┃
+│▸25  l.25  comment                                                            ┃
+│    note 25                                                                   ┃
+└──────────────────────────────────────────────────────────────────────────────┘
+25 notes    j/k note · enter go · e edit · x remove · esc back · ? help · q quit

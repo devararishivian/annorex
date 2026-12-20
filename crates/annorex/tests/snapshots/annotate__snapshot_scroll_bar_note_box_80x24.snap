@@ -1,0 +1,28 @@
+---
+source: crates/annorex/tests/annotate.rs
+expression: screen
+---
+Annorex · last reply · Claude Code (idle) · reply 1/1                 [ Send ▸ ]
+▍alpha beta
+ ╭ Comment · line 1 ────────────────────────────────────────────────────────╮
+ │row 23                                                                    │
+ │row 24                                                                    │
+ │row 25                                                                    │
+ │row 26                                                                    │
+ │row 27                                                                    │
+ │row 28                                                                    │
+ │row 29                                                                    ┃
+ │row 30                                                                    ┃
+ ╰────────────────────────────────────────────────────────── save ─ cancel ─╯
+
+
+
+
+
+
+
+
+
+
+
+block 1/1                              enter save · ctrl+j new line · esc cancel

@@ -811,3 +811,19 @@ fn a_short_reply_has_no_scroll_bar() {
     let bar = column_of(&mut app, (80, 24), DOC_BAR, 1..23);
     assert!(!bar.contains('┃') && !bar.contains('│'), "{bar}");
 }
+
+#[test]
+fn snapshot_scroll_bar_picker_80x24() {
+    let candidates = (0..30)
+        .map(|n| Candidate {
+            session: SessionRef::Pi(PathBuf::from(format!("/s{n}.jsonl"))),
+            updated: SystemTime::now(),
+            last_line: format!("session {n}"),
+        })
+        .collect();
+    let mut app =
+        App::new(state(Agent::Pi, "idle"), Screen::Picker(candidates), Vec::new(), &Config::default());
+    let screen = render(&mut app, 80, 24);
+    assert!(screen.contains('┃'), "{screen}");
+    insta::assert_snapshot!(screen);
+}

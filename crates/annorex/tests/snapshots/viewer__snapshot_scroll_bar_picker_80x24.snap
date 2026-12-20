@@ -1,0 +1,28 @@
+---
+source: crates/annorex/tests/viewer.rs
+expression: screen
+---
+Annorex · choose the session · Pi (idle)
+
+  ╭ Sessions ────────────────────────────────────────────────────────────────╮
+  │More than one session can belong to this agent. Choose one (newest first):┃
+  │                                                                          ┃
+  │▸ updated just now · session 0                                            ┃
+  │  updated just now · session 1                                            ┃
+  │  updated just now · session 2                                            ┃
+  │  updated just now · session 3                                            ┃
+  │  updated just now · session 4                                            ┃
+  │  updated just now · session 5                                            ┃
+  │  updated just now · session 6                                            ┃
+  │  updated just now · session 7                                            ┃
+  │  updated just now · session 8                                            │
+  │  updated just now · session 9                                            │
+  │  updated just now · session 10                                           │
+  │  updated just now · session 11                                           │
+  │  updated just now · session 12                                           │
+  │  updated just now · session 13                                           │
+  │  updated just now · session 14                                           │
+  │  updated just now · session 15                                           │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+                                                  j/k move · enter open · q quit

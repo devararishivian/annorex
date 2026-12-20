@@ -1,0 +1,28 @@
+---
+source: crates/annorex/tests/files_review.rs
+expression: screen
+---
+Annorex · files · Claude Code (idle) · no file open                                                           [ Send ▸ ]
+ Tree                      │
+┌ Legend ─────────────────┐┃
+│ ▎ shown                 │┃
+│ ● unsent notes          │┃
+│ M changed by agent      │┃
+│ gray: not open          │┃
+└─────────────────────────┘┃
+     f00.txt               ┃
+     f01.txt               ┃
+     f02.txt               │
+     f03.txt               │
+     f04.txt               │Open a file from the tree (enter), or find one (ctrl+p).
+     f05.txt               │
+     f06.txt               │
+     f07.txt               │
+     f08.txt               │
+     f09.txt               │
+     f10.txt               │
+     f11.txt               │
+     f12.txt               │
+     f13.txt               │
+     f14.txt               │
+block 0/0              j/k choose a block · S send · P paste · Y copy · a notes · T tree · ctrl+p find · ? help · q quit

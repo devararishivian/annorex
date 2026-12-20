@@ -20,7 +20,7 @@ use super::editor::MAX_ROWS;
 use super::focus::{Mode, View};
 use super::hits::Hit;
 use super::modal;
-use super::scroll::draw_bar;
+use super::scroll::{draw_bar, right_border};
 use super::theme::{BOLD, CHANGED, CODE, DIM, FILL, FOCUS, LINK, MATCH, REVERSED, WARN, alert_color};
 use super::toast;
 use crate::agent::Agent;
@@ -301,6 +301,8 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             let inner = block.inner(rect);
             frame.render_widget(block, rect);
             draw_picker(frame, app, inner, &candidates, app.picker_index);
+            let place = (candidates.len(), picker_rows(inner), app.tops.boxed);
+            draw_bar(frame.buffer_mut(), right_border(rect, inner), place, focus_border(true));
             draw_footer(frame, app, footer, left, rows);
         }
         Screen::Viewer => {
@@ -1536,10 +1538,9 @@ fn focus_border(focused: bool) -> Style {
 }
 
 fn draw_tree(frame: &mut Frame, app: &mut App, area: Rect, borders: Borders) {
-    let block = Block::new()
-        .borders(borders)
-        .border_style(focus_border(app.focus == Focus::Tree))
-        .title(Span::styled(" Tree ", BOLD));
+    let border = focus_border(app.focus == Focus::Tree);
+    let block = Block::new().borders(borders).border_style(border).title(Span::styled(" Tree ", BOLD));
+    let outer = area;
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.width == 0 || inner.height == 0 {
@@ -1618,6 +1619,10 @@ fn draw_tree(frame: &mut Frame, app: &mut App, area: Rect, borders: Borders) {
     app.tops.tree = place.0;
     settle(&mut app.scroll.tree, place.0);
     push_rows(app, area, place, count, Hit::TreeRow);
+    if borders.contains(Borders::RIGHT) {
+        let view = usize::from(area.bottom().saturating_sub(place.1));
+        draw_bar(frame.buffer_mut(), right_border(outer, inner), (count, view, place.0), border);
+    }
 }
 
 /// How a file shows in the tree.
@@ -1788,6 +1793,8 @@ fn draw_finder(frame: &mut Frame, app: &mut App, area: Rect) {
     app.tops.boxed = place.0;
     settle(&mut app.scroll.boxed, place.0);
     push_rows(app, inner, place, count, Hit::ListRow);
+    let view = usize::from(inner.bottom().saturating_sub(place.1));
+    draw_bar(frame.buffer_mut(), right_border(area, inner), (count, view, place.0), focus_border(true));
 }
 
 /// A row of the documents list.
@@ -1943,6 +1950,8 @@ fn draw_reply_list(frame: &mut Frame, app: &mut App, area: Rect) {
     }
     if let ReplySource::Pick(candidates) = app.reply_source.clone() {
         draw_picker(frame, app, inner, &candidates, app.picker_index);
+        let place = (candidates.len(), picker_rows(inner), app.tops.boxed);
+        draw_bar(frame.buffer_mut(), right_border(area, inner), place, focus_border(true));
         return;
     }
     let reason: Vec<Line<'static>> = match &app.reply_source {
@@ -1997,6 +2006,8 @@ fn draw_reply_list(frame: &mut Frame, app: &mut App, area: Rect) {
     if let Some(legend) = legend {
         frame.render_widget(Paragraph::new(legend), Rect { y: body.bottom() - 1, height: 1, ..body });
     }
+    let place = (lines.len(), height, offset);
+    draw_bar(frame.buffer_mut(), right_border(area, inner), place, focus_border(true));
 }
 
 fn kind_word(kind: Kind) -> &'static str {
@@ -2009,12 +2020,17 @@ fn kind_word(kind: Kind) -> &'static str {
 }
 
 fn draw_annotation_list(frame: &mut Frame, app: &mut App, area: Rect, borders: Borders) {
-    let block = Block::new()
-        .borders(borders)
-        .border_style(focus_border(app.focus == Focus::Rail))
-        .title(Span::styled(" Annotations ", BOLD));
+    let border = focus_border(app.focus == Focus::Rail);
+    let block = Block::new().borders(borders).border_style(border).title(Span::styled(" Annotations ", BOLD));
     let inner = block.inner(area);
     frame.render_widget(block, area);
+    // With a right border, the bar is on it. Without one, the last column of the list is for the bar.
+    let (inner, track) = if borders.contains(Borders::RIGHT) {
+        (inner, right_border(area, inner))
+    } else {
+        let width = inner.width.saturating_sub(1);
+        (Rect { width, ..inner }, Rect { x: inner.x + width, width: inner.width - width, ..inner })
+    };
     if inner.width == 0 || inner.height == 0 {
         return;
     }
@@ -2054,6 +2070,7 @@ fn draw_annotation_list(frame: &mut Frame, app: &mut App, area: Rect, borders: B
         rows.push(index);
     }
     frame.render_widget(Paragraph::new(lines), inner);
+    draw_bar(frame.buffer_mut(), track, (items.len(), visible, offset), border);
     app.tops.notes = offset;
     settle(&mut app.scroll.notes, offset);
     // Each item has two lines. Both lines reach the item.
@@ -2161,7 +2178,10 @@ fn draw_editor(frame: &mut Frame, app: &mut App, area: Rect, centered: bool) {
         .border_type(BorderType::Rounded)
         .border_style(focus_border(true))
         .title(Span::styled(title, BOLD));
+    let inner = block.inner(rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
+    let view = usize::from(inner.height).min(shown);
+    draw_bar(frame.buffer_mut(), right_border(rect, inner), (rows.len(), view, top), focus_border(true));
     draw_editor_buttons(frame, app, rect);
 }
 
@@ -2221,7 +2241,7 @@ fn draw_picker(frame: &mut Frame, app: &mut App, area: Rect, candidates: &[Candi
         Line::raw(""),
     ];
     // The rows under the two lines of text. Scroll so that the selected row stays visible.
-    let rows = usize::from(area.height).saturating_sub(lines.len()).max(1);
+    let rows = picker_rows(area);
     let offset = list_top(app.scroll.boxed, index, candidates.len(), rows);
     app.tops.boxed = offset;
     settle(&mut app.scroll.boxed, offset);
@@ -2233,6 +2253,11 @@ fn draw_picker(frame: &mut Frame, app: &mut App, area: Rect, candidates: &[Candi
     }
     frame.render_widget(Paragraph::new(lines), area);
     push_rows(app, area, (offset, area.y + 2), candidates.len(), Hit::ListRow);
+}
+
+/// The number of session rows of the picker in `area`: the rows under its two lines of text.
+fn picker_rows(area: Rect) -> usize {
+    usize::from(area.height).saturating_sub(2).max(1)
 }
 
 fn age(now: SystemTime, then: SystemTime) -> String {

@@ -38,6 +38,11 @@ pub(super) fn draw_bar(
         .render(track, buffer, &mut state);
 }
 
+/// The column of the bar on the right border of a block: the rows between the corners.
+pub(super) fn right_border(area: Rect, inner: Rect) -> Rect {
+    Rect::new(area.right().saturating_sub(1), inner.y, 1.min(area.width), inner.height)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{bar_state, draw_bar};
