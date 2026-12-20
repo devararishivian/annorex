@@ -107,17 +107,75 @@ fn an_ancestor_within_eight_hops_is_found_and_the_ninth_is_not() {
 }
 
 #[test]
-fn a_newer_unregistered_transcript_in_the_project_is_a_clear_session_and_wins() {
-    let home = Home::new("ghost");
+fn a_newer_transcript_that_no_session_claims_does_not_replace_the_session_of_the_pid() {
+    let home = Home::new("unclaimed");
     let cwd = Path::new("/w/repo");
     home.session(700, "s700", cwd, 10);
-    home.transcript(cwd, "s700", TRANSCRIPT, 600);
-    let ghost = home.transcript(cwd, "after-clear", TRANSCRIPT, 5);
+    let own = home.transcript(cwd, "s700", TRANSCRIPT, 600);
+    // A session that was closed, or that another pane left with `/clear`.
+    home.transcript(cwd, "closed", TRANSCRIPT, 5);
     assert_eq!(
         find_transcript(&home.sessions(), &home.projects(), cwd, &[], 700),
-        Some((ghost, Match::Session)),
-        "the ghost stands in for the registered session, so it is still the pid's own"
+        Some((own, Match::Session)),
+        "Claude Code writes the new session id to the registry on /clear, so the registry is right"
     );
+}
+
+#[test]
+fn without_a_pid_hit_a_newer_transcript_that_no_session_claims_does_not_replace_a_session_of_the_cwd() {
+    let home = Home::new("unclaimed-cwd");
+    let cwd = Path::new("/w/repo");
+    home.session(700, "s700", cwd, 10);
+    let own = home.transcript(cwd, "s700", TRANSCRIPT, 600);
+    home.transcript(cwd, "closed", TRANSCRIPT, 5);
+    assert_eq!(find_transcript(&home.sessions(), &home.projects(), cwd, &[], 9999), Some((own, Match::Cwd)));
+}
+
+/// A transcript that holds a prompt and no reply: a session that just started, or one whose agent
+/// has only called tools.
+const PROMPT_ONLY: &str = concat!(
+    r#"{"parentUuid":null,"isSidechain":false,"type":"user","message":{"role":"user","content":"first prompt"},"uuid":"u1","timestamp":"2026-08-28T10:00:00.000Z","sessionId":"s800"}"#,
+    "\n"
+);
+
+#[test]
+fn the_session_of_the_pid_with_no_reply_yet_is_not_replaced_by_a_session_of_a_parent_folder() {
+    let home = Home::new("no-reply-parent");
+    let cwd = Path::new("/w/repo");
+    home.session(800, "s800", cwd, 10);
+    let own = home.transcript(cwd, "s800", PROMPT_ONLY, 5);
+    // A closed session that ran in a parent directory.
+    home.transcript(Path::new("/w"), "closed", TRANSCRIPT, 600);
+    assert_eq!(
+        find_transcript(&home.sessions(), &home.projects(), cwd, &[], 800),
+        Some((own, Match::Session)),
+        "the pid names the session; a reader of it says that there is no reply yet"
+    );
+}
+
+#[test]
+fn the_session_of_the_pid_with_no_reply_yet_is_not_replaced_by_another_session_of_the_cwd() {
+    let home = Home::new("no-reply-cwd");
+    let cwd = Path::new("/w/repo");
+    home.session(800, "s800", cwd, 10);
+    home.session(801, "s801", cwd, 20);
+    let own = home.transcript(cwd, "s800", PROMPT_ONLY, 5);
+    home.transcript(cwd, "s801", TRANSCRIPT, 600);
+    assert_eq!(
+        find_transcript(&home.sessions(), &home.projects(), cwd, &[], 800),
+        Some((own, Match::Session))
+    );
+}
+
+#[test]
+fn the_session_of_the_pid_with_no_transcript_yet_gives_no_other_session() {
+    let home = Home::new("no-transcript");
+    let cwd = Path::new("/w/repo");
+    home.session(800, "s800", cwd, 10);
+    home.session(801, "s801", cwd, 20);
+    home.transcript(cwd, "s801", TRANSCRIPT, 600);
+    home.transcript(Path::new("/w"), "closed", TRANSCRIPT, 600);
+    assert_eq!(find_transcript(&home.sessions(), &home.projects(), cwd, &[], 800), None);
 }
 
 #[test]
@@ -129,6 +187,20 @@ fn without_a_pid_hit_the_cwd_scan_prefers_the_newest_session() {
     home.session(12, "other", Path::new("/w/other"), 300);
     home.transcript(cwd, "old", TRANSCRIPT, 30);
     let expected = home.transcript(cwd, "new", TRANSCRIPT, 30);
+    assert_eq!(
+        find_transcript(&home.sessions(), &home.projects(), cwd, &[], 9999),
+        Some((expected, Match::Cwd))
+    );
+}
+
+#[test]
+fn without_a_pid_hit_the_cwd_scan_skips_a_session_with_no_reply() {
+    let home = Home::new("cwd-no-reply");
+    let cwd = Path::new("/w/repo");
+    home.session(10, "old", cwd, 100);
+    home.session(11, "new", cwd, 200);
+    let expected = home.transcript(cwd, "old", TRANSCRIPT, 30);
+    home.transcript(cwd, "new", PROMPT_ONLY, 5);
     assert_eq!(
         find_transcript(&home.sessions(), &home.projects(), cwd, &[], 9999),
         Some((expected, Match::Cwd))
