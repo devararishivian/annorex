@@ -1428,9 +1428,10 @@ impl App {
         self.shown_id.as_deref()
     }
 
-    /// The newest send time of the documents, when no document has an unsent note.
+    /// The newest send time of the documents, when a send has nothing to take. A general note counts, as in the
+    /// send question.
     pub fn shown_sent(&self) -> Option<&str> {
-        if self.unsent_file_count() > 0 {
+        if self.send_counts().0 > 0 {
             return None;
         }
         self.replies.iter().filter_map(|reply| self.sent.get(&reply.id)).max().map(String::as_str)

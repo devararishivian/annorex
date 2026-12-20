@@ -2345,6 +2345,25 @@ fn the_send_button_and_the_question_count_the_same_notes() {
 }
 
 #[test]
+fn a_new_general_note_after_a_send_shows_the_send_button() {
+    use annorex::send::apply_result;
+    let mut app = three_replies();
+    app.set_state(state_of(Agent::ClaudeCode, idle()));
+    press(&mut app, "cnote\n");
+    assert!(apply_result(&mut app, SendResult::Sent, "2026-11-09T14:30:00Z"));
+    assert!(header(&mut app).contains("[ Sent 14:30 ]"), "{}", header(&mut app));
+    // Reply 2 had no send. Its general note is the only new note.
+    press(&mut app, "pj");
+    press_key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    press(&mut app, "MPlease fix all.");
+    assert_eq!(press_key(&mut app, KeyCode::Enter, KeyModifiers::NONE), Effect::SaveDraft);
+    assert!(app.question_footer(120).is_some_and(|text| text.starts_with("Send 1 note to")));
+    press_key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
+    let top = header(&mut app);
+    assert!(top.contains("[ Send 1 → Claude Code ▸ ]") && !top.contains("Sent"), "{top}");
+}
+
+#[test]
 fn the_quit_question_still_sends_at_once() {
     use annorex::deliver::DeliveryMode;
     let mut app = annotated(Agent::ClaudeCode, idle());
