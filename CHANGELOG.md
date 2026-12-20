@@ -20,7 +20,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 - The actions work for a session on another host. Rex for Mac runs an action on the Mac, so Annorex looked for the
   session on the server of the Mac and failed with "session ... not found". The Lua module now starts `annorex` on the
   host of the session with `rex.exec.session` when another server owns the session. Install Annorex on that host. The
-  new Lua option `remote_bin` gives the binary there. This needs a Rex that has `rex.exec.session`.
+  new Lua option `remote_bin` gives the binary there. This needs Rex Server 1.0.2-preview.1 or later, which is not on
+  the Stable channel yet.
 
 ## [0.8.2] - 2026-12-16
 

@@ -242,16 +242,17 @@ Rex for Mac runs each action on the Mac, also when the session is on another hos
 are on that host. So for a session that another server owns, the module starts `annorex` on the host of the session
 with `rex.exec.session`. The viewer runs there too.
 
-- Install Annorex on the host of the session. The module starts the name `annorex` from the `PATH` of the login shell
-  on that host. The option `bin` and the list above do not apply there.
+- Install Annorex on the host of the session. The module starts the name `annorex` from the `PATH` that the shell on
+  that host sets up. Rex does not read `~/.zshrc` for this command. The option `bin` and the list above do not apply
+  there.
 - Set `remote_bin` when the binary has another name or is not on that `PATH`:
 
   ```lua
-  require("annorex").setup{ remote_bin = "/home/me/.cargo/bin/annorex" }
+  require("annorex").setup{ remote_bin = "/Users/me/.cargo/bin/annorex" }
   ```
 
-- The Rex on your machine must have `rex.exec.session`. Rex Server 1.0.1 does not have it. The check used Rex
-  1.0.2-preview.2 on both machines.
+- The Rex on your machine must have `rex.exec.session`. It came in Rex Server 1.0.2-preview.1. The Stable channel
+  does not have it yet: Rex for Mac 1.0.1 has Rex Server 1.0.1.
 - The setup lines and the keys stay in the `init.lua` of your machine. The host of the session does not need them.
 
 ## Review the last reply
@@ -883,7 +884,9 @@ Exit codes:
   Run `annorex rex install` again with the binary that you use. Or set the path with `bin =` in the `setup` call.
 - "the annorex binary ... from setup{} does not exist". Correct the path in `bin =`, or remove `bin =`.
 - "... was not found on the host of the session". The session is on another host and Annorex is not on the `PATH` of
-  the shell there. Install Annorex on that host, or set `remote_bin =` in the `setup` call.
+  the shell there. Install Annorex on that host, or set `remote_bin =` in the `setup` call. Rex does not read
+  `~/.zshrc` for this command, so a `PATH` that only `~/.zshrc` sets is not seen. Set an absolute path in
+  `remote_bin`.
 - "this Rex has no rex.exec.session". The session is on another host, and the Rex on your machine cannot start a
   command there. Update Rex.
 - "the rex binary was not found". Annorex looks for `rex` in `REX_BIN_DIR`, then in the Rex process that started it,

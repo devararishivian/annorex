@@ -201,8 +201,8 @@ Rex runs actions with a short `PATH`, so the module looks for the binary in know
 [Lua options](docs/guide.md#lua-options) for the search order. The environment variable `ANNOREX_NO_UPDATE_CHECK=1`
 also turns off the check when you start Annorex from a shell.
 
-For a session on another host, install Annorex on that host too. Read
-[Sessions on another host](docs/guide.md#sessions-on-another-host).
+For a session on another host, install Annorex on that host too. This needs Rex Server 1.0.2-preview.1 or later,
+which is not on the Stable channel yet. Read [Sessions on another host](docs/guide.md#sessions-on-another-host).
 
 ## Documentation
 
