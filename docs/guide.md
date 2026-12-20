@@ -36,7 +36,7 @@ start, read the [README](../README.md). For the design, read [ARCHITECTURE.md](A
   open files go in one message.
 - Drafts. Annorex saves your notes to disk after each change. It deletes notes only after a send that it finished.
 - New reply banner. When the agent answers while Annorex is open, a banner says `The agent has a new reply. Press r
-  to read it.` Annorex reads the transcript every 2 seconds.
+  to read it.` Annorex reads the transcript every 2 seconds. A new session in the same pane also shows the banner.
 - Change banner. When the agent changes an open file, a banner shows. Press `r` to read the file again. Your notes
   move to their text.
 - Agent picker. When the focused pane is not an agent, Annorex finds the agent panes of the session and asks which one
@@ -353,8 +353,8 @@ and an open note box close it too.
 |---------------|------------------------------------------------------------------|
 | `L`           | Edit the note at the cursor, or add a comment                    |
 | `a`           | Move the focus to the list of notes                              |
-| `S`           | Send the notes to the agent                                      |
-| `M`           | Write a general note, then send                                  |
+| `S`           | Send the notes to the agent (asks first)                         |
+| `M`           | Write a general note, then send (asks first)                     |
 | `P`           | Paste the notes without Enter (asks first), then close           |
 | `Y`           | Copy the notes                                                   |
 | `X`           | Discard the notes of the document on the screen (asks first)     |
@@ -443,6 +443,10 @@ HH:MM ]`. The footer shows the keys of the current mode. The note keys and `S se
 The footer always has one row. Annorex leaves out the hints that do not fit, from the end. `? help` and `q quit` stay
 while they fit.
 
+Each panel that scrolls shows a scroll bar when its content is taller than the view. The panels are the document, the
+file tree, the list of notes, the Documents list, the file finder, the session picker, and the note box. The bar is
+for display only. A click or a drag on it does nothing.
+
 The card rail marks one active note. When the document has the focus, it is the first note at the focus. When the rail
 has the focus, it is the note under the rail cursor. The active card has a thick border, a filled title bar, and the
 sign `▸`. A card that is not at the focus is dim. The dot in the margin of the active note has the sign `◆`.
@@ -485,7 +489,7 @@ Each mouse action has a key. The help screen does not list the mouse actions.
 | Document text              | Double click   | Select the word and show the action bar                                                                                |
 | Action bar item            | Click          | Add that note. Looks good and remove save at once. The others open the note box                                        |
 | Card                       | Click          | Focus the note and its block. The card shows `edit` and `remove` buttons. Looks good and remove have `remove` only     |
-| Header send button         | Click          | The same as `S`, with the same dialog test and messages                                                                |
+| Header send button         | Click          | The same as `S`: the question comes first, then the same dialog test and messages                                      |
 | Tree row                   | Click          | Open the file, or open or close the directory                                                                          |
 | Row of a list or picker    | Click          | Open that reply, session, or file                                                                                      |
 | Footer hint                | Click          | Do that action                                                                                                         |
@@ -502,6 +506,10 @@ Annorex has no key that copies the selected text. `Y` copies the notes with thei
 Antigravity CLI, Codex CLI, OpenCode, Pi, and OhMyPi can have more than one session in the same directory. If Annorex cannot find the session of the agent
 with certainty, the list shows the sessions, newest first. Select one with `enter`. If Annorex finds no replies (for
 example, the agent did not answer yet), the list says why, and `r` looks again. The files still work.
+
+Annorex keeps a session only after you chose it in the session picker. Until then, the banner and `r` find the session
+of the pane again. A new session in the same pane, such as `/new` in Pi or OpenCode, shows the banner. `r` then shows
+its replies. Before the first prompt of Claude Code, Annorex says that the agent has no reply yet.
 
 ### Antigravity CLI
 
@@ -578,10 +586,14 @@ Press any key to close it. The action name in the configuration file is `help`. 
 2. Press `f` to mark the text as good. This needs no text. Press `c` to comment, `d` to mark the text for removal, or
    `s` to replace it. Type the note. Press `enter`.
 3. Press `S` or click the send button in the header. The button shows `[ Send N → agent ▸ ]`, with N the number of
-   notes. After the agent got the message, Annorex deletes the notes that the send took from their drafts and closes.
+   notes. A question `Send notes` shows first: `Send N notes to AGENT?` Press `y` to send. Any other key, or a click
+   outside the box, cancels and a toast says `not sent`. Your notes stay. No setting turns the question off.
+   After the agent got the message, Annorex deletes the notes that the send took from their drafts and closes.
    `P` asks first. After the paste, Annorex closes and keeps the notes as sent. When Enter was held, Annorex stays
    open and keeps the notes as sent. If the send fails, Annorex stays open and keeps the drafts. A toast shows the
    reason. `S`, `P`, and `Y` work in the document, the file tree, and the list of notes, but not in the note box.
+   `M` with `enter` stores the general note and then asks the same question. After a key other than `y`, the general
+   note stays unsent. The question `Unsent notes` at quit (`s`) and `annorex deliver` send at once.
 
 The export is Markdown. Without a general note, it starts with `# Annotations on last reply`. For an older reply, the
 name is `earlier reply (HH:MM)` in your local time. If you wrote a general note with `M`, the export starts with the
@@ -594,7 +606,7 @@ Annorex does not add a second identical note. The note must match in kind, range
 `Already saved.`
 
 A send gives only the notes that Annorex did not send before. After you change a sent note, it counts as new. `Y`
-always copies all notes. If no note is new, a toast says `Nothing to send: no annotations yet.`
+always copies all notes and asks nothing. If no note is new, a toast says `Nothing to send: no annotations yet.`
 
 ### How a send works
 

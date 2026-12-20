@@ -95,7 +95,7 @@ delete these lines and run `rex config reload`. The guide gives more install opt
 4. Press <kbd>T</kbd> to show the file tree. Open a file that the agent changed and write a note on it. To start with
    the files, press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>F</kbd> in the agent pane.
 
-5. Press <kbd>S</kbd>. Annorex sends all notes in one message and closes. Each note quotes its text. The agent works on
+5. Press <kbd>S</kbd> and then <kbd>y</kbd> to confirm. Annorex sends all notes in one message and closes. Each note quotes its text. The agent works on
    the notes.
 
 <table>
@@ -141,10 +141,10 @@ If the focused pane runs no supported agent, Annorex asks which agent pane to op
 
 | Agent           | Minimum version                          | Checked with        |
 |-----------------|------------------------------------------|---------------------|
-| Antigravity CLI | 1.5.25                                   | 1.5.31              |
-| Claude Code     | 2.1.319                                  | 2.1.348             |
-| Codex CLI       | 0.158.0[^codex]                          | 0.178.0             |
-| OpenCode        | 2.3.2                                    | 2.5.1               |
+| Antigravity CLI | 1.5.25                                   | 1.6.1               |
+| Claude Code     | 2.1.319                                  | 2.1.353             |
+| Codex CLI       | 0.158.0[^codex]                          | 0.179.0             |
+| OpenCode        | 2.3.2                                    | 2.6.6               |
 | Pi              | 0.31.0                                   | 1.10.0              |
 | OhMyPi          | 19.1.1[^ohmypi]                          | Not checked live    |
 | Rex             | Stable channel (Rex.app and Rex Server)  | Rex Server 1.0.1    |
@@ -173,7 +173,7 @@ Press <kbd>?</kbd> in Annorex to see all keys. These are the main keys.
 | <kbd>c</kbd> <kbd>s</kbd>              | Note: comment or replace. Both open the note box |
 | <kbd>F</kbd>                           | Note on the whole file                           |
 | <kbd>e</kbd> <kbd>x</kbd>              | Edit or remove the note at the focus             |
-| <kbd>S</kbd>                           | Send the notes to the agent                      |
+| <kbd>S</kbd>                           | Send the notes to the agent. Annorex asks first  |
 | <kbd>P</kbd> <kbd>Y</kbd>              | Paste the notes without Enter, or copy them      |
 | <kbd>p</kbd>                           | Open the Documents list                          |
 | <kbd>T</kbd> <kbd>⌃</kbd> <kbd>P</kbd> | Show the file tree, or find a file by name       |

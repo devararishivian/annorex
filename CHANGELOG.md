@@ -7,7 +7,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+### Added
+
+- A scroll bar in each panel that scrolls: the document, the file tree, the list of notes, the Documents list, the file
+  finder, the session picker, and the note box. A bar shows only when the content is taller than the view. It is for
+  display only. The document keeps its last column for the bar, so its wrap width is one column less.
+
+### Changed
+
+- Annorex asks before each send. `S`, a click on the send button, and `M` with `enter` open the question
+  `Send N notes to AGENT?`. Only `y` sends. Any other key, or a click outside the box, cancels and a toast says
+  `not sent`. The question at quit, `P`, `Y`, and `annorex deliver` do not change. No setting turns the question off.
+
 ### Fixed
+
+- The viewer keeps a session only after you chose it in the session picker. Before, a new session in the same pane did
+  not raise the new reply banner for Antigravity CLI, Codex CLI, OpenCode, Pi, and OhMyPi, and `r` did not show it. An
+  example is a new folder in Antigravity CLI, or `/new` in Pi or OpenCode. Now the banner and `r` find the session of
+  the pane again, as for Claude Code.
+- Claude Code before the first prompt says that the agent has no reply yet. It no longer says that it found no session.
 
 - The viewer no longer shows the replies of another Claude Code session when the session of the pane has no reply
   yet. A new session, or one whose agent had only called tools, was passed over for another session of the same
@@ -16,12 +34,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 - The viewer no longer shows a newer Claude Code session of the same directory that was closed, or that another pane
   left with `/clear`, in place of the session of the pane. Annorex took such a transcript for the session after
   `/clear`. Claude Code (checked with 2.1.353) writes the new session id to `sessions/<pid>.json` on `/clear`, so
-  Annorex now trusts that file.
+  Annorex now trusts that file. Thanks to @jspiro (#8).
 - The actions work for a session on another host. Rex for Mac runs an action on the Mac, so Annorex looked for the
   session on the server of the Mac and failed with "session ... not found". The Lua module now starts `annorex` on the
   host of the session with `rex.exec.session` when another server owns the session. Install Annorex on that host. The
   new Lua option `remote_bin` gives the binary there. This needs Rex Server 1.0.2-preview.1 or later, which is not on
-  the Stable channel yet.
+  the Stable channel yet. Thanks to @jspiro (#7).
 
 ## [0.8.2] - 2026-12-16
 
