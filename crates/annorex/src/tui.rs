@@ -177,6 +177,7 @@ pub fn run_viewer(
         target,
         state: AgentState { agent: None, safety: Safety::Clear { state: None } },
         session: None,
+        picked: false,
         candidates: Vec::new(),
         store,
         enter_delay: config.enter_delay,
@@ -306,6 +307,9 @@ struct Viewer<'a, R: Runner> {
     state: AgentState,
     /// The session that the viewer shows. `None` before the user picks one.
     session: Option<SessionRef>,
+    /// True when the user chose `session` in the session picker. Only then does the viewer keep it: otherwise
+    /// the look and a reload find the session of the agent again.
+    picked: bool,
     candidates: Vec<Candidate>,
     /// Where the drafts are. `None` when there is no home directory.
     store: Option<DraftStore>,
@@ -387,8 +391,14 @@ impl<R: Runner> Viewer<'_, R> {
         app
     }
 
-    /// Watch the transcript for a new reply. Claude Code finds its session again by pid. Pi and `OpenCode` keep the
-    /// session that the user saw. While the user must choose a session, nothing is watched.
+    /// The session that the viewer keeps: the one that the user chose in the picker. `None` means that the
+    /// session is found again, for each agent.
+    fn fixed_session(&self) -> Option<SessionRef> {
+        self.session.clone().filter(|_| self.picked)
+    }
+
+    /// Watch the transcript for a new reply. The look finds the session again, unless the user chose one in the
+    /// picker. While the user must choose a session, nothing is watched.
     fn watch_replies(&self, app: &mut App) {
         let Some(source) = self.work.clone() else { return };
         app.set_reply_session(self.session.as_ref().map(SessionRef::id));
@@ -396,8 +406,7 @@ impl<R: Runner> Viewer<'_, R> {
             app.stop_reply_poll();
             return;
         }
-        let fixed = if self.state.agent == Some(Agent::ClaudeCode) { None } else { self.session.clone() };
-        app.start_reply_poll(crate::news::reply_looker(source, Roots::from_env(), fixed));
+        app.start_reply_poll(crate::news::reply_looker(source, Roots::from_env(), self.fixed_session()));
     }
 
     /// Read the agent and its state, and find its process and work directory.
@@ -422,6 +431,8 @@ impl<R: Runner> Viewer<'_, R> {
     /// Find the session of the agent and read its replies. A problem is a [`ReplySource`], not an error.
     fn find_replies(&mut self) -> (ReplySource, Vec<Reply>) {
         let missing = |message: String| (ReplySource::Missing(message), Vec::new());
+        // The viewer finds the session again: an earlier choice in the picker no longer holds.
+        self.picked = false;
         let (Some(source), Some(agent)) = (self.work.clone(), self.state.agent) else {
             return missing(NOT_AGENT.to_owned());
         };
@@ -570,6 +581,7 @@ impl<R: Runner> Viewer<'_, R> {
             Effect::Reload => self.reload(app),
             Effect::PickSession(index) => {
                 let (reply_source, replies) = self.open(index);
+                self.picked = self.session.is_some() && index < self.candidates.len();
                 show(app, reply_source, replies);
                 self.watch_replies(app);
                 self.restore_drafts(app);
@@ -577,8 +589,8 @@ impl<R: Runner> Viewer<'_, R> {
         }
     }
 
-    /// Read the replies again. Claude Code finds its session again by pid, because the session
-    /// file can change while the agent runs. Pi and `OpenCode` keep the session that the user saw.
+    /// Read the replies again. The viewer finds the session again (Claude Code by pid), because a new session can
+    /// replace the old one while the agent runs. It keeps only a session that the user chose in the picker.
     fn reload(&mut self, app: &mut App) {
         if matches!(app.screen, Screen::Error(_)) {
             // The start found no agent or no directory. Look again.
@@ -590,15 +602,14 @@ impl<R: Runner> Viewer<'_, R> {
             return;
         }
         let showing = *app.reply_source() == ReplySource::Ready;
-        let result = match &self.session {
-            Some(session) if self.state.agent != Some(Agent::ClaudeCode) => read_session(session),
-            _ => {
-                if let Err(message) = self.locate() {
-                    app.set_status(Level::Error, message);
-                    return;
-                }
-                self.find_replies()
+        let result = if let Some(session) = self.fixed_session() {
+            read_session(&session)
+        } else {
+            if let Err(message) = self.locate() {
+                app.set_status(Level::Error, message);
+                return;
             }
+            self.find_replies()
         };
         match result {
             // Keep the reply on the screen. The toast tells why the reload failed.
@@ -980,6 +991,7 @@ mod tests {
             target: "block:b1",
             state: AgentState { agent: Some(Agent::ClaudeCode), safety: Safety::Clear { state: None } },
             session: Some(crate::replies::SessionRef::Pi(std::path::PathBuf::from("/sessions/one.jsonl"))),
+            picked: false,
             candidates: Vec::new(),
             store: None,
             enter_delay: Duration::ZERO,
@@ -1001,6 +1013,28 @@ mod tests {
         let file = viewer.draft_key("file:a.md").expect("file key");
         assert_eq!((reply.document.as_str(), reply.session.as_str()), ("r1", "one"));
         assert_eq!((file.document.as_str(), file.session.as_str()), ("file:a.md", "files:/work"));
+    }
+
+    #[test]
+    fn only_a_session_from_the_picker_is_kept() {
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let mut viewer = viewer(&rex, Some(source()));
+        for agent in [Agent::ClaudeCode, Agent::Pi, Agent::OpenCode, Agent::Antigravity] {
+            viewer.state.agent = Some(agent);
+            viewer.picked = false;
+            assert!(viewer.fixed_session().is_none(), "{agent:?}: no pick, the session is found again");
+            viewer.picked = true;
+            assert_eq!(viewer.fixed_session(), viewer.session, "{agent:?}: a pick stays");
+        }
+    }
+
+    #[test]
+    fn finding_the_session_again_drops_the_pick() {
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let mut viewer = viewer(&rex, Some(source()));
+        viewer.picked = true;
+        let _ = viewer.find_replies();
+        assert!(!viewer.picked);
     }
 
     #[test]

@@ -74,7 +74,8 @@ pub fn reply_looker(
 }
 
 /// A look that finds the session with `find` (again every [`RESOLVE_EVERY`] looks), reads the replies with
-/// `read` only when `stamp` changed, and gives the newest reply with its session when that id is new in the session. A failure
+/// `read` only when `stamp` changed, and gives the newest reply with its session when that id is new in the
+/// session. A failure
 /// gives `None`: the next look tries again.
 pub fn reply_looker_with(
     mut find: impl FnMut() -> Option<SessionRef> + Send + 'static,
@@ -126,9 +127,8 @@ mod tests {
         SessionRef::Pi(PathBuf::from(format!("/{name}.jsonl")))
     }
 
-    #[allow(clippy::unnecessary_wraps, reason = "it matches the look of the thread")]
-    fn look_of(session: &str, id: &str) -> Option<ReplyLook> {
-        Some(ReplyLook { session: session.to_owned(), id: id.to_owned() })
+    fn look_of(session: &str, id: &str) -> ReplyLook {
+        ReplyLook { session: session.to_owned(), id: id.to_owned() }
     }
 
     #[test]
@@ -147,7 +147,7 @@ mod tests {
                 Some("r1".to_owned())
             },
         );
-        assert_eq!(look(), look_of("a", "r1"), "the first look gives the newest id");
+        assert_eq!(look(), Some(look_of("a", "r1")), "the first look gives the newest id");
         assert_eq!(look(), None);
         assert_eq!(look(), None);
         assert_eq!(reads.load(Ordering::SeqCst), 1, "the same stamp reads nothing");
@@ -171,10 +171,10 @@ mod tests {
             },
             move |_| Some(format!("r{}", read_id.load(Ordering::SeqCst))),
         );
-        assert_eq!(look(), look_of("a", "r1"));
+        assert_eq!(look(), Some(look_of("a", "r1")));
         id.store(2, Ordering::SeqCst);
         tick.store(2, Ordering::SeqCst);
-        assert_eq!(look(), look_of("a", "r2"));
+        assert_eq!(look(), Some(look_of("a", "r2")));
         assert_eq!(look(), None);
     }
 
@@ -187,12 +187,12 @@ mod tests {
             |_| Some((1, SystemTime::UNIX_EPOCH)),
             |_| Some("r1".to_owned()),
         );
-        assert_eq!(look(), look_of("a", "r1"));
+        assert_eq!(look(), Some(look_of("a", "r1")));
         which.store(1, Ordering::SeqCst);
         // The session is searched again at look 4 (after RESOLVE_EVERY looks). The same id in a new session counts as new.
         assert_eq!(look(), None);
         assert_eq!(look(), None);
-        assert_eq!(look(), look_of("b", "r1"), "the look names the new session");
+        assert_eq!(look(), Some(look_of("b", "r1")), "the look names the new session");
     }
 
     #[test]
