@@ -750,7 +750,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- smallvec 1.16.6
+- smallvec 1.16.7
 
 ```text
 Copyright (c) 2018 The Servo Project Developers
@@ -1174,7 +1174,7 @@ SOFTWARE.
 
 Used by:
 
-- libc 0.2.191
+- libc 0.2.192
 
 ```text
 Copyright (c) The Rust Project Developers
