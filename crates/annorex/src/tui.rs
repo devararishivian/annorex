@@ -322,6 +322,13 @@ struct Viewer<'a, R: Runner> {
     start: Start,
 }
 
+/// The session, the candidates, and the pick of a viewer, so a lookup that the viewer does not take can be undone.
+struct Place {
+    session: Option<SessionRef>,
+    candidates: Vec<Candidate>,
+    picked: bool,
+}
+
 /// The `session` part of the draft key of a file: the notes belong to the work directory, not to one
 /// session of the agent.
 fn files_session(source: &Source) -> String {
@@ -602,6 +609,7 @@ impl<R: Runner> Viewer<'_, R> {
             return;
         }
         let showing = *app.reply_source() == ReplySource::Ready;
+        let before = self.place();
         let result = if let Some(session) = self.fixed_session() {
             read_session(&session)
         } else {
@@ -611,9 +619,25 @@ impl<R: Runner> Viewer<'_, R> {
             }
             self.find_replies()
         };
+        self.finish_reload(app, showing, before, result);
+        app.set_state(self.state.clone());
+    }
+
+    /// Show the result of a reload. `showing` is true when replies were on the screen before it, and `before`
+    /// is the place of the viewer before the lookup.
+    fn finish_reload(
+        &mut self,
+        app: &mut App,
+        showing: bool,
+        before: Place,
+        result: (ReplySource, Vec<Reply>),
+    ) {
         match result {
-            // Keep the reply on the screen. The toast tells why the reload failed.
-            (ReplySource::Missing(message), _) if showing => app.set_status(Level::Error, message),
+            // Keep the reply on the screen, with the session of its notes. The toast tells why the reload failed.
+            (ReplySource::Missing(message), _) if showing => {
+                self.go_back(before);
+                app.set_status(Level::Error, message);
+            }
             (reply_source, replies) => {
                 app.cache.clear();
                 show(app, reply_source, replies);
@@ -621,7 +645,16 @@ impl<R: Runner> Viewer<'_, R> {
                 self.restore_drafts(app);
             }
         }
-        app.set_state(self.state.clone());
+    }
+
+    /// The session, the candidates, and the pick of the viewer.
+    fn place(&self) -> Place {
+        Place { session: self.session.clone(), candidates: self.candidates.clone(), picked: self.picked }
+    }
+
+    /// Undo a lookup that the viewer does not take.
+    fn go_back(&mut self, place: Place) {
+        Place { session: self.session, candidates: self.candidates, picked: self.picked } = place;
     }
 }
 
@@ -1035,6 +1068,127 @@ mod tests {
         viewer.picked = true;
         let _ = viewer.find_replies();
         assert!(!viewer.picked);
+    }
+
+    /// A Pi transcript with one reply. Its id is "1" in each session, as the step indexes of Antigravity CLI.
+    fn pi_session(dir: &std::path::Path, name: &str, text: &str) -> crate::replies::SessionRef {
+        let path = dir.join(format!("{name}.jsonl"));
+        let lines = [
+            r#"{"type":"session","version":3,"id":"s","timestamp":"2026-08-28T17:26:24.740Z","cwd":"/work"}"#
+                .to_owned(),
+            format!(
+                concat!(
+                    r#"{{"type":"message","id":"1","parentId":null,"timestamp":"2026-08-28T17:26:38.227Z","#,
+                    r#""message":{{"role":"assistant","content":[{{"type":"text","text":"{text}"}}],"#,
+                    r#""timestamp":1787937998227}}}}"#
+                ),
+                text = text
+            ),
+        ];
+        std::fs::write(&path, lines.join("\n") + "\n").expect("write");
+        crate::replies::SessionRef::Pi(path)
+    }
+
+    fn candidate(session: &crate::replies::SessionRef) -> crate::replies::Candidate {
+        crate::replies::Candidate {
+            session: session.clone(),
+            updated: std::time::SystemTime::now(),
+            last_line: "x".to_owned(),
+        }
+    }
+
+    /// Two sessions `a` and `b` that share the reply id "1". The viewer shows `a` with a saved note on "1",
+    /// and `b` has a saved draft of its own for "1".
+    struct TwoSessions {
+        dir: tempfile::TempDir,
+        a: crate::replies::SessionRef,
+        b: crate::replies::SessionRef,
+        store: crate::draft::DraftStore,
+    }
+
+    impl TwoSessions {
+        fn new() -> Self {
+            let dir = tempfile::tempdir().expect("dir");
+            let a = pi_session(dir.path(), "a", "text of a");
+            let b = pi_session(dir.path(), "b", "text of b");
+            let store = crate::draft::DraftStore { dir: dir.path().join("drafts") };
+            let key = crate::draft::DraftKey {
+                agent: Agent::Pi,
+                session: "b".to_owned(),
+                document: "1".to_owned(),
+            };
+            let mut draft = crate::draft::Draft::new(key, "reply 1");
+            draft.review.note = "note on b".to_owned();
+            store.save(&draft).expect("save b");
+            Self { dir, a, b, store }
+        }
+
+        /// A viewer and an app on session `a`, with the note "note on a" on reply "1" in memory and on disk.
+        fn start<'r>(&self, rex: &'r crate::rex::Rex<NoRex>) -> (super::Viewer<'r, NoRex>, App) {
+            let mut viewer = viewer(rex, Some(source()));
+            viewer.state.agent = Some(Agent::Pi);
+            viewer.session = Some(self.a.clone());
+            viewer.candidates = vec![candidate(&self.a), candidate(&self.b)];
+            viewer.store = Some(self.store.clone());
+            let mut app = App::new(viewer.state.clone(), Screen::Viewer, Vec::new(), &Config::default());
+            let (reply_source, replies) = super::read_session(&self.a);
+            super::show(&mut app, reply_source, replies);
+            app.reviews.entry("1".to_owned()).or_default().note = "note on a".to_owned();
+            viewer.save_draft(&mut app);
+            assert!(app.save_error.is_none(), "{:?}", app.save_error);
+            (viewer, app)
+        }
+    }
+
+    fn note_of(app: &App) -> Option<String> {
+        app.review().map(|review| review.note.clone())
+    }
+
+    #[test]
+    fn a_failed_reload_keeps_the_session_of_the_replies_on_the_screen() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (mut viewer, mut app) = two.start(&rex);
+        let before = viewer.place();
+        // The lookup found `b`, but its transcript is gone (`/clear`).
+        viewer.session = Some(two.b.clone());
+        viewer.candidates = vec![candidate(&two.b)];
+        viewer.picked = false;
+        let missing = (crate::ui::ReplySource::Missing("no transcript".to_owned()), Vec::new());
+        viewer.finish_reload(&mut app, true, before, missing);
+        assert!(app.doc().source.contains("text of a"));
+        assert_eq!(viewer.session, Some(two.a.clone()), "the notes on the screen keep the key of a");
+        assert_eq!(viewer.candidates.len(), 2);
+        assert_eq!(viewer.draft_key("1").expect("key").session, "a");
+        assert_eq!(note_of(&app).as_deref(), Some("note on a"));
+    }
+
+    #[test]
+    fn a_reload_with_a_picked_session_reads_that_session_again() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (mut viewer, mut app) = two.start(&rex);
+        viewer.picked = true;
+        pi_session(two.dir.path(), "a", "new text of a");
+        viewer.reload(&mut app);
+        assert!(app.doc().source.contains("new text of a"), "{}", app.doc().source);
+        assert_eq!(viewer.session, Some(two.a.clone()));
+        assert!(viewer.picked, "the pick stays");
+        assert_eq!(note_of(&app).as_deref(), Some("note on a"), "the same session keeps its notes");
+    }
+
+    #[test]
+    fn a_reload_without_a_pick_looks_for_the_session_again() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (mut viewer, mut app) = two.start(&rex);
+        pi_session(two.dir.path(), "a", "new text of a");
+        viewer.reload(&mut app);
+        // The look asks Rex for the agent first. The test runner fails, so the toast shows that error. The viewer
+        // did not read the old session again, so the new text of `a` does not show.
+        assert!(app.status().is_some(), "the lookup ran and failed");
+        assert!(!app.doc().source.contains("new text of a"), "{}", app.doc().source);
+        assert_eq!(viewer.session, Some(two.a.clone()));
     }
 
     #[test]
