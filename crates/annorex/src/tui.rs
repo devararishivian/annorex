@@ -329,6 +329,15 @@ struct Place {
     picked: bool,
 }
 
+/// The toast when the viewer keeps a session because the notes of its replies are not saved.
+const NOT_SAVED: &str =
+    "Not changed to the other session: the draft cannot be saved, so the notes would be lost.";
+
+/// True when the replies come from another session than before.
+fn moved(before: Option<&SessionRef>, now: Option<&SessionRef>) -> bool {
+    before.map(SessionRef::id) != now.map(SessionRef::id)
+}
+
 /// The `session` part of the draft key of a file: the notes belong to the work directory, not to one
 /// session of the agent.
 fn files_session(source: &Source) -> String {
@@ -586,13 +595,7 @@ impl<R: Runner> Viewer<'_, R> {
                 self.refresh_marks(app);
             }
             Effect::Reload => self.reload(app),
-            Effect::PickSession(index) => {
-                let (reply_source, replies) = self.open(index);
-                self.picked = self.session.is_some() && index < self.candidates.len();
-                show(app, reply_source, replies);
-                self.watch_replies(app);
-                self.restore_drafts(app);
-            }
+            Effect::PickSession(index) => self.pick_session(app, index),
         }
     }
 
@@ -632,13 +635,21 @@ impl<R: Runner> Viewer<'_, R> {
         before: Place,
         result: (ReplySource, Vec<Reply>),
     ) {
+        let moved = moved(before.session.as_ref(), self.session.as_ref());
         match result {
             // Keep the reply on the screen, with the session of its notes. The toast tells why the reload failed.
             (ReplySource::Missing(message), _) if showing => {
                 self.go_back(before);
                 app.set_status(Level::Error, message);
             }
+            _ if moved && app.has_unsaved_reply_notes() => {
+                self.go_back(before);
+                app.set_status(Level::Error, NOT_SAVED.to_owned());
+            }
             (reply_source, replies) => {
+                if moved {
+                    app.drop_reply_notes();
+                }
                 app.cache.clear();
                 show(app, reply_source, replies);
                 self.watch_replies(app);
@@ -655,6 +666,25 @@ impl<R: Runner> Viewer<'_, R> {
     /// Undo a lookup that the viewer does not take.
     fn go_back(&mut self, place: Place) {
         Place { session: self.session, candidates: self.candidates, picked: self.picked } = place;
+    }
+
+    /// Show the session that the user chose in the picker. The notes of another session leave the memory.
+    fn pick_session(&mut self, app: &mut App, index: usize) {
+        let before = self.place();
+        let (reply_source, replies) = self.open(index);
+        let moved = moved(before.session.as_ref(), self.session.as_ref());
+        if moved && app.has_unsaved_reply_notes() {
+            self.go_back(before);
+            app.set_status(Level::Error, NOT_SAVED.to_owned());
+            return;
+        }
+        self.picked = self.session.is_some() && index < self.candidates.len();
+        if moved {
+            app.drop_reply_notes();
+        }
+        show(app, reply_source, replies);
+        self.watch_replies(app);
+        self.restore_drafts(app);
     }
 }
 
@@ -1138,10 +1168,76 @@ mod tests {
             assert!(app.save_error.is_none(), "{:?}", app.save_error);
             (viewer, app)
         }
+
+        fn saved_note(&self, session: &str) -> String {
+            let key = crate::draft::DraftKey {
+                agent: Agent::Pi,
+                session: session.to_owned(),
+                document: "1".to_owned(),
+            };
+            self.store.load(&key).expect("load").expect("draft").review.note
+        }
     }
 
     fn note_of(app: &App) -> Option<String> {
         app.review().map(|review| review.note.clone())
+    }
+
+    #[test]
+    fn a_pick_of_another_session_drops_the_notes_of_the_old_one() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (mut viewer, mut app) = two.start(&rex);
+        viewer.apply(Effect::PickSession(1), &mut app);
+        assert!(app.doc().source.contains("text of b"), "{}", app.doc().source);
+        assert_eq!(note_of(&app).as_deref(), Some("note on b"), "the draft of b, not the note of a");
+        assert_eq!(app.annotation_count(), 0);
+        assert_eq!(two.saved_note("a"), "note on a", "the draft of a stays on disk");
+        assert_eq!(two.saved_note("b"), "note on b");
+    }
+
+    #[test]
+    fn a_reload_that_finds_another_session_drops_the_notes_of_the_old_one() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (mut viewer, mut app) = two.start(&rex);
+        let before = viewer.place();
+        // The lookup of the reload found `b`, as `open` does.
+        viewer.session = Some(two.b.clone());
+        viewer.finish_reload(&mut app, true, before, super::read_session(&two.b));
+        assert!(app.doc().source.contains("text of b"), "{}", app.doc().source);
+        assert_eq!(note_of(&app).as_deref(), Some("note on b"));
+        assert_eq!(two.saved_note("a"), "note on a");
+    }
+
+    #[test]
+    fn notes_that_are_not_saved_keep_the_old_session_on_a_reload() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (mut viewer, mut app) = two.start(&rex);
+        app.reviews.entry("1".to_owned()).or_default().note = "note on a, not saved".to_owned();
+        app.set_save_error(Some("disk full".to_owned()));
+        let before = viewer.place();
+        viewer.session = Some(two.b.clone());
+        viewer.candidates = vec![candidate(&two.b)];
+        viewer.finish_reload(&mut app, true, before, super::read_session(&two.b));
+        assert!(app.doc().source.contains("text of a"), "the old reply stays: {}", app.doc().source);
+        assert_eq!(note_of(&app).as_deref(), Some("note on a, not saved"), "no note is lost");
+        assert_eq!(viewer.session, Some(two.a.clone()));
+        assert_eq!(viewer.candidates.len(), 2);
+        assert!(app.status().is_some_and(|text| text.contains("cannot be saved")), "{:?}", app.status());
+    }
+
+    #[test]
+    fn notes_that_are_not_saved_keep_the_old_session_on_a_pick() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (mut viewer, mut app) = two.start(&rex);
+        app.set_save_error(Some("disk full".to_owned()));
+        viewer.apply(Effect::PickSession(1), &mut app);
+        assert_eq!(note_of(&app).as_deref(), Some("note on a"), "no note is lost");
+        assert_eq!(viewer.session, Some(two.a.clone()));
+        assert!(app.status().is_some_and(|text| text.contains("cannot be saved")), "{:?}", app.status());
     }
 
     #[test]

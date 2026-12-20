@@ -1291,6 +1291,36 @@ impl App {
         self.reviews.contains_key(id)
     }
 
+    /// True when the replies have notes or an editor in memory and the last save of a draft failed. Then
+    /// the viewer must not leave their session, or the notes would be lost.
+    pub fn has_unsaved_reply_notes(&self) -> bool {
+        let on_reply = |id: &String| !self.files.contains_key(id);
+        let notes = self
+            .reviews
+            .iter()
+            .any(|(id, review)| on_reply(id) && !(review.is_empty() && review.note.is_empty()))
+            || self.parked.keys().any(on_reply)
+            || (self.editor.is_some() && self.shown_id.as_ref().is_some_and(on_reply));
+        notes && self.save_error.is_some()
+    }
+
+    /// Forget the notes, the sent times, and the editors of the replies. The viewer calls it before it shows
+    /// the replies of another session: two sessions can use the same reply ids. The drafts stay on disk, and
+    /// the notes of the open files stay. A shown reply is shown again from its start.
+    pub fn drop_reply_notes(&mut self) {
+        let files = &self.files;
+        self.reviews.retain(|id, _| files.contains_key(id));
+        self.sent.retain(|id, _| files.contains_key(id));
+        self.parked.retain(|id, _| files.contains_key(id));
+        if self.shown_id.as_ref().is_some_and(|id| !files.contains_key(id)) {
+            self.shown_id = None;
+            self.editor = None;
+            self.editing_id = None;
+            self.selection = None;
+            self.selected = 0;
+        }
+    }
+
     /// The ids of all replies, newest first.
     pub fn reply_ids(&self) -> Vec<String> {
         self.replies.iter().map(|reply| reply.id.clone()).collect()
@@ -2986,6 +3016,23 @@ mod tests {
             size: text.len() as u64,
             notice: None,
         }
+    }
+
+    #[test]
+    fn dropping_the_reply_notes_keeps_the_notes_of_the_files() {
+        let mut app = app().with_root(PathBuf::from("/work"));
+        app.set_replies(vec![Reply { id: "1".into(), text: "reply\n".into(), at: None }]);
+        app.open_file(loaded("a.md", "file\n"));
+        let file = file_id(Path::new("a.md"));
+        app.reviews.entry("1".to_owned()).or_default().note = "reply note".to_owned();
+        app.reviews.entry(file.clone()).or_default().note = "file note".to_owned();
+        app.sent.insert("1".to_owned(), "t".to_owned());
+        app.set_save_error(Some("disk full".to_owned()));
+        assert!(app.has_unsaved_reply_notes());
+        app.drop_reply_notes();
+        assert!(!app.has_review("1") && !app.sent.contains_key("1"));
+        assert!(app.has_review(&file), "the notes of a file stay");
+        assert!(!app.has_unsaved_reply_notes());
     }
 
     #[test]
