@@ -53,8 +53,8 @@ pub struct ReplyLook {
     pub id: String,
 }
 
-/// The look of the thread for a viewer. `fixed` is the session that the user chose (Pi and `OpenCode`):
-/// it never changes. Without it, the look finds the newest session of the agent.
+/// The look of the thread for a viewer. `fixed` is the session that the user chose in the session picker,
+/// for any agent: it never changes. Without it, the look finds the session of the agent again.
 pub fn reply_looker(
     source: Source,
     roots: Roots,
@@ -75,8 +75,7 @@ pub fn reply_looker(
 
 /// A look that finds the session with `find` (again every [`RESOLVE_EVERY`] looks), reads the replies with
 /// `read` only when `stamp` changed, and gives the newest reply with its session when that id is new in the
-/// session. A failure
-/// gives `None`: the next look tries again.
+/// session. A failure gives `None`: the next look tries again.
 pub fn reply_looker_with(
     mut find: impl FnMut() -> Option<SessionRef> + Send + 'static,
     mut stamp: impl FnMut(&SessionRef) -> Option<Stamp> + Send + 'static,
@@ -189,7 +188,8 @@ mod tests {
         );
         assert_eq!(look(), Some(look_of("a", "r1")));
         which.store(1, Ordering::SeqCst);
-        // The session is searched again at look 4 (after RESOLVE_EVERY looks). The same id in a new session counts as new.
+        // The session is searched again at look 4 (after RESOLVE_EVERY looks).
+        // The same id in a new session counts as new.
         assert_eq!(look(), None);
         assert_eq!(look(), None);
         assert_eq!(look(), Some(look_of("b", "r1")), "the look names the new session");
