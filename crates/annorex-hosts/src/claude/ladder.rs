@@ -38,7 +38,8 @@ pub fn find_transcript(
     let mut same_cwd: Vec<&SessionMeta> = sessions.iter().filter(|s| same_dir(&s.cwd, cwd)).collect();
     same_cwd.sort_by_key(|s| std::cmp::Reverse(s.started_at));
     for meta in same_cwd {
-        if let Some(found) = Some(own_transcript(projects_dir, meta)).filter(|own| holds_reply(own)) {
+        let found = own_transcript(projects_dir, meta);
+        if holds_reply(&found) {
             return Some((found, Match::Cwd));
         }
     }

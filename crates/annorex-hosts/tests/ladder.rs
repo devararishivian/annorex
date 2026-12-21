@@ -183,6 +183,18 @@ fn the_session_of_the_pid_with_no_transcript_yet_gives_no_other_session() {
 }
 
 #[test]
+fn the_session_of_the_pid_with_no_project_folder_yet_gives_the_path_of_its_transcript() {
+    let home = Home::new("no-project");
+    let cwd = Path::new("/w/new-repo");
+    home.session(810, "s810", cwd, 10);
+    let expected = home.projects().join(project_slug(cwd)).join("s810.jsonl");
+    assert_eq!(
+        find_transcript(&home.sessions(), &home.projects(), cwd, &[], 810),
+        Some((expected, Match::Session))
+    );
+}
+
+#[test]
 fn without_a_pid_hit_the_cwd_scan_prefers_the_newest_session() {
     let home = Home::new("cwd");
     let cwd = Path::new("/w/repo");

@@ -554,6 +554,13 @@ mod tests {
     }
 
     #[test]
+    fn a_transcript_that_cannot_be_read_is_an_error_not_no_reply() {
+        let dir = tempfile::tempdir().expect("dir");
+        let error = load_replies(&SessionRef::Claude(dir.path().to_path_buf())).expect_err("a folder");
+        assert!(!matches!(error, LoadError::NoReply), "{error}");
+    }
+
+    #[test]
     fn no_reply_yet_is_a_message_not_a_crash() {
         let dir = tempfile::tempdir().expect("dir");
         let path = dir.path().join("s.jsonl");
