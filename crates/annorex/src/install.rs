@@ -25,7 +25,7 @@ pub fn module_contents(bin: Option<&Path>) -> String {
         None => "local INSTALLED_BIN = nil\n".to_owned(),
     };
     format!(
-        "{MODULE_MARKER} (annorex {}); run it again after you upgrade Annorex.\n{}",
+        "{MODULE_MARKER} (annorex {}); annorex update and the next open from Rex refresh it.\n{}",
         env!("CARGO_PKG_VERSION"),
         MODULE_SOURCE.replacen(INSTALLED_PLACEHOLDER, &installed, 1)
     )
@@ -606,6 +606,19 @@ mod tests {
         assert_eq!(installed_version(&format!("{MODULE_MARKER} (annorex 0.0.1); x\n")), Some("0.0.1"));
         assert_eq!(installed_version("-- my own annorex.lua (annorex 0.0.1)\n"), None);
         assert_eq!(installed_version(""), None);
+        let old = format!("{MODULE_MARKER} (annorex 0.8.2); run it again after you upgrade Annorex.\n");
+        assert_eq!(installed_version(&old), Some("0.8.2"));
+    }
+
+    #[test]
+    fn the_marker_line_names_the_ways_that_refresh_the_module() {
+        let contents = module_contents(None);
+        let first = contents.lines().next().expect("first line");
+        let expected = format!(
+            "{MODULE_MARKER} (annorex {}); annorex update and the next open from Rex refresh it.",
+            env!("CARGO_PKG_VERSION")
+        );
+        assert_eq!(first, expected);
     }
 
     #[test]

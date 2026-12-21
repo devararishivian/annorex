@@ -137,8 +137,8 @@ To undo the change, delete the block from the marked comment to the last `rex.bi
 The command prints the path of the binary that Rex starts, after `Rex starts:`. If the path is in a cargo build
 directory (`target/debug` or `target/release`), the command warns you. That path changes with each build. Run
 `annorex rex install` again from the installed binary. For a Homebrew binary, the module stores the stable `bin` path
-(for example `/opt/homebrew/bin/annorex`), not the versioned `Cellar` path. After an upgrade, you do not need to run
-`annorex rex install` again. See [Update](#update).
+(for example `/opt/homebrew/bin/annorex`), not the versioned `Cellar` path. So the key actions keep working after an
+upgrade. To refresh the module after an upgrade, read [Update](#update).
 
 Annorex always opens over the full window of the agent. The agent pane keeps its size. There is no option for the
 placement. The key `placement` in `config.toml` and the option `--placement` give an error.
@@ -189,9 +189,19 @@ command depends on the install channel:
 
 After a successful upgrade, `annorex update` runs `<binary> rex install` and prints `Running:` and the command.
 
-After `brew upgrade`, or an update from version 0.3.0, the next open of Annorex replaces the `annorex.lua` of Rex
-with the new module. It does this only for a file that Annorex wrote. Then it asks Rex to reload the configuration.
-If the reload fails, the next open shows `run: rex config reload`. Run that command.
+Each version of Annorex has its own version of the Rex module `annorex.lua`. The way that you upgrade decides when
+the module changes:
+
+| Way to upgrade                                 | When `annorex.lua` changes                                                                                         |
+|------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| `annorex update`                               | At once. The command runs `annorex rex install`.                                                                   |
+| `brew upgrade annorex`, or the shell installer | At the next open of Annorex from a Rex key or from `annorex rex open`. Until then, the file keeps the old version. |
+| `annorex last` or `annorex files` from a shell | Never. These commands do not change `annorex.lua`.                                                                 |
+
+To change the module at once after `brew upgrade annorex`, run `annorex rex install`.
+
+The open from Rex replaces `annorex.lua` only when Annorex wrote the file. Then it asks Rex to reload the
+configuration. If the reload fails, the next open shows `run: rex config reload`. Run that command.
 
 If you use version 0.3.0 and never added the setup lines to `init.lua`, run `annorex rex install` one time.
 

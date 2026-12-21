@@ -185,7 +185,8 @@ You can change the keys in `config.toml`. The guide lists all keys, the mouse ac
 ## Configuration
 
 Annorex tells you about a newer release in one banner line. It checks at most once each 24 hours. Run
-`annorex update` to upgrade. Read [Update](docs/guide.md#update) for the details.
+`annorex update` to upgrade. The command also refreshes the Rex module `annorex.lua`. Read
+[Update](docs/guide.md#update) for the details.
 
 `setup{}` in `init.lua` takes three options:
 
