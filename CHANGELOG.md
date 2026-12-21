@@ -15,10 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ### Changed
 
-- Annorex asks before each send. `S`, a click on the send button, and `M` with `enter` open the question
-  `Send N notes to AGENT?`. Only `y` sends. Any other key or click cancels and a toast
-  says `not sent`. The question at quit, `P`, `Y`, and `annorex deliver` do not change. No setting turns the
-  question off.
+- Annorex asks before each send. `S`, a click on the send button, and `M` with `enter` open the question `Send N notes
+  to AGENT?`. Only `y` sends. Any other key or click cancels and a toast says `not sent`. `ctrl+c` cancels and asks to
+  quit. The question at quit, `P`, `Y`, and `annorex deliver` do not change. No setting turns the question off.
 
 ### Fixed
 
