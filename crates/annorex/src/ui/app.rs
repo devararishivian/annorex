@@ -1342,13 +1342,18 @@ impl App {
         self.draft_of(self.shown_id.as_deref()?, agent, session)
     }
 
-    /// The drafts to save after a send: every document. `session_of` gives the session part of the key
-    /// of a document id. A document without a session has no draft.
+    /// The drafts of all documents with notes, a general note, an editor, or a send time. `session_of` gives
+    /// the session part of the key of a document id. A document without a session has no draft.
     pub fn drafts(&self, agent: Agent, session_of: impl Fn(&str) -> Option<String>) -> Vec<Draft> {
         self.replies
             .iter()
             .filter_map(|reply| self.draft_of(&reply.id, agent, &session_of(&reply.id)?))
-            .filter(|draft| !draft.review.is_empty() || draft.editing.is_some() || draft.sent_at.is_some())
+            .filter(|draft| {
+                !draft.review.is_empty()
+                    || !draft.review.note.trim().is_empty()
+                    || draft.editing.is_some()
+                    || draft.sent_at.is_some()
+            })
             .collect()
     }
 

@@ -568,7 +568,14 @@ impl<R: Runner> Viewer<'_, R> {
             }
             return;
         };
-        let error = app.draft(agent, &session).and_then(|draft| store.save(&draft).err());
+        let failed_before = app.save_error.is_some();
+        let mut error = app.draft(agent, &session).and_then(|draft| store.save(&draft).err());
+        if error.is_none() && failed_before {
+            // The failed save can be of another document. Save all of them, so that the error goes away only
+            // when every note is on disk. The guards of a session switch, of close, and of quit need that.
+            error =
+                app.drafts(agent, |id| self.session_of(id)).iter().find_map(|draft| store.save(draft).err());
+        }
         app.set_save_error(error.map(|error| error.to_string()));
     }
 
@@ -1238,6 +1245,49 @@ mod tests {
         assert_eq!(note_of(&app).as_deref(), Some("note on a"), "no note is lost");
         assert_eq!(viewer.session, Some(two.a.clone()));
         assert!(app.status().is_some_and(|text| text.contains("cannot be saved")), "{:?}", app.status());
+    }
+
+    /// Session `a` with two replies, "1" on the screen and "2", each with a note in memory. The draft of "2" is
+    /// not on disk: its save failed before.
+    fn two_replies<'r>(
+        two: &TwoSessions,
+        rex: &'r crate::rex::Rex<NoRex>,
+    ) -> (super::Viewer<'r, NoRex>, App) {
+        let (viewer, mut app) = two.start(rex);
+        let reply = |id: &str| Reply { id: id.to_owned(), text: format!("text {id}"), at: None };
+        super::show(&mut app, crate::ui::ReplySource::Ready, vec![reply("1"), reply("2")]);
+        app.reviews.entry("2".to_owned()).or_default().note = "note on 2".to_owned();
+        app.set_save_error(Some("disk full".to_owned()));
+        (viewer, app)
+    }
+
+    fn key_of(document: &str) -> crate::draft::DraftKey {
+        crate::draft::DraftKey { agent: Agent::Pi, session: "a".to_owned(), document: document.to_owned() }
+    }
+
+    #[test]
+    fn a_good_save_after_a_failed_one_saves_the_other_documents_too() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (viewer, mut app) = two_replies(&two, &rex);
+        viewer.save_draft(&mut app);
+        assert!(app.save_error.is_none(), "{:?}", app.save_error);
+        let saved = two.store.load(&key_of("2")).expect("load").expect("draft of 2");
+        assert_eq!(saved.review.note, "note on 2");
+    }
+
+    #[test]
+    fn a_good_save_keeps_the_error_while_another_document_cannot_be_saved() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (mut viewer, mut app) = two_replies(&two, &rex);
+        std::fs::create_dir_all(two.store.path(&key_of("2"))).expect("block the draft of 2");
+        viewer.save_draft(&mut app);
+        assert!(app.save_error.is_some(), "the note on 2 is not on disk");
+        let before = viewer.place();
+        viewer.session = Some(two.b.clone());
+        viewer.finish_reload(&mut app, true, before, super::read_session(&two.b));
+        assert_eq!(viewer.session, Some(two.a.clone()), "the switch waits until the note on 2 is saved");
     }
 
     #[test]
