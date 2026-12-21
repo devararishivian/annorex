@@ -2154,7 +2154,7 @@ impl App {
         }
         self.selection = None;
         self.annotation_index = 0;
-        self.save_error = None;
+        // The viewer clears the save error after it saved the drafts of the other documents.
         Effect::Discard
     }
 

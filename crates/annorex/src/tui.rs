@@ -543,17 +543,38 @@ impl<R: Runner> Viewer<'_, R> {
         }
     }
 
-    /// The review is gone from the app. Remove the draft file too.
+    /// The review is gone from the app. Remove the draft file too. An error of an earlier save goes away only
+    /// when the drafts of the other documents are on disk too.
     fn discard(&self, app: &mut App) {
+        let failed_before = app.save_error.is_some();
+        let mut error = None;
         for id in app.take_discarded() {
             if let (Some(store), Some(key)) = (&self.store, self.draft_key(&id))
-                && let Err(error) = store.discard(&key)
+                && let Err(failed) = store.discard(&key)
             {
-                app.set_save_error(Some(error.to_string()));
+                error = Some(failed.to_string());
             }
         }
+        if error.is_none() && failed_before {
+            // Without a store, no draft can be saved, so the error stays.
+            error = match self.store {
+                Some(_) => self.save_all(app).map(|failed| failed.to_string()),
+                None => app.save_error.clone(),
+            };
+        }
+        app.set_save_error(error);
         self.refresh_marks(app);
         app.quit_if_pending();
+    }
+
+    /// Save the drafts of all documents. Each draft is tried. The result is the first error.
+    fn save_all(&self, app: &App) -> Option<DraftError> {
+        let (Some(store), Some(agent)) = (&self.store, self.state.agent) else { return None };
+        let drafts = app.drafts(agent, |id| self.session_of(id));
+        drafts
+            .iter()
+            .filter_map(|draft| store.save(draft).err())
+            .fold(None, |first, error| first.or(Some(error)))
     }
 
     /// Save the draft of the document on the screen.
@@ -576,8 +597,7 @@ impl<R: Runner> Viewer<'_, R> {
         if error.is_none() && failed_before {
             // The failed save can be of another document. Save all of them, so that the error goes away only
             // when every note is on disk. The guards of a session switch, of close, and of quit need that.
-            error =
-                app.drafts(agent, |id| self.session_of(id)).iter().find_map(|draft| store.save(draft).err());
+            error = self.save_all(app);
         }
         app.set_save_error(error.map(|error| error.to_string()));
     }
@@ -1303,6 +1323,36 @@ mod tests {
         viewer.session = Some(two.b.clone());
         viewer.finish_reload(&mut app, true, before, super::read_session(&two.b));
         assert_eq!(viewer.session, Some(two.a.clone()), "the switch waits until the note on 2 is saved");
+    }
+
+    /// Discard the notes of the reply on the screen with `X` and `y`.
+    fn discard_shown(viewer: &mut super::Viewer<'_, NoRex>, app: &mut App) {
+        let key = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE);
+        let _ = app.handle_key(key('X'));
+        let effect = app.handle_key(key('y'));
+        assert_eq!(effect, Effect::Discard);
+        viewer.apply(effect, app);
+    }
+
+    #[test]
+    fn a_discard_keeps_the_error_while_another_document_cannot_be_saved() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (mut viewer, mut app) = two_replies(&two, &rex);
+        std::fs::create_dir_all(two.store.path(&key_of("2"))).expect("block the draft of 2");
+        discard_shown(&mut viewer, &mut app);
+        assert!(app.save_error.is_some(), "the note on 2 is not on disk");
+    }
+
+    #[test]
+    fn a_discard_after_a_failed_save_saves_the_other_documents() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (mut viewer, mut app) = two_replies(&two, &rex);
+        discard_shown(&mut viewer, &mut app);
+        assert!(app.save_error.is_none(), "{:?}", app.save_error);
+        assert_eq!(two.store.load(&key_of("2")).expect("load").expect("draft of 2").review.note, "note on 2");
+        assert!(two.store.load(&key_of("1")).expect("load").is_none(), "the draft of 1 is gone");
     }
 
     #[test]
