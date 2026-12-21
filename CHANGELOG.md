@@ -7,6 +7,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-21
+
+### Changed
+
+- The banner for a newer release and `annorex update --check` say `Run: annorex update` for a Homebrew install too.
+  `annorex update` runs `brew upgrade annorex` and then refreshes the Rex module `annorex.lua`. A plain
+  `brew upgrade annorex` refreshes the module only at the next open of Annorex from Rex. For a `cargo install`,
+  `--check` still prints the `cargo install` command.
+- The first line of `annorex.lua` and the guide give one rule for the refresh of the module. Before, the module said
+  to run `annorex rex install` after each upgrade, and the guide said that this was not necessary.
+
+### Fixed
+
+- `annorex update` names the cause when the check for a new release fails, for example the GitHub rate limit, a
+  timeout, or a network error. Before, it printed only `cannot check for a new release`. The check in the viewer stays
+  silent.
+- `annorex update` no longer says `Annorex is updated.` when the upgrade installed no new version. This can happen for
+  some minutes after a release, before the Homebrew formula has the new version. Now the command says so, exits with
+  code 1, and keeps the banner.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added
@@ -292,7 +312,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
   `annorex rex open last|files`.
 - Installers for Homebrew and for the shell, and a Lua module for Rex.
 
-[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/devararishivian/annorex/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/devararishivian/annorex/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/devararishivian/annorex/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/devararishivian/annorex/compare/v0.8.0...v0.8.1
