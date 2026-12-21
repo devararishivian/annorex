@@ -652,8 +652,10 @@ impl<R: Runner> Viewer<'_, R> {
             }
             self.find_replies()
         };
+        // The header shows what the lookup saw, also when the viewer keeps its old place for the drafts.
+        let seen = self.state.clone();
         self.finish_reload(app, showing, before, result);
-        app.set_state(self.state.clone());
+        app.set_state(seen);
     }
 
     /// Show the result of a reload. `showing` is true when replies were on the screen before it, and `before`
