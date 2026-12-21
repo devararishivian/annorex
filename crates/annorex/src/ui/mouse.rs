@@ -54,8 +54,8 @@ enum Part {
 
 impl App {
     /// Handle one mouse event. A question and the whole-file dialog take only a left press on one of
-    /// their buttons. The find input takes no mouse event. The help screen closes on any button. An
-    /// open editor takes only its `save` and `cancel` buttons.
+    /// their buttons. Any other press cancels the send question. The find input takes no mouse event.
+    /// The help screen closes on any button. An open editor takes only its `save` and `cancel` buttons.
     pub fn handle_mouse(&mut self, event: MouseEvent) -> Effect {
         if self.confirm.is_some() {
             let hit = self.hits.at(event.column, event.row).copied();
@@ -64,8 +64,9 @@ impl App {
                 (MouseEventKind::Down(MouseButton::Left), Some(Hit::Answer(code))) => {
                     self.handle_key(KeyEvent::new(code, KeyModifiers::NONE))
                 }
-                // A click outside the buttons cancels the send question.
-                (MouseEventKind::Down(MouseButton::Left), _) if self.confirm == Some(Confirm::Send) => {
+                // Any other click cancels the send question: a left click outside the buttons, or a
+                // right or middle click anywhere.
+                (MouseEventKind::Down(_), _) if self.confirm == Some(Confirm::Send) => {
                     self.confirm_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE), Confirm::Send)
                 }
                 _ => Effect::None,

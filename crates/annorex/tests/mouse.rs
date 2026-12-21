@@ -369,6 +369,21 @@ fn a_click_outside_the_send_question_cancels_it() {
 }
 
 #[test]
+fn a_right_or_middle_click_cancels_the_send_question() {
+    for button in [MouseButton::Right, MouseButton::Middle] {
+        let mut app = two_notes();
+        let screen = frame(&mut app, WIDE);
+        click(&mut app, find(&screen, "[ Send"));
+        let screen = frame(&mut app, WIDE);
+        let at = find(&screen, "para two");
+        assert_eq!(app.handle_mouse(event(MouseEventKind::Down(button), at)), Effect::None);
+        assert!(app.question_footer(WIDE.0).is_none(), "{button:?}");
+        assert_eq!(app.status(), Some("not sent"), "{button:?}");
+        assert_eq!(app.unsent_count(), 2);
+    }
+}
+
+#[test]
 fn click_on_a_tree_row_opens_the_file() {
     let dir = tempfile::tempdir().expect("dir");
     std::fs::write(dir.path().join("a.txt"), "alpha\n").expect("write");
