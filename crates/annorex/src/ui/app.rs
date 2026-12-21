@@ -2119,8 +2119,10 @@ impl App {
             }
             Confirm::Send => {
                 self.confirm = None;
+                // `ask_send` opened the question only with something to send, and the question holds every
+                // key and click until its answer. So the export is not empty here.
                 if code == KeyCode::Char('y') {
-                    self.request_send(DeliveryMode::Send)
+                    Effect::Send(DeliveryMode::Send)
                 } else {
                     self.notify(Level::Info, "not sent");
                     Effect::None
@@ -2270,14 +2272,6 @@ impl App {
             .filter_map(|reply| self.reviews.get(&reply.id))
             .map(|review| review.unsent().len())
             .sum()
-    }
-
-    /// True when a document has a general note that no send took.
-    pub fn has_unsent_note(&self) -> bool {
-        self.replies
-            .iter()
-            .filter_map(|reply| self.reviews.get(&reply.id))
-            .any(|review| !review.note.trim().is_empty())
     }
 
     /// The number of annotations of the reply on the screen.
@@ -2739,11 +2733,7 @@ impl App {
         let review = self.reviews.entry(reply.clone()).or_default();
         editor.text.trim().clone_into(&mut review.note);
         self.sent.remove(&reply);
-        if self.export().is_empty() {
-            self.notify(Level::Warning, self.nothing_to_send());
-        } else {
-            self.confirm = Some(Confirm::Send);
-        }
+        self.ask_send();
         Effect::SaveDraft
     }
 

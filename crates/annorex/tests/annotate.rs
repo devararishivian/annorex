@@ -2315,7 +2315,8 @@ fn a_cancelled_note_send_keeps_the_general_note_unsent() {
     assert!(app.question_footer(120).is_some_and(|text| text.starts_with("Send 2 notes to")));
     assert_eq!(press_key(&mut app, KeyCode::Char('n'), KeyModifiers::NONE), Effect::None);
     assert!(app.export().contains("> Please fix all."), "{}", app.export());
-    assert!(app.has_unsent_note());
+    press_key(&mut app, KeyCode::Char('S'), KeyModifiers::SHIFT);
+    assert!(app.question_footer(120).is_some_and(|text| text.starts_with("Send 2 notes to")));
 }
 
 #[test]
