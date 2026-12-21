@@ -200,4 +200,45 @@ mod tests {
         let mut look = reply_looker_with(|| None, |_| None, |_| None);
         assert_eq!(look(), None);
     }
+
+    /// A home with two Claude Code transcripts of `/work`: `old`, and `new` that is newer.
+    fn two_transcripts() -> (tempfile::TempDir, Roots, Source) {
+        let home = tempfile::tempdir().expect("home");
+        let cwd = PathBuf::from("/work");
+        let project = home.path().join(".claude/projects").join(annorex_hosts::claude::project_slug(&cwd));
+        std::fs::create_dir_all(&project).expect("project");
+        let fixture =
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../annorex-hosts/tests/fixtures/claude-code.jsonl");
+        for (name, age) in [("old", 600), ("new", 10)] {
+            let path = project.join(format!("{name}.jsonl"));
+            std::fs::copy(fixture, &path).expect("copy");
+            let when = SystemTime::now() - Duration::from_secs(age);
+            std::fs::File::options()
+                .write(true)
+                .open(&path)
+                .expect("open")
+                .set_modified(when)
+                .expect("mtime");
+        }
+        let roots = Roots::from_lookup(home.path().to_path_buf(), |_| None);
+        let source = Source { agent: crate::agent::Agent::ClaudeCode, cwd, pid: 4242 };
+        (home, roots, source)
+    }
+
+    #[test]
+    fn without_a_pick_the_look_finds_the_newest_session_of_the_pane() {
+        let (_home, roots, source) = two_transcripts();
+        let look = reply_looker(source, roots, None)().expect("a look");
+        assert_eq!(look.session, "new");
+    }
+
+    #[test]
+    fn a_picked_session_stays_in_the_look() {
+        let (home, roots, source) = two_transcripts();
+        let project =
+            home.path().join(".claude/projects").join(annorex_hosts::claude::project_slug(&source.cwd));
+        let picked = SessionRef::Claude(project.join("old.jsonl"));
+        let look = reply_looker(source, roots, Some(picked))().expect("a look");
+        assert_eq!(look.session, "old");
+    }
 }
