@@ -219,7 +219,9 @@ fn spawn_update_check(env: &impl Fn(&str) -> Option<OsString>) -> Option<Receive
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
         let Ok(now) = SystemTime::now().duration_since(UNIX_EPOCH) else { return };
-        let Some(latest) = update::cached_latest(&path, now.as_secs(), update::fetch_latest) else { return };
+        let Some(latest) = update::cached_latest(&path, now.as_secs(), || update::fetch_latest().ok()) else {
+            return;
+        };
         if !update::newer(env!("CARGO_PKG_VERSION"), &latest) {
             return;
         }

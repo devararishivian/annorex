@@ -178,8 +178,11 @@ The check runs at most once each 24 hours, in the background. A network failure 
 `GET https://api.github.com/repos/devararishivian/annorex/releases/latest`. Annorex never replaces its own binary
 unless you run `annorex update`.
 
-Run `annorex update --check` to look for a newer release and print the result. Run `annorex update` to upgrade. The
-command depends on the install channel:
+Run `annorex update --check` to look for a newer release and print the result. If the check fails, the command
+prints `annorex: cannot check for a new release:` and the cause. GitHub accepts 60 requests each hour from one IP
+address without sign-in. If the cause is the GitHub rate limit, wait and try again.
+
+Run `annorex update` to upgrade. The command depends on the install channel:
 
 | Install channel | What `annorex update` does                           |
 |-----------------|------------------------------------------------------|

@@ -91,23 +91,87 @@ pub fn should_check(no_update_check: bool, env: impl Fn(&str) -> Option<OsString
     !no_update_check && !disabled(env)
 }
 
-/// Asks GitHub for the latest release. Any failure gives `None`.
-pub fn fetch_latest() -> Option<String> {
-    // `-q` must be the first argument: then curl does not read `~/.curlrc`.
+/// The seconds that `fetch_latest` waits for GitHub.
+const FETCH_TIMEOUT_SECS: u64 = 5;
+
+/// Why a check for a newer release failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FetchError {
+    /// curl stopped at the time limit (curl exit code 28).
+    Timeout,
+    /// GitHub sent 403 or 429 with `x-ratelimit-remaining: 0`.
+    RateLimit,
+    /// GitHub sent another status than 200.
+    Status(u16),
+    /// curl failed before a reply, for example at the DNS lookup. The first line of its error output.
+    Network(String),
+    /// The reply has no `tag_name`.
+    BadReply,
+    /// curl did not start.
+    Start(String),
+}
+
+impl std::fmt::Display for FetchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Timeout => write!(f, "no reply from GitHub in {FETCH_TIMEOUT_SECS} seconds"),
+            Self::RateLimit => {
+                f.write_str("GitHub rate limit (60 requests each hour without sign-in); try again later")
+            }
+            Self::Status(status) => write!(f, "GitHub replied with HTTP {status}"),
+            Self::Network(line) => f.write_str(line),
+            Self::BadReply => f.write_str("the reply of GitHub has no version"),
+            Self::Start(error) => write!(f, "cannot run /usr/bin/curl: {error}"),
+        }
+    }
+}
+
+/// The text that `--write-out` adds after the body: the status, then the header
+/// `x-ratelimit-remaining`, each on its own line.
+const WRITE_OUT: &str = "\n%{http_code}\n%header{x-ratelimit-remaining}";
+
+/// The result of one curl run. `exit` is the exit code of curl, `None` after a signal. `stdout` is
+/// the body and the `WRITE_OUT` lines.
+pub fn classify(exit: Option<i32>, stdout: &[u8], stderr: &[u8]) -> Result<String, FetchError> {
+    match exit {
+        Some(0) => {}
+        Some(28) => return Err(FetchError::Timeout),
+        Some(code) => {
+            let stderr = String::from_utf8_lossy(stderr);
+            let line = stderr.lines().map(str::trim).find(|line| !line.is_empty());
+            let line = line.map_or_else(|| format!("curl exit code {code}"), str::to_owned);
+            return Err(FetchError::Network(line));
+        }
+        None => return Err(FetchError::Network("curl stopped by a signal".to_owned())),
+    }
+    let stdout = std::str::from_utf8(stdout).map_err(|_| FetchError::BadReply)?;
+    let mut tail = stdout.rsplitn(3, '\n');
+    let (Some(remaining), Some(status), Some(body)) = (tail.next(), tail.next(), tail.next()) else {
+        return Err(FetchError::BadReply);
+    };
+    let status: u16 = status.trim().parse().map_err(|_| FetchError::BadReply)?;
+    match status {
+        200 => parse_latest(body).ok_or(FetchError::BadReply),
+        403 | 429 if remaining.trim() == "0" => Err(FetchError::RateLimit),
+        status => Err(FetchError::Status(status)),
+    }
+}
+
+/// Asks GitHub for the latest release.
+pub fn fetch_latest() -> Result<String, FetchError> {
+    // `-q` must be the first argument: then curl does not read `~/.curlrc`. No `-f`: with `-f`,
+    // curl hides the status of a refused request.
     let output = Command::new("/usr/bin/curl")
-        .args(["-q", "-fsS", "--max-time", "5"])
+        .args(["-q", "-sS", "--max-time", &FETCH_TIMEOUT_SECS.to_string()])
         .args(["-H", "Accept: application/vnd.github+json"])
         .args(["-H", "X-GitHub-Api-Version: 2026-03-10"])
         .args(["-H", concat!("User-Agent: annorex/", env!("CARGO_PKG_VERSION"))])
+        .args(["--write-out", WRITE_OUT])
         .arg(ENDPOINT)
         .stdin(Stdio::null())
-        .stderr(Stdio::null())
         .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    parse_latest(std::str::from_utf8(&output.stdout).ok()?)
+        .map_err(|error| FetchError::Start(error.to_string()))?;
+    classify(output.status.code(), &output.stdout, &output.stderr)
 }
 
 /// The latest version to compare. When a check is due, this calls `fetch` and writes the cache.
@@ -258,6 +322,57 @@ mod tests {
         assert!(!newer("0.1.0", "nightly"));
         assert!(!newer("0.1.0", "0.2"));
         assert!(!newer("nightly", "0.2.0"));
+    }
+
+    /// The output of curl: the body, then the lines that `--write-out` adds.
+    fn reply(body: &str, status: &str, remaining: &str) -> Vec<u8> {
+        format!("{body}\n{status}\n{remaining}").into_bytes()
+    }
+
+    #[test]
+    fn classify_reads_a_good_reply() {
+        let out = reply(r#"{"tag_name":"v0.9.0"}"#, "200", "59");
+        assert_eq!(classify(Some(0), &out, b""), Ok("0.9.0".to_owned()));
+    }
+
+    #[test]
+    fn classify_finds_the_rate_limit() {
+        let body = r#"{"message":"API rate limit exceeded"}"#;
+        assert_eq!(classify(Some(0), &reply(body, "403", "0"), b""), Err(FetchError::RateLimit));
+        assert_eq!(classify(Some(0), &reply(body, "429", "0"), b""), Err(FetchError::RateLimit));
+        assert_eq!(classify(Some(0), &reply(body, "403", "12"), b""), Err(FetchError::Status(403)));
+        assert_eq!(classify(Some(0), &reply("", "404", ""), b""), Err(FetchError::Status(404)));
+    }
+
+    #[test]
+    fn classify_finds_a_timeout_and_a_network_failure() {
+        assert_eq!(classify(Some(28), b"", b"curl: (28) Connection timed out"), Err(FetchError::Timeout));
+        let stderr = b"curl: (6) Could not resolve host: api.github.com\nmore\n";
+        assert_eq!(
+            classify(Some(6), b"", stderr),
+            Err(FetchError::Network("curl: (6) Could not resolve host: api.github.com".to_owned()))
+        );
+        assert_eq!(classify(Some(7), b"", b""), Err(FetchError::Network("curl exit code 7".to_owned())));
+        assert_eq!(classify(None, b"", b""), Err(FetchError::Network("curl stopped by a signal".to_owned())));
+    }
+
+    #[test]
+    fn classify_finds_a_reply_without_a_version() {
+        assert_eq!(classify(Some(0), &reply("{}", "200", "59"), b""), Err(FetchError::BadReply));
+        assert_eq!(classify(Some(0), b"", b""), Err(FetchError::BadReply));
+    }
+
+    #[test]
+    fn fetch_errors_name_the_cause() {
+        assert_eq!(FetchError::Timeout.to_string(), "no reply from GitHub in 5 seconds");
+        assert_eq!(
+            FetchError::RateLimit.to_string(),
+            "GitHub rate limit (60 requests each hour without sign-in); try again later"
+        );
+        assert_eq!(FetchError::Status(500).to_string(), "GitHub replied with HTTP 500");
+        assert_eq!(FetchError::Network("x".to_owned()).to_string(), "x");
+        assert_eq!(FetchError::BadReply.to_string(), "the reply of GitHub has no version");
+        assert_eq!(FetchError::Start("e".to_owned()).to_string(), "cannot run /usr/bin/curl: e");
     }
 
     #[test]

@@ -232,9 +232,12 @@ fn update(
     err: &mut impl Write,
 ) -> Result<i32, Failure> {
     let current = env!("CARGO_PKG_VERSION");
-    let Some(latest) = fetch_latest() else {
-        let _ = writeln!(err, "annorex: cannot check for a new release");
-        return Ok(EXIT_FAILURE);
+    let latest = match fetch_latest() {
+        Ok(latest) => latest,
+        Err(error) => {
+            let _ = writeln!(err, "annorex: cannot check for a new release: {error}");
+            return Ok(EXIT_FAILURE);
+        }
     };
     let exe = std::env::current_exe().unwrap_or_default();
     let channel = channel(&exe, receipt_prefix(env).as_deref());
