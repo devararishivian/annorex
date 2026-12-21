@@ -200,22 +200,15 @@ pub fn command_text(channel: Channel) -> &'static str {
     }
 }
 
-/// The notice in the viewer when `latest` is newer.
-pub fn notice(latest: &str, channel: Channel) -> String {
-    available(latest, hint(channel))
+/// The notice in the viewer when `latest` is newer. It names `annorex update` for each install
+/// channel, because that command also refreshes the Rex module.
+pub fn notice(latest: &str) -> String {
+    available(latest, "annorex update")
 }
 
 /// The line that names a newer version and the command to run.
 fn available(latest: &str, command: &str) -> String {
     format!("Annorex {latest} is available. Run: {command}")
-}
-
-/// The short hint for a notice in the viewer.
-pub fn hint(channel: Channel) -> &'static str {
-    match channel {
-        Channel::Homebrew => "brew upgrade annorex",
-        Channel::Installer | Channel::Cargo => "annorex update",
-    }
 }
 
 /// What `annorex update` does after it knows the latest version.
@@ -445,19 +438,8 @@ mod tests {
     }
 
     #[test]
-    fn hints_per_channel() {
-        assert_eq!(hint(Channel::Homebrew), "brew upgrade annorex");
-        assert_eq!(hint(Channel::Installer), "annorex update");
-        assert_eq!(hint(Channel::Cargo), "annorex update");
-    }
-
-    #[test]
-    fn the_notice_names_the_version_and_the_hint() {
-        assert_eq!(notice("9.9.9", Channel::Cargo), "Annorex 9.9.9 is available. Run: annorex update");
-        assert_eq!(
-            notice("9.9.9", Channel::Homebrew),
-            "Annorex 9.9.9 is available. Run: brew upgrade annorex"
-        );
+    fn the_notice_names_the_version_and_annorex_update() {
+        assert_eq!(notice("9.9.9"), "Annorex 9.9.9 is available. Run: annorex update");
     }
 
     #[test]

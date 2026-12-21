@@ -216,9 +216,6 @@ pub fn run_viewer(
 /// when a newer release exists. A failure sends nothing. `None` when there is no place for the cache.
 fn spawn_update_check(env: &impl Fn(&str) -> Option<OsString>) -> Option<Receiver<String>> {
     let path = update::cache_path(env)?;
-    // The thread cannot borrow `env`: keep the variables that the receipt of the installer needs.
-    let vars: Vec<(&str, Option<OsString>)> =
-        ["XDG_CONFIG_HOME", "HOME"].into_iter().map(|name| (name, env(name))).collect();
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
         let Ok(now) = SystemTime::now().duration_since(UNIX_EPOCH) else { return };
@@ -226,12 +223,7 @@ fn spawn_update_check(env: &impl Fn(&str) -> Option<OsString>) -> Option<Receive
         if !update::newer(env!("CARGO_PKG_VERSION"), &latest) {
             return;
         }
-        let prefix = update::receipt_prefix(|name| {
-            vars.iter().find(|(key, _)| *key == name).and_then(|(_, value)| value.clone())
-        });
-        let channel = std::env::current_exe()
-            .map_or(update::Channel::Cargo, |exe| update::channel(&exe, prefix.as_deref()));
-        let _ = sender.send(update::notice(&latest, channel));
+        let _ = sender.send(update::notice(&latest));
     });
     Some(receiver)
 }

@@ -171,8 +171,8 @@ box, Annorex first leaves out the date. It leaves out the legend row when the ro
 ## Update
 
 From version 0.2.0, Annorex checks GitHub for a newer release. When one exists, the viewer shows one banner line:
-`Annorex X is available. Run: HINT`. The hint is `brew upgrade annorex` for a Homebrew install. Otherwise it is
-`annorex update`.
+`Annorex X is available. Run: annorex update`. The line names `annorex update` for each install channel, because
+that command also refreshes the Rex module.
 
 The check runs at most once each 24 hours, in the background. A network failure shows nothing. The only request is
 `GET https://api.github.com/repos/devararishivian/annorex/releases/latest`. Annorex never replaces its own binary
