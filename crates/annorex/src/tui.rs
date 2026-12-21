@@ -322,11 +322,14 @@ struct Viewer<'a, R: Runner> {
     start: Start,
 }
 
-/// The session, the candidates, and the pick of a viewer, so a lookup that the viewer does not take can be undone.
+/// The session, the candidates, the pick, the agent state, and the work directory of a viewer, so a lookup that
+/// the viewer does not take can be undone. The drafts of the notes on the screen need the old values.
 struct Place {
     session: Option<SessionRef>,
     candidates: Vec<Candidate>,
     picked: bool,
+    state: AgentState,
+    work: Option<Source>,
 }
 
 /// The toast when the viewer keeps a session because the notes of its replies are not saved.
@@ -665,14 +668,26 @@ impl<R: Runner> Viewer<'_, R> {
         }
     }
 
-    /// The session, the candidates, and the pick of the viewer.
+    /// The place of the viewer: what a lookup can change.
     fn place(&self) -> Place {
-        Place { session: self.session.clone(), candidates: self.candidates.clone(), picked: self.picked }
+        Place {
+            session: self.session.clone(),
+            candidates: self.candidates.clone(),
+            picked: self.picked,
+            state: self.state.clone(),
+            work: self.work.clone(),
+        }
     }
 
     /// Undo a lookup that the viewer does not take.
     fn go_back(&mut self, place: Place) {
-        Place { session: self.session, candidates: self.candidates, picked: self.picked } = place;
+        Place {
+            session: self.session,
+            candidates: self.candidates,
+            picked: self.picked,
+            state: self.state,
+            work: self.work,
+        } = place;
     }
 
     /// Show the session that the user chose in the picker. The notes of another session leave the memory.
@@ -1307,6 +1322,27 @@ mod tests {
         assert_eq!(viewer.candidates.len(), 2);
         assert_eq!(viewer.draft_key("1").expect("key").session, "a");
         assert_eq!(note_of(&app).as_deref(), Some("note on a"));
+    }
+
+    #[test]
+    fn a_reload_that_the_viewer_does_not_take_keeps_the_agent_and_the_directory() {
+        let two = TwoSessions::new();
+        let rex = crate::rex::Rex::new(std::path::PathBuf::from("rex"), "session:s".to_owned(), NoRex);
+        let (mut viewer, mut app) = two.start(&rex);
+        let before = viewer.place();
+        // The lookup found another agent in another directory, as `locate` does, and then no transcript.
+        viewer.state.agent = Some(Agent::Codex);
+        viewer.work = Some(crate::replies::Source { cwd: std::path::PathBuf::from("/other"), ..source() });
+        viewer.session = Some(two.b.clone());
+        let missing = (crate::ui::ReplySource::Missing("no transcript".to_owned()), Vec::new());
+        viewer.finish_reload(&mut app, true, before, missing);
+        assert_eq!(viewer.state.agent, Some(Agent::Pi), "the notes on the screen keep their agent");
+        assert_eq!(
+            viewer.work.as_ref().map(|work| work.cwd.clone()),
+            Some(std::path::PathBuf::from("/work"))
+        );
+        let key = viewer.draft_key("1").expect("key");
+        assert_eq!((key.agent, key.session.as_str()), (Agent::Pi, "a"));
     }
 
     #[test]
