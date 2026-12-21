@@ -190,7 +190,14 @@ Run `annorex update` to upgrade. The command depends on the install channel:
 | Shell installer | Runs the latest installer of the release again       |
 | `cargo install` | Prints the `cargo install` command. You must run it. |
 
+With `--check`, the command does not upgrade. For a newer release, it prints `Run: annorex update`. For a
+`cargo install`, it prints the `cargo install` command.
+
 After a successful upgrade, `annorex update` runs `<binary> rex install` and prints `Running:` and the command.
+
+The upgrade command can succeed but install nothing new. For example, the Homebrew formula can name the old version
+for some minutes after a release. Then `annorex update` prints `The upgrade did not install Annorex X.` and exits
+with code 1. The banner stays. Try again later.
 
 Each version of Annorex has its own version of the Rex module `annorex.lua`. The way that you upgrade decides when
 the module changes:

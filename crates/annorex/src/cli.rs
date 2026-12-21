@@ -22,7 +22,8 @@ use crate::rex::{Rex, RexError, SystemRunner};
 use crate::safety::{Safety, check};
 use crate::tui::{Start, run_viewer};
 use crate::update::{
-    Cache, Plan, cache_path, channel, command_text, fetch_latest, plan, receipt_prefix, write_cache,
+    Cache, Plan, cache_path, channel, command_text, fetch_latest, not_upgraded, plan, receipt_prefix,
+    upgraded, write_cache,
 };
 
 /// Exit code: sent, pasted, or probe complete.
@@ -265,6 +266,15 @@ fn update(
                 .map_err(|e| Failure { code: EXIT_FAILURE, message: format!("cannot run {program}: {e}") })?;
             if !status.success() {
                 return Ok(status.code().unwrap_or(EXIT_FAILURE));
+            }
+            // A command that succeeds can still change nothing. Then keep the cache, so the
+            // banner still shows the newer release.
+            let version =
+                std::process::Command::new(&bin).arg("--version").stdin(std::process::Stdio::null()).output();
+            let version = version.ok().filter(|output| output.status.success()).map(|output| output.stdout);
+            if !upgraded(current, version.as_deref()) {
+                writeln!(out, "{}", not_upgraded(current, &latest)).map_err(|e| io_failure(&e))?;
+                return Ok(EXIT_FAILURE);
             }
             if let Some(path) = cache_path(env) {
                 let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());

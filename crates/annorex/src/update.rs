@@ -291,11 +291,30 @@ pub fn plan(current: &str, latest: &str, check_only: bool, channel: Channel) -> 
     if !newer(current, latest) {
         return Plan::Current;
     }
-    let notice = || Plan::Notice(available(latest, command_text(channel)));
     match upgrade_command(channel) {
         Some(command) if !check_only => Plan::Run(command),
-        _ => notice(),
+        // `annorex update` runs the upgrade and also refreshes the Rex module.
+        Some(_) => Plan::Notice(notice(latest)),
+        None => Plan::Notice(available(latest, command_text(channel))),
     }
+}
+
+/// False only when `version_output`, the output of `<bin> --version` after the upgrade, names
+/// `current`. An unknown output counts as upgraded, so it never blocks the steps after the upgrade.
+pub fn upgraded(current: &str, version_output: Option<&[u8]>) -> bool {
+    let reported = version_output
+        .and_then(|output| std::str::from_utf8(output).ok())
+        .and_then(|output| output.trim().strip_prefix("annorex "));
+    reported != Some(current)
+}
+
+/// The line when the upgrade command succeeded but did not install `latest`. For example, the
+/// Homebrew formula can name the old version for some minutes after a release.
+pub fn not_upgraded(current: &str, latest: &str) -> String {
+    format!(
+        "The upgrade did not install Annorex {latest}. Annorex {current} is still installed. The package is probably \
+         not ready yet. Try again later."
+    )
 }
 
 #[cfg(test)]
@@ -563,15 +582,37 @@ mod tests {
         assert_eq!(plan("0.2.0", "nightly", false, Channel::Homebrew), Plan::Current);
         assert_eq!(
             plan("0.1.0", "0.2.0", true, Channel::Homebrew),
-            Plan::Notice("Annorex 0.2.0 is available. Run: brew upgrade annorex".to_owned())
+            Plan::Notice("Annorex 0.2.0 is available. Run: annorex update".to_owned())
         );
         assert_eq!(
             plan("0.1.0", "0.2.0", false, Channel::Homebrew),
             Plan::Run(upgrade_command(Channel::Homebrew).expect("command"))
         );
+        assert_eq!(
+            plan("0.1.0", "0.2.0", true, Channel::Installer),
+            Plan::Notice("Annorex 0.2.0 is available. Run: annorex update".to_owned())
+        );
         let cargo = "Annorex 0.2.0 is available. Run: cargo install --git https://github.com/devararishivian/annorex --locked annorex";
         assert_eq!(plan("0.1.0", "0.2.0", false, Channel::Cargo), Plan::Notice(cargo.to_owned()));
         assert_eq!(plan("0.1.0", "0.2.0", true, Channel::Cargo), Plan::Notice(cargo.to_owned()));
+    }
+
+    #[test]
+    fn upgraded_reads_the_version_of_the_new_binary() {
+        assert!(!upgraded("0.9.0", Some(b"annorex 0.9.0\n")));
+        assert!(upgraded("0.9.0", Some(b"annorex 0.9.1\n")));
+        // An unknown version never blocks the steps after the upgrade.
+        assert!(upgraded("0.9.0", None));
+        assert!(upgraded("0.9.0", Some(b"something else")));
+    }
+
+    #[test]
+    fn the_line_for_an_upgrade_without_a_change_names_the_versions() {
+        assert_eq!(
+            not_upgraded("0.9.0", "0.9.1"),
+            "The upgrade did not install Annorex 0.9.1. Annorex 0.9.0 is still installed. The package is probably not \
+             ready yet. Try again later."
+        );
     }
 
     #[test]
