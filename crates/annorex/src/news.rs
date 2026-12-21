@@ -226,10 +226,21 @@ mod tests {
     }
 
     #[test]
-    fn without_a_pick_the_look_finds_the_newest_session_of_the_pane() {
-        let (_home, roots, source) = two_transcripts();
-        let look = reply_looker(source, roots, None)().expect("a look");
-        assert_eq!(look.session, "new");
+    fn without_a_pick_the_look_finds_the_newest_session_of_the_pane_again() {
+        let (home, roots, source) = two_transcripts();
+        let project =
+            home.path().join(".claude/projects").join(annorex_hosts::claude::project_slug(&source.cwd));
+        let mut look = reply_looker(source, roots, None);
+        assert_eq!(look().expect("a look").session, "new");
+        // `old` gets a new reply and is now the newest session. A later search finds it.
+        std::fs::File::options()
+            .write(true)
+            .open(project.join("old.jsonl"))
+            .expect("open")
+            .set_modified(SystemTime::now())
+            .expect("mtime");
+        let found = (0..RESOLVE_EVERY).filter_map(|_| look()).last().expect("a look on the other session");
+        assert_eq!(found.session, "old");
     }
 
     #[test]
