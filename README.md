@@ -9,7 +9,6 @@ Send every note back to the agent in one message.
 
 [![CI](https://github.com/devararishivian/annorex/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/devararishivian/annorex/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/devararishivian/annorex)](https://github.com/devararishivian/annorex/releases/latest)
-[![Release downloads](https://img.shields.io/github/downloads/devararishivian/annorex/total?label=release%20downloads)](#download-count)
 [![Built for Rex](https://img.shields.io/badge/built%20for-Rex-ff4f9a)](https://www.superlogical.com/rex)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -82,12 +81,6 @@ rex.bind("cmd+shift+f", "annorex_files")
 
 If `init.lua` already binds one of these keys, the command leaves that line out and tells you. To remove Annorex,
 delete these lines and run `rex config reload`. The guide gives more install options: [Install](docs/guide.md#install).
-
-### Download count
-
-The badge "release downloads" counts all files of all [GitHub releases](https://github.com/devararishivian/annorex/releases):
-the binary archives, the installer script, and the checksum files. Installs with Homebrew and upgrades are part of the
-count. Installs with `cargo install` are not. The count is not a number of users.
 
 ## Quick start
 
