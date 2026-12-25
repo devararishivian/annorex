@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{antigravity_conversations_in, unwrap_antigravity_prompt};
+use common::{antigravity_conversations_in, codex_sessions_in, unwrap_antigravity_prompt};
 
 #[test]
 fn unwraps_the_user_request() {
@@ -44,4 +44,19 @@ fn an_unreadable_app_data_gives_no_ids() {
     let data = tempfile::tempdir().expect("data");
     let ids = antigravity_conversations_in(data.path(), std::path::Path::new("/work/live/a"));
     assert_eq!(ids.len(), 0);
+}
+
+#[test]
+fn finds_only_codex_sessions_of_the_exact_folder() {
+    let data = tempfile::tempdir().expect("data");
+    let day = data.path().join("2026/12/25");
+    std::fs::create_dir_all(&day).expect("day");
+    for (id, cwd) in [("mine", "/work/live/a"), ("parent", "/work/live"), ("child", "/work/live/a/b")] {
+        let line =
+            format!("{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{id}\",\"cwd\":\"{cwd}\"}}}}\n");
+        std::fs::write(day.join(format!("rollout-{id}.jsonl")), line).expect("rollout");
+    }
+    std::fs::write(day.join("rollout-broken.jsonl"), "no json\n").expect("broken");
+    let ids = codex_sessions_in(data.path(), std::path::Path::new("/work/live/a"));
+    assert_eq!(ids, vec!["mine".to_owned()]);
 }

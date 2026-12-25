@@ -23,6 +23,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use annorex::agent::Agent;
+use annorex::replies::{Source, candidates, load_replies, process_table};
 use annorex::rex::{Rex, SystemRunner};
 use annorex_hosts::antigravity;
 use annorex_hosts::claude;
@@ -36,6 +37,11 @@ pub(crate) const CLAUDE_MODEL_VAR: &str = "ANNOREX_LIVE_CLAUDE_MODEL";
 pub(crate) const PI_MODEL_VAR: &str = "ANNOREX_LIVE_PI_MODEL";
 pub(crate) const OPENCODE_MODEL_VAR: &str = "ANNOREX_LIVE_OPENCODE_MODEL";
 pub(crate) const ANTIGRAVITY_MODEL_VAR: &str = "ANNOREX_LIVE_ANTIGRAVITY_MODEL";
+pub(crate) const CODEX_MODEL_VAR: &str = "ANNOREX_LIVE_CODEX_MODEL";
+/// The environment variables that give the effort of an agent. The model names of the other agents can hold the
+/// effort: `OpenCode` reads `PROVIDER/MODEL#VARIANT`, and Pi reads `PROVIDER/MODEL:LEVEL`.
+const CLAUDE_EFFORT_VAR: &str = "ANNOREX_LIVE_CLAUDE_EFFORT";
+const CODEX_EFFORT_VAR: &str = "ANNOREX_LIVE_CODEX_EFFORT";
 
 /// The model of an agent from the environment variable `var`. `None` when the variable is not set
 /// or empty: then the agent uses its own default model.
@@ -46,6 +52,25 @@ pub(crate) fn live_model(var: &str) -> Option<String> {
 /// The arguments that choose the model of an agent: `--model MODEL`, or nothing.
 fn model_args(var: &str) -> Vec<String> {
     live_model(var).map(|model| vec!["--model".to_owned(), model]).unwrap_or_default()
+}
+
+/// The command that starts Claude Code with the model and the effort from the environment.
+fn claude_command() -> Vec<String> {
+    let effort = live_model(CLAUDE_EFFORT_VAR).map(|effort| vec!["--effort".to_owned(), effort]);
+    [vec!["claude".to_owned()], model_args(CLAUDE_MODEL_VAR), effort.unwrap_or_default()].concat()
+}
+
+/// The command that starts Codex CLI. The trust of `cwd` holds for this run only, and Codex CLI writes no trust.
+fn codex_command(cwd: &Path) -> Vec<String> {
+    let folder = serde_json::Value::from(cwd.to_string_lossy());
+    let mut settings = vec![
+        format!("projects={{{folder}={{trust_level=\"trusted\"}}}}"),
+        // Else the start can stop at a question about a newer version.
+        "check_for_update_on_startup=false".to_owned(),
+    ];
+    settings.extend(live_model(CODEX_EFFORT_VAR).map(|effort| format!("model_reasoning_effort={effort}")));
+    let settings = settings.into_iter().flat_map(|setting| ["-c".to_owned(), setting]);
+    ["codex".to_owned()].into_iter().chain(model_args(CODEX_MODEL_VAR)).chain(settings).collect()
 }
 
 /// The text of `opencode.json` for a live test: the model from the environment, if set.
@@ -120,8 +145,18 @@ impl Drop for Cleanup {
                         }
                     }
                 }
-                // The live harness does not start Codex or OhMyPi: no session to remove.
-                Agent::Codex | Agent::OhMyPi => {}
+                Agent::Codex => {
+                    for id in codex_sessions_in(&self.roots.codex_sessions(), cwd) {
+                        let _ = Command::new("codex")
+                            .args(["delete", "--force", &id])
+                            .stdin(Stdio::null())
+                            .stdout(Stdio::null())
+                            .stderr(Stdio::null())
+                            .status();
+                    }
+                }
+                // The live harness does not start OhMyPi: no session to remove.
+                Agent::OhMyPi => {}
                 Agent::OpenCode => {
                     for id in opencode_sessions_in(&self.roots, cwd) {
                         let _ = Command::new("opencode")
@@ -153,6 +188,38 @@ pub(crate) fn opencode_sessions_in(roots: &Roots, cwd: &Path) -> Vec<String> {
             let Ok(mut statement) = connection.prepare(&sql) else { continue };
             if let Ok(rows) = statement.query_map([&dir], |row| row.get::<_, String>(0)) {
                 ids.extend(rows.filter_map(Result::ok));
+            }
+        }
+    }
+    ids
+}
+
+/// The ids of the Codex CLI sessions whose folder is exactly `cwd`, from the first line of each rollout of the last
+/// day. An exact match only: the cleanup must never delete a session of the user.
+pub(crate) fn codex_sessions_in(sessions: &Path, cwd: &Path) -> Vec<String> {
+    let mut ids = Vec::new();
+    let mut dirs = vec![sessions.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().filter_map(Result::ok) {
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_dir() {
+                dirs.push(entry.path());
+                continue;
+            }
+            let is_new = entry
+                .metadata()
+                .and_then(|data| data.modified())
+                .is_ok_and(|time| time.elapsed().is_ok_and(|age| age < Duration::from_hours(24)));
+            let is_rollout = entry.path().extension().is_some_and(|extension| extension == "jsonl");
+            if !kind.is_file() || !is_new || !is_rollout {
+                continue;
+            }
+            let mut line = String::new();
+            let read = std::fs::File::open(entry.path())
+                .and_then(|file| std::io::BufRead::read_line(&mut std::io::BufReader::new(file), &mut line));
+            let Ok(meta) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+            if read.is_ok() && meta["payload"]["cwd"].as_str().map(Path::new) == Some(cwd) {
+                ids.extend(meta["payload"]["id"].as_str().map(str::to_owned));
             }
         }
     }
@@ -268,7 +335,7 @@ pub(crate) fn wait_until<T>(timeout: Duration, mut probe: impl FnMut() -> Option
         if Instant::now() >= end {
             return None;
         }
-        std::thread::sleep(Duration::from_secs(1));
+        std::thread::sleep(Duration::from_millis(250));
     }
 }
 
@@ -279,6 +346,43 @@ pub(crate) fn wait_for_state(
     timeout: Duration,
 ) -> Option<String> {
     wait_until(timeout, || state(rex, block).filter(|s| wanted.contains(&s.as_str())))
+}
+
+/// Wait until a new agent is ready for the first prompt: it is idle, and its screen stays the same for one second.
+/// `OpenCode` reports idle while it still starts. Then it takes a paste but drops the Enter key [live, 2026-12-25].
+/// A screen that never rests is ready after 15 seconds. False when the agent does not become idle.
+pub(crate) fn wait_ready(rex: &Rex<SystemRunner>, block: &str) -> bool {
+    if wait_for_state(rex, block, &["idle", "done"], Duration::from_secs(60)).is_none() {
+        return false;
+    }
+    let mut last = (String::new(), Instant::now());
+    let _ = wait_until(Duration::from_secs(15), || {
+        let screen = capture(rex.session(), block);
+        if screen != last.0 {
+            last = (screen, Instant::now());
+        }
+        (last.1.elapsed() >= Duration::from_secs(1)).then_some(())
+    });
+    true
+}
+
+/// The newest reply in the transcript of the agent, found the same way as the viewer finds it.
+pub(crate) fn newest_reply(rex: &Rex<SystemRunner>, roots: &Roots, live: &LiveAgent) -> Option<String> {
+    let process = rex.process(&live.block).ok()?;
+    let source = Source::from_process(live.agent, &process)?;
+    let table = process_table().ok()?;
+    let found = candidates(&source, roots, &table).ok()?;
+    let replies = load_replies(&found.first()?.session).ok()?;
+    replies.into_iter().next().map(|reply| reply.text)
+}
+
+/// Wait until the newest reply contains `wanted` and the agent is idle. The state alone is not enough: directly after
+/// a prompt, it can still be the idle state from before the prompt.
+pub(crate) fn wait_for_reply(rex: &Rex<SystemRunner>, roots: &Roots, live: &LiveAgent, wanted: &str) -> bool {
+    let replied = wait_until(ARRIVAL_TIMEOUT, || {
+        newest_reply(rex, roots, live).filter(|text| text.contains(wanted)).map(drop)
+    });
+    replied.is_some() && wait_for_state(rex, &live.block, &["idle", "done"], ARRIVAL_TIMEOUT).is_some()
 }
 
 /// Makes a folder for an agent under `LIVE_ROOT`. The root is made when it is missing.
@@ -318,7 +422,7 @@ pub(crate) fn trust_live_root(rex: &Rex<SystemRunner>, session: &str, anchor_blo
     ]
     .map(String::from)
     .to_vec();
-    args.extend(model_args(CLAUDE_MODEL_VAR));
+    args.extend(claude_command().into_iter().skip(1));
     let split = rex_json(&args.iter().map(String::as_str).collect::<Vec<_>>());
     let block = split["block_ids"][0].as_str().expect("block id").to_owned();
     let shown = wait_until(Duration::from_secs(30), || {
@@ -349,15 +453,43 @@ pub(crate) fn trust_live_root(rex: &Rex<SystemRunner>, session: &str, anchor_blo
     );
 }
 
-pub(crate) fn start_agents(start: Instant, cleanup: &mut Cleanup) -> (String, Vec<LiveAgent>) {
-    let mut dirs = Vec::new();
+/// The agents of the live tests. Antigravity CLI and Codex CLI need their model variable.
+pub(crate) fn live_agents() -> Vec<Agent> {
     let mut kinds = vec![Agent::ClaudeCode, Agent::Pi, Agent::OpenCode];
-    if live_model(ANTIGRAVITY_MODEL_VAR).is_some() {
-        kinds.push(Agent::Antigravity);
-    } else {
-        log(start, &format!("{ANTIGRAVITY_MODEL_VAR} is not set: the agy cases are skipped"));
+    for (agent, var) in [(Agent::Antigravity, ANTIGRAVITY_MODEL_VAR), (Agent::Codex, CODEX_MODEL_VAR)] {
+        if live_model(var).is_some() {
+            kinds.push(agent);
+        } else {
+            eprintln!("{var} is not set: the cases of {} are skipped", agent.host().display_name());
+        }
     }
-    for agent in kinds {
+    kinds
+}
+
+/// Run `test` for each live agent at the same time. Each run makes its own Rex session, folders, and cleanup, so
+/// no agent waits for another one. `test` gives its failures. A panic of one run is a failure of that agent only.
+pub(crate) fn for_each_agent(title: &str, test: impl Fn(&[Agent]) -> Vec<String> + Sync) {
+    let test = &test;
+    let failures: Vec<String> = std::thread::scope(|scope| {
+        let runs: Vec<_> =
+            live_agents().into_iter().map(|agent| (agent, scope.spawn(move || test(&[agent])))).collect();
+        runs.into_iter()
+            .flat_map(|(agent, run)| {
+                run.join().unwrap_or_else(|_| vec![format!("{}: the test panicked", agent.status_app())])
+            })
+            .collect()
+    });
+    assert!(failures.is_empty(), "{title} failures:\n{}", failures.join("\n"));
+}
+
+/// Start `kinds` in the panes of one new Rex session.
+pub(crate) fn start_agents(
+    start: Instant,
+    cleanup: &mut Cleanup,
+    kinds: &[Agent],
+) -> (String, Vec<LiveAgent>) {
+    let mut dirs = Vec::new();
+    for &agent in kinds {
         let dir = live_tempdir("annorex-live-");
         let cwd = dir.path().canonicalize().expect("canonical dir");
         cleanup.agents.push((agent, cwd.clone()));
@@ -366,9 +498,9 @@ pub(crate) fn start_agents(start: Instant, cleanup: &mut Cleanup) -> (String, Ve
     }
     let command = |agent: Agent, cwd: &Path| -> Vec<String> {
         match agent {
-            Agent::ClaudeCode => [vec!["claude".into()], model_args(CLAUDE_MODEL_VAR)].concat(),
+            Agent::ClaudeCode => claude_command(),
             Agent::Pi => [vec!["pi".into()], model_args(PI_MODEL_VAR)].concat(),
-            Agent::Codex => vec!["codex".into()],
+            Agent::Codex => codex_command(cwd),
             Agent::Antigravity => {
                 let settings = serde_json::json!({ "trustedWorkspaces": [cwd.to_string_lossy()] });
                 [
@@ -394,7 +526,9 @@ pub(crate) fn start_agents(start: Instant, cleanup: &mut Cleanup) -> (String, Ve
     cleanup.session = Some(session.clone());
     let anchor = created["initial_windows"][0]["block_ids"][0].as_str().expect("block id").to_owned();
     let rex = Rex::discover_with(|key| std::env::var_os(key), Some(session.clone())).expect("rex");
-    trust_live_root(&rex, &session, &anchor);
+    if kinds.contains(&Agent::ClaudeCode) {
+        trust_live_root(&rex, &session, &anchor);
+    }
     let mut agents = vec![LiveAgent { agent: first_agent, block: anchor.clone(), cwd: first_cwd }];
     for (agent, cwd) in dirs.into_iter().skip(1) {
         let cwd_text = cwd.to_string_lossy().into_owned();
@@ -476,7 +610,8 @@ pub(crate) fn human_messages(rex: &Rex<SystemRunner>, roots: &Roots, live: &Live
             .opencode_databases()
             .iter()
             .find_map(|db| {
-                let found = opencode::find_session(db, &live.cwd).ok()?;
+                // Only the exact folder: `find_session` can also give a session of a parent folder.
+                let found = opencode::sessions_for_cwd(db, &live.cwd, 1).ok()?.into_iter().next()?;
                 opencode::messages_for_session(db, &found.id, found.schema, 1000).ok()
             })
             .unwrap_or_default(),
@@ -522,10 +657,27 @@ pub(crate) fn has_block(rex: &Rex<SystemRunner>, block: &str) -> bool {
     rex.view().is_ok_and(|view| view.blocks().any(|info| info.block_id == block))
 }
 
-/// Write keys to the viewer and wait for it to read them.
+/// The longest wait of [`keys`]. A key that changes nothing on the screen waits this long.
+const KEYS_WAIT: Duration = Duration::from_millis(500);
+
+/// Write keys to the viewer and wait for it to read them: until the screen changed and then stays the same for two
+/// looks, or for `KEYS_WAIT`. A lone Escape always waits the full time, because a key that comes directly after it
+/// reads as alt and that key.
 pub(crate) fn keys(rex: &Rex<SystemRunner>, block: &str, text: &str) {
+    let before = capture(rex.session(), block);
+    let end = Instant::now() + KEYS_WAIT;
     rex.write(block, text).expect("write keys");
-    std::thread::sleep(Duration::from_millis(500));
+    if text != "\x1b" {
+        let mut last = before.clone();
+        while Instant::now() < end {
+            let now = capture(rex.session(), block);
+            if now != before && now == last {
+                return;
+            }
+            last = now;
+        }
+    }
+    std::thread::sleep(end.saturating_duration_since(Instant::now()));
 }
 
 /// Press `S`, wait for the send question, and answer `y`. The question shows as a box (`Send notes`)

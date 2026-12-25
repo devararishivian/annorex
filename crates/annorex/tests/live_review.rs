@@ -27,9 +27,9 @@ use annorex::open::open_files;
 use annorex::rex::{Rex, SystemRunner};
 use annorex_hosts::roots::Roots;
 use common::{
-    ARRIVAL_TIMEOUT, Cleanup, accept_claude_trust, capture, deliver, drafts, has_block, human_messages, keys,
-    live_enabled, log, send_with_answer, start_agents, unwrap_paste, wait_for_state, wait_until,
-    write_wrapper,
+    ARRIVAL_TIMEOUT, Cleanup, accept_claude_trust, capture, deliver, drafts, for_each_agent, has_block,
+    human_messages, keys, live_enabled, log, send_with_answer, start_agents, unwrap_paste, wait_for_reply,
+    wait_ready, wait_until, write_wrapper,
 };
 
 const NOTE_REPLY: &str = "ANNOREX-M6-NOTE-REPLY";
@@ -44,10 +44,15 @@ fn one_message_holds_a_reply_note_and_a_file_note() {
     if !live_enabled() {
         return;
     }
+    for_each_agent("live review", run);
+}
+
+/// The test for `kinds` in one Rex session. Gives the failures.
+fn run(kinds: &[Agent]) -> Vec<String> {
     let start = Instant::now();
     let roots = Roots::from_env();
     let mut cleanup = Cleanup { session: None, agents: Vec::new(), roots: roots.clone(), dirs: Vec::new() };
-    let (session, agents) = start_agents(start, &mut cleanup);
+    let (session, agents) = start_agents(start, &mut cleanup, kinds);
     let scratch = tempfile::Builder::new().prefix("annorex-live-m6-").tempdir().expect("scratch dir");
     let state_dir = scratch.path().join("state");
     let config_dir = scratch.path().join("xdg-config");
@@ -71,7 +76,7 @@ fn one_message_holds_a_reply_note_and_a_file_note() {
     for live in &agents {
         let name = live.agent.status_app();
         std::fs::write(live.cwd.join("m6.md"), FILE).expect("m6.md");
-        if wait_for_state(&rex, &live.block, &["idle", "done"], Duration::from_secs(60)).is_none() {
+        if !wait_ready(&rex, &live.block) {
             fail(format!("{name} setup: the agent did not become idle"));
             continue;
         }
@@ -80,7 +85,7 @@ fn one_message_holds_a_reply_note_and_a_file_note() {
     }
     for live in &agents {
         let name = live.agent.status_app();
-        if wait_for_state(&rex, &live.block, &["idle", "done"], ARRIVAL_TIMEOUT).is_none() {
+        if !wait_for_reply(&rex, &roots, live, MARKER) {
             fail(format!("{name} reply: the agent did not finish"));
             continue;
         }
@@ -166,7 +171,7 @@ fn one_message_holds_a_reply_note_and_a_file_note() {
     }
     drop(cleanup);
     log(start, "cleanup done");
-    assert!(failures.is_empty(), "live review failures:\n{}", failures.join("\n"));
+    failures
 }
 
 /// Close a viewer that a failed step left open, so the next agent starts clean.

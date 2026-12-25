@@ -27,8 +27,8 @@ use annorex::open::open_files;
 use annorex::rex::Rex;
 use annorex_hosts::roots::Roots;
 use common::{
-    ARRIVAL_TIMEOUT, Cleanup, accept_claude_trust, capture, deliver, keys, live_enabled, log, start_agents,
-    wait_for_state, wait_until, write_wrapper,
+    ARRIVAL_TIMEOUT, Cleanup, accept_claude_trust, capture, deliver, for_each_agent, keys, live_enabled, log,
+    start_agents, wait_ready, wait_until, write_wrapper,
 };
 
 const PROMPT: &str = "Reply with exactly this one word and nothing else: ANNOREX-NEWS";
@@ -39,10 +39,15 @@ fn the_banner_shows_when_the_agent_answers() {
     if !live_enabled() {
         return;
     }
+    for_each_agent("live news", run);
+}
+
+/// The test for `kinds` in one Rex session. Gives the failures.
+fn run(kinds: &[Agent]) -> Vec<String> {
     let start = Instant::now();
     let roots = Roots::from_env();
     let mut cleanup = Cleanup { session: None, agents: Vec::new(), roots: roots.clone(), dirs: Vec::new() };
-    let (session, agents) = start_agents(start, &mut cleanup);
+    let (session, agents) = start_agents(start, &mut cleanup, kinds);
     let scratch = tempfile::Builder::new().prefix("annorex-live-news-").tempdir().expect("scratch dir");
     let state_dir = scratch.path().join("state");
     let config_dir = scratch.path().join("xdg-config");
@@ -61,7 +66,7 @@ fn the_banner_shows_when_the_agent_answers() {
     for live in &agents {
         let name = live.agent.status_app();
         std::fs::write(live.cwd.join("n.md"), "a file\n").expect("n.md");
-        if wait_for_state(&rex, &live.block, &["idle", "done"], Duration::from_secs(60)).is_none() {
+        if !wait_ready(&rex, &live.block) {
             failures.push(format!("{name} setup: the agent did not become idle"));
             continue;
         }
@@ -101,5 +106,5 @@ fn the_banner_shows_when_the_agent_answers() {
         keys(&rex, &viewer, "q");
     }
     drop(cleanup);
-    assert!(failures.is_empty(), "live news failures:\n{}", failures.join("\n"));
+    failures
 }

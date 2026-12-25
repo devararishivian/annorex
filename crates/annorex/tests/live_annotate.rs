@@ -1,6 +1,5 @@
-//! Live test of annotating and sending on Claude Code, Pi, `OpenCode`, and Antigravity CLI in a separate Rex session.
-//! The live harness does not start Codex. It starts Antigravity CLI only when
-//! `ANNOREX_LIVE_ANTIGRAVITY_MODEL` is set.
+//! Live test of annotating and sending on each agent in a separate Rex session.
+//! Antigravity CLI and Codex CLI take part when their model variable is set (see `common/mod.rs`).
 //!
 //! This test uses real agents and real model calls. It runs only with `ANNOREX_LIVE=1`:
 //!
@@ -32,15 +31,15 @@ use std::time::{Duration, Instant};
 use annorex::agent::Agent;
 use annorex::config::Config;
 use annorex::open::open_last;
-use annorex::replies::{Reply, Source, candidates, load_replies, process_table};
+use annorex::replies::Reply;
 use annorex::rex::{Rex, SystemRunner};
 use annorex::safety::Safety;
 use annorex::ui::{AgentState, App, Screen};
 use annorex_hosts::roots::Roots;
 use common::{
-    ARRIVAL_TIMEOUT, Cleanup, LiveAgent, accept_claude_trust, capture, deliver, drafts, has_block,
-    human_messages, keys, live_enabled, log, send_with_answer, start_agents, unwrap_paste, wait_for_state,
-    wait_until, write_wrapper,
+    ARRIVAL_TIMEOUT, Cleanup, accept_claude_trust, capture, deliver, drafts, for_each_agent, has_block,
+    human_messages, keys, live_enabled, log, newest_reply, send_with_answer, start_agents, unwrap_paste,
+    wait_for_state, wait_ready, wait_until, write_wrapper,
 };
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -87,16 +86,6 @@ fn toast_message(screen: &str) -> String {
         return words.join(" ");
     }
     "no toast".to_owned()
-}
-
-/// The newest reply in the transcript of the agent, found the same way as the viewer finds it.
-fn newest_reply(rex: &Rex<SystemRunner>, roots: &Roots, live: &LiveAgent) -> Option<String> {
-    let process = rex.process(&live.block).ok()?;
-    let source = Source::from_process(live.agent, &process)?;
-    let table = process_table().ok()?;
-    let found = candidates(&source, roots, &table).ok()?;
-    let replies = load_replies(&found.first()?.session).ok()?;
-    replies.into_iter().next().map(|reply| reply.text)
 }
 
 /// The export that the viewer must produce for `reply` after the keys `j v l l l c <note> enter`.
@@ -173,11 +162,17 @@ fn annotate_and_send_for_each_agent() {
     if !live_enabled() {
         return;
     }
+    for_each_agent("live annotate", run);
+}
+
+/// The test for `kinds` in one Rex session. Gives the failures.
+fn run(kinds: &[Agent]) -> Vec<String> {
     let start = Instant::now();
-    let _clipboard = ClipboardGuard(pbpaste());
+    // Only the Claude Code part uses the clipboard.
+    let _clipboard = kinds.contains(&Agent::ClaudeCode).then(|| ClipboardGuard(pbpaste()));
     let roots = Roots::from_env();
     let mut cleanup = Cleanup { session: None, agents: Vec::new(), roots: roots.clone(), dirs: Vec::new() };
-    let (session, agents) = start_agents(start, &mut cleanup);
+    let (session, agents) = start_agents(start, &mut cleanup, kinds);
     let scratch = tempfile::Builder::new().prefix("annorex-live-m2-").tempdir().expect("scratch dir");
     let state_dir = scratch.path().join("state");
     let config_dir = scratch.path().join("xdg-config");
@@ -206,7 +201,7 @@ fn annotate_and_send_for_each_agent() {
     }
     for live in &agents {
         let name = live.agent.status_app();
-        if wait_for_state(&rex, &live.block, &["idle", "done"], Duration::from_secs(60)).is_none() {
+        if !wait_ready(&rex, &live.block) {
             fail(format!("{name} setup: the agent did not become idle"));
             continue;
         }
@@ -448,5 +443,5 @@ fn annotate_and_send_for_each_agent() {
 
     drop(cleanup);
     log(start, "cleanup done");
-    assert!(failures.is_empty(), "live annotate failures:\n{}", failures.join("\n"));
+    failures
 }

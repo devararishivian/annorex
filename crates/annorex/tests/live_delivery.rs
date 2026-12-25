@@ -1,6 +1,5 @@
-//! Live delivery into Claude Code, Pi, `OpenCode`, and Antigravity CLI in a separate Rex session.
-//! The live harness does not start Codex. It starts Antigravity CLI only when
-//! `ANNOREX_LIVE_ANTIGRAVITY_MODEL` is set.
+//! Live delivery into each agent in a separate Rex session.
+//! Antigravity CLI and Codex CLI take part when their model variable is set (see `common/mod.rs`).
 //!
 //! This test uses real agents and real model calls. It runs only with `ANNOREX_LIVE=1`:
 //!
@@ -30,8 +29,9 @@ use annorex::payload::sanitize;
 use annorex::rex::{Rex, SystemRunner};
 use annorex_hosts::roots::Roots;
 use common::{
-    ARRIVAL_TIMEOUT, Cleanup, LiveAgent, accept_claude_trust, deliver, human_messages, live_enabled, log,
-    start_agents, state, unwrap_paste, wait_for_state, wait_until,
+    ARRIVAL_TIMEOUT, Cleanup, LiveAgent, accept_claude_trust, deliver, for_each_agent, human_messages,
+    live_enabled, log, start_agents, state, unwrap_paste, wait_for_reply, wait_for_state, wait_ready,
+    wait_until,
 };
 
 fn arrived(rex: &Rex<SystemRunner>, roots: &Roots, live: &LiveAgent, expected: &str) -> usize {
@@ -60,10 +60,15 @@ fn delivery_reaches_each_agent_intact() {
     if !live_enabled() {
         return;
     }
+    for_each_agent("live delivery", run);
+}
+
+/// The test for `kinds` in one Rex session. Gives the failures.
+fn run(kinds: &[Agent]) -> Vec<String> {
     let start = Instant::now();
     let roots = Roots::from_env();
     let mut cleanup = Cleanup { session: None, agents: Vec::new(), roots: roots.clone(), dirs: Vec::new() };
-    let (session, agents) = start_agents(start, &mut cleanup);
+    let (session, agents) = start_agents(start, &mut cleanup, kinds);
     let rex = Rex::discover_with(|key| std::env::var_os(key), Some(session.clone())).expect("rex");
     let payload =
         std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/payload-markdown.md"))
@@ -85,7 +90,7 @@ fn delivery_reaches_each_agent_intact() {
         };
 
         // Case 1: idle.
-        if wait_for_state(&rex, &live.block, &["idle", "done"], Duration::from_secs(60)).is_none() {
+        if !wait_ready(&rex, &live.block) {
             fail(format!("{name} idle: the agent did not become idle"));
             continue;
         }
@@ -102,7 +107,7 @@ fn delivery_reaches_each_agent_intact() {
         }
 
         // Case 2: busy.
-        if wait_for_state(&rex, &live.block, &["idle", "done"], ARRIVAL_TIMEOUT).is_none() {
+        if !wait_for_reply(&rex, &roots, live, "") {
             fail(format!("{name} busy: the agent did not finish the first reply"));
             continue;
         }
@@ -162,5 +167,5 @@ fn delivery_reaches_each_agent_intact() {
 
     drop(cleanup);
     log(start, "cleanup done");
-    assert!(failures.is_empty(), "live delivery failures:\n{}", failures.join("\n"));
+    failures
 }
