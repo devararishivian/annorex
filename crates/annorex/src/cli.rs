@@ -17,6 +17,7 @@ use crate::install::{
     run_rex_config_check, stable_bin,
 };
 use crate::open::{Existing, OpenError, Opened, View, open_view};
+use crate::parallel;
 use crate::payload::sanitize;
 use crate::rex::{Rex, RexError, SystemRunner};
 use crate::safety::{Safety, check};
@@ -350,9 +351,11 @@ fn probe(
     out: &mut impl Write,
 ) -> Result<i32, Failure> {
     let rex = Rex::discover_with(env, session)?;
-    let process = rex.process(target)?;
-    let status = rex.program_status(target)?;
-    let modes = rex.modes(target)?;
+    let (process, (status, modes)) = parallel::both(
+        || rex.process(target),
+        || parallel::both(|| rex.program_status(target), || rex.modes(target)),
+    );
+    let (process, status, modes) = (process?, status?, modes?);
     let agent = detect(&process, &status);
     let safety = check(&status);
     let paste = modes.bracketed_paste();

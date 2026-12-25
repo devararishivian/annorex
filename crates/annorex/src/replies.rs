@@ -9,6 +9,7 @@ use annorex_hosts::roots::Roots;
 use annorex_hosts::{HostError, Message, Role, antigravity, claude, codex, omp, opencode, pi};
 
 use crate::agent::Agent;
+use crate::parallel;
 use crate::rex::{ProcessInfo, Rex, RexError, Runner, lsof_path};
 
 /// The reply list shows a maximum of this many replies (spec §6.3).
@@ -172,16 +173,48 @@ pub fn candidates(
     roots: &Roots,
     process_table: &[(u32, u32)],
 ) -> Result<Vec<Candidate>, LoadError> {
-    Ok(sessions(source, roots, process_table)?
+    let sessions = sessions(source, roots, process_table)?;
+    Ok(parallel::map(&sessions, |(session, updated)| {
+        let last_line = load_replies(session)
+            .ok()
+            .and_then(|replies| replies.first().map(|reply| reply.first_line().to_owned()))
+            .unwrap_or_default();
+        Candidate { session: session.clone(), updated: *updated, last_line }
+    }))
+}
+
+/// The two newest sessions of [`sessions`]. They are enough to know if more than one session is recent.
+pub fn newest_sessions(
+    source: &Source,
+    roots: &Roots,
+    process_table: &[(u32, u32)],
+) -> Result<Vec<(SessionRef, SystemTime)>, LoadError> {
+    sessions_up_to(source, roots, process_table, 2)
+}
+
+/// The sessions to show, and true when the user must choose one of them. `newest` comes from
+/// [`newest_sessions`]. Without a choice, the first candidate is the session, and no reply was read, so
+/// `last_line` is empty. With a choice, the result is the full list of [`candidates`].
+pub fn choose(
+    source: &Source,
+    roots: &Roots,
+    process_table: &[(u32, u32)],
+    newest: Vec<(SessionRef, SystemTime)>,
+    matching_panes: usize,
+    now: SystemTime,
+) -> Result<(Vec<Candidate>, bool), LoadError> {
+    let newest: Vec<Candidate> = newest
         .into_iter()
-        .map(|(session, updated)| {
-            let last_line = load_replies(&session)
-                .ok()
-                .and_then(|replies| replies.first().map(|reply| reply.first_line().to_owned()))
-                .unwrap_or_default();
-            Candidate { session, updated, last_line }
-        })
-        .collect())
+        .map(|(session, updated)| Candidate { session, updated, last_line: String::new() })
+        .collect();
+    // A time after `now` does not count as recent, so then older sessions can decide.
+    let is_clear = newest.iter().all(|candidate| candidate.updated <= now);
+    if is_clear && !needs_picker(source.agent, matching_panes, &newest, now) {
+        return Ok((newest, false));
+    }
+    let all = candidates(source, roots, process_table)?;
+    let must_choose = needs_picker(source.agent, matching_panes, &all, now);
+    Ok((all, must_choose))
 }
 
 /// The sessions of [`candidates`] with their times, without the read of any reply. Claude Code
@@ -288,21 +321,25 @@ pub fn needs_picker(agent: Agent, matching_panes: usize, candidates: &[Candidate
 
 /// The number of terminal panes, in all sessions, that run `agent` in `cwd`. A pane that fails
 /// the `process` call does not count.
-pub fn matching_panes<R: Runner>(rex: &Rex<R>, agent: Agent, cwd: &Path) -> Result<usize, RexError> {
-    let mut count = 0;
-    for session in rex.sessions()? {
-        let rex = rex.with_session(&session);
-        let Ok(view) = rex.view() else { continue };
-        for block in view.blocks().filter(|block| block.creator_name.as_deref() == Some(TERMINAL_CREATOR)) {
-            let Ok(process) = rex.process(&block.block_id) else { continue };
-            let Some(foreground) = process.foreground else { continue };
-            let same_agent = foreground.argv0.as_deref().and_then(Agent::from_argv0) == Some(agent);
-            if same_agent && foreground.cwd.as_deref().is_some_and(|dir| same_dir(dir, cwd)) {
-                count += 1;
-            }
-        }
-    }
-    Ok(count)
+pub fn matching_panes<R: Runner + Sync>(rex: &Rex<R>, agent: Agent, cwd: &Path) -> Result<usize, RexError> {
+    let sessions = rex.sessions()?;
+    let terminals: Vec<(&str, String)> = parallel::map(&sessions, |session| {
+        let Ok(view) = rex.with_session(session).view() else { return Vec::new() };
+        view.blocks()
+            .filter(|block| block.creator_name.as_deref() == Some(TERMINAL_CREATOR))
+            .map(|block| (session.as_str(), block.block_id.clone()))
+            .collect()
+    })
+    .into_iter()
+    .flatten()
+    .collect();
+    let matches = parallel::map(&terminals, |(session, block)| {
+        let Ok(process) = rex.with_session(session).process(block) else { return false };
+        let Some(foreground) = process.foreground else { return false };
+        foreground.argv0.as_deref().and_then(Agent::from_argv0) == Some(agent)
+            && foreground.cwd.as_deref().is_some_and(|dir| same_dir(dir, cwd))
+    });
+    Ok(matches.into_iter().filter(|matches| *matches).count())
 }
 
 fn same_dir(a: &Path, b: &Path) -> bool {
@@ -343,11 +380,11 @@ pub fn load_replies(session: &SessionRef) -> Result<Vec<Reply>, LoadError> {
 #[cfg(test)]
 #[allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic, reason = "tests assert by panicking")]
 mod tests {
-    use std::cell::RefCell;
     use std::ffi::OsString;
     use std::fmt::Write as _;
     use std::os::unix::process::ExitStatusExt;
     use std::process::{ExitStatus, Output};
+    use std::sync::Mutex;
 
     use super::*;
 
@@ -526,6 +563,61 @@ mod tests {
         assert_eq!(newest[0].0.id(), all[0].0.id());
     }
 
+    /// A home with one Pi session of `/work` for each age in seconds. A negative age is in the future.
+    /// Session `sN` has the reply `reply N`; an age with `false` gives a session without a reply.
+    fn pi_home(now: SystemTime, sessions: &[(i64, bool)]) -> (tempfile::TempDir, Roots, Source) {
+        let home = tempfile::tempdir().expect("home");
+        let dir = home.path().join(".pi/agent/sessions/--work--");
+        std::fs::create_dir_all(&dir).expect("dir");
+        for (n, (age, has_reply)) in sessions.iter().enumerate() {
+            let mut text =
+                String::from("{\"type\":\"session\",\"version\":3,\"id\":\"s\",\"cwd\":\"/work\"}\n");
+            let role = if *has_reply { "assistant" } else { "user" };
+            writeln!(
+                text,
+                r#"{{"type":"message","id":"m1","parentId":null,"message":{{"role":"{role}","content":[{{"type":"text","text":"reply {n}"}}]}}}}"#
+            )
+            .expect("write");
+            let path = dir.join(format!("s{n}.jsonl"));
+            std::fs::write(&path, text).expect("session");
+            let offset = Duration::from_secs(age.unsigned_abs());
+            let time = if *age < 0 { now + offset } else { now - offset };
+            let file = std::fs::File::options().write(true).open(&path).expect("open");
+            file.set_modified(time).expect("time");
+        }
+        let roots = Roots::from_lookup(home.path().to_path_buf(), |_| None);
+        (home, roots, Source { agent: Agent::Pi, cwd: PathBuf::from("/work"), pid: 1 })
+    }
+
+    #[test]
+    fn the_choice_is_the_same_as_with_the_read_of_all_sessions() {
+        let now = SystemTime::now();
+        let cases: [(&[(i64, bool)], usize); 9] = [
+            (&[(60, true)], 1),
+            (&[(60, true)], 2),
+            (&[(60, true), (120, true)], 1),
+            (&[(60, true), (120, true), (180, true), (9000, true)], 1),
+            (&[(60, true), (3600, true)], 1),
+            (&[(3600, true), (7200, true)], 1),
+            (&[(60, true), (30, false), (3600, true)], 1),
+            (&[(-60, true), (60, true), (120, true)], 1),
+            (&[(-60, true), (60, true)], 1),
+        ];
+        for (sessions, panes) in cases {
+            let (_home, roots, source) = pi_home(now, sessions);
+            let all = candidates(&source, &roots, &[]).expect("candidates");
+            let must_choose = needs_picker(source.agent, panes, &all, now);
+            let newest = newest_sessions(&source, &roots, &[]).expect("newest");
+            let chosen = choose(&source, &roots, &[], newest, panes, now).expect("choice");
+            assert_eq!(chosen.1, must_choose, "{sessions:?}, {panes} panes");
+            assert_eq!(chosen.0[0].session, all[0].session, "{sessions:?}, {panes} panes");
+            if must_choose {
+                assert_eq!(chosen.0, all, "{sessions:?}, {panes} panes: the picker shows all sessions");
+                assert!(chosen.0.iter().all(|candidate| candidate.last_line.starts_with("reply ")));
+            }
+        }
+    }
+
     #[test]
     fn one_recent_and_one_old_session_need_no_picker() {
         let now = SystemTime::now();
@@ -591,7 +683,7 @@ mod tests {
 
     /// Answers `rex` calls by the method name in argv.
     struct RexScript {
-        calls: RefCell<Vec<String>>,
+        calls: Mutex<Vec<String>>,
         /// The `argv0` of the second Pi pane.
         pi2_argv0: &'static str,
     }
@@ -599,7 +691,7 @@ mod tests {
     impl Runner for RexScript {
         fn run(&self, argv: &[OsString], _stdin: Option<&[u8]>) -> std::io::Result<Output> {
             let words: Vec<String> = argv.iter().map(|a| a.to_string_lossy().into_owned()).collect();
-            self.calls.borrow_mut().push(words.join(" "));
+            self.calls.lock().expect("calls").push(words.join(" "));
             let session = words[6].as_str();
             let process = |argv0: &str, cwd: &str| {
                 format!(r#"{{"foreground":{{"pid":1,"name":"node","argv0":"{argv0}","cwd":"{cwd}"}}}}"#)
@@ -645,7 +737,7 @@ mod tests {
         let rex = Rex::new(
             PathBuf::from("/rex"),
             "session:a".into(),
-            RexScript { calls: RefCell::default(), pi2_argv0: "pi" },
+            RexScript { calls: Mutex::default(), pi2_argv0: "pi" },
         );
         let panes = matching_panes(&rex, Agent::Pi, Path::new("/Users/dev/app")).expect("panes");
         assert_eq!(panes, 2, "pi1 and pi2; not the shell, not the other directory, not the failed pane");
@@ -656,7 +748,7 @@ mod tests {
 
     #[test]
     fn two_panes_with_full_paths_need_picker() {
-        let script = RexScript { calls: RefCell::default(), pi2_argv0: "/opt/homebrew/bin/pi" };
+        let script = RexScript { calls: Mutex::default(), pi2_argv0: "/opt/homebrew/bin/pi" };
         let rex = Rex::new(PathBuf::from("/rex"), "session:a".into(), script);
         let panes = matching_panes(&rex, Agent::Pi, Path::new("/Users/dev/app")).expect("panes");
         assert_eq!(panes, 2, "a pane that starts pi with a full path counts");

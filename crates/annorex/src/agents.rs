@@ -5,6 +5,7 @@ use std::path::Path;
 
 use crate::agent::{Agent, detect};
 use crate::open::{OpenApi, is_annorex};
+use crate::parallel;
 use crate::replies::TERMINAL_CREATOR;
 use crate::rex::RexError;
 
@@ -26,9 +27,9 @@ pub struct AgentPane {
 /// The terminal blocks of the session that run an agent, in the order of `session.view`: windows,
 /// then layers, then blocks. An Annorex viewer is not in the list. A block whose `process` or
 /// `program_status` call fails is not in the list either.
-pub fn agent_panes(api: &impl OpenApi, home: &Path) -> Result<Vec<AgentPane>, RexError> {
+pub fn agent_panes(api: &(impl OpenApi + Sync), home: &Path) -> Result<Vec<AgentPane>, RexError> {
     let view = api.view()?;
-    let mut panes = Vec::new();
+    let mut blocks_of_view = Vec::new();
     for (index, window) in view.windows.iter().enumerate() {
         let detail =
             if window.label.trim().is_empty() { format!("tab {}", index + 1) } else { window.label.clone() };
@@ -37,20 +38,23 @@ pub fn agent_panes(api: &impl OpenApi, home: &Path) -> Result<Vec<AgentPane>, Re
         for (position, block) in blocks.filter(|(_, block)| {
             block.creator_name.as_deref() == Some(TERMINAL_CREATOR) && !is_annorex(block)
         }) {
-            let Ok(process) = api.process(&block.block_id) else { continue };
-            let Ok(status) = api.program_status(&block.block_id) else { continue };
-            let Some(agent) = detect(&process, &status) else { continue };
-            let cwd = process.foreground.as_ref().and_then(|fg| fg.cwd.as_deref());
-            panes.push(AgentPane {
-                block_id: block.block_id.clone(),
-                agent,
-                title: agent.host().display_name().to_owned(),
-                subtitle: cwd.map(|cwd| short_path(cwd, home)).unwrap_or_default(),
-                detail: format!("{detail} · pane {}", position + 1),
-            });
+            blocks_of_view.push((block.block_id.as_str(), format!("{detail} · pane {}", position + 1)));
         }
     }
-    Ok(panes)
+    let panes = parallel::map(&blocks_of_view, |(block, detail)| {
+        let process = api.process(block).ok()?;
+        let status = api.program_status(block).ok()?;
+        let agent = detect(&process, &status)?;
+        let cwd = process.foreground.as_ref().and_then(|fg| fg.cwd.as_deref());
+        Some(AgentPane {
+            block_id: (*block).to_owned(),
+            agent,
+            title: agent.host().display_name().to_owned(),
+            subtitle: cwd.map(|cwd| short_path(cwd, home)).unwrap_or_default(),
+            detail: detail.clone(),
+        })
+    });
+    Ok(panes.into_iter().flatten().collect())
 }
 
 /// `path` with the home folder as `~`. Only a whole folder name counts, and only an absolute `home`.
@@ -66,8 +70,8 @@ fn short_path(path: &Path, home: &Path) -> String {
 #[cfg(test)]
 #[allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic, reason = "tests assert by panicking")]
 mod tests {
-    use std::cell::RefCell;
     use std::path::PathBuf;
+    use std::sync::Mutex;
 
     use serde_json::{Value, json};
 
@@ -88,12 +92,12 @@ mod tests {
     struct Fake {
         view: Value,
         /// The blocks of the `program_status` calls.
-        status_calls: RefCell<Vec<String>>,
+        status_calls: Mutex<Vec<String>>,
     }
 
     impl Fake {
         fn new() -> Self {
-            Self { view: session(), status_calls: RefCell::default() }
+            Self { view: session(), status_calls: Mutex::default() }
         }
     }
 
@@ -126,7 +130,7 @@ mod tests {
             Ok(serde_json::from_str(fixture(block).0).expect("process"))
         }
         fn program_status(&self, block: &str) -> Result<StatusList, RexError> {
-            self.status_calls.borrow_mut().push(block.to_owned());
+            self.status_calls.lock().expect("calls").push(block.to_owned());
             if block == NO_STATUS {
                 return Err(failed("program_status"));
             }
@@ -240,7 +244,7 @@ mod tests {
     fn a_pane_whose_process_call_fails_gets_no_status_call() {
         let fake = Fake::new();
         agent_panes(&fake, &home()).expect("panes");
-        let calls = fake.status_calls.borrow();
+        let calls = fake.status_calls.lock().expect("calls");
         assert!(!calls.iter().any(|block| block == BROKEN), "{calls:?}");
         assert!(calls.iter().any(|block| block == NO_STATUS), "{calls:?}");
     }

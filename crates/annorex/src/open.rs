@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use crate::agent::{Agent, detect};
+use crate::parallel;
 use crate::rex::{
     BlockInfo, LayerKind, LayerState, Located, NewLayer, ProcessInfo, Rex, RexError, Runner, SessionView,
     StatusList,
@@ -197,14 +198,19 @@ pub enum OpenError {
 }
 
 /// Open the viewer for the agent in `target`. If the reply viewer of `target` is open, focus it.
-pub fn open_last(api: &impl OpenApi, target: &str, session: &str, exe: &Path) -> Result<Opened, OpenError> {
+pub fn open_last(
+    api: &(impl OpenApi + Sync),
+    target: &str,
+    session: &str,
+    exe: &Path,
+) -> Result<Opened, OpenError> {
     open_view(api, &View::Last, target, session, exe, false)
 }
 
 /// Open the files viewer for the agent in `target`, with `paths` open. If an Annorex is open in the
 /// tab, focus it. Then the paths are not used.
 pub fn open_files(
-    api: &impl OpenApi,
+    api: &(impl OpenApi + Sync),
     target: &str,
     session: &str,
     exe: &Path,
@@ -215,7 +221,7 @@ pub fn open_files(
 
 /// Show an Annorex block that is already open: restore and raise its layer, or focus a pane of the old
 /// split layout.
-fn show(api: &impl OpenApi, found: &Located<'_>) -> Result<(), RexError> {
+fn show(api: &(impl OpenApi + Sync), found: &Located<'_>) -> Result<(), RexError> {
     if found.layer.kind == LayerKind::Floating {
         api.set_layer_state(&found.layer.layer_id, LayerState::Normal, true)
     } else {
@@ -224,7 +230,7 @@ fn show(api: &impl OpenApi, found: &Located<'_>) -> Result<(), RexError> {
 }
 
 /// What the user needs to know about an open Annorex that is not the one that they asked for.
-fn describe(api: &impl OpenApi, found: &Located<'_>, target: &str) -> Option<Existing> {
+fn describe(api: &(impl OpenApi + Sync), found: &Located<'_>, target: &str) -> Option<Existing> {
     let served = parse_label(&found.block.label)?;
     let agent = api
         .process(served)
@@ -240,7 +246,11 @@ fn describe(api: &impl OpenApi, found: &Located<'_>, target: &str) -> Option<Exi
 }
 
 /// Show the open Annorex `found` and say so.
-fn focus_existing(api: &impl OpenApi, found: &Located<'_>, target: &str) -> Result<Opened, OpenError> {
+fn focus_existing(
+    api: &(impl OpenApi + Sync),
+    found: &Located<'_>,
+    target: &str,
+) -> Result<Opened, OpenError> {
     show(api, found)?;
     Ok(Opened {
         block_id: found.block.block_id.clone(),
@@ -253,21 +263,24 @@ fn focus_existing(api: &impl OpenApi, found: &Located<'_>, target: &str) -> Resu
 /// Annorex: if one is open in the tab of the agent, show it and open nothing. With `no_update_check`, the viewer does
 /// not check for a newer release.
 pub fn open_view(
-    api: &impl OpenApi,
+    api: &(impl OpenApi + Sync),
     view: &View<'_>,
     target: &str,
     session: &str,
     exe: &Path,
     no_update_check: bool,
 ) -> Result<Opened, OpenError> {
-    let process = api.process(target)?;
-    let status = api.program_status(target)?;
+    // These calls only read, and none needs the result of another one.
+    let ((process, status), (window, before)) = parallel::both(
+        || parallel::both(|| api.process(target), || api.program_status(target)),
+        || parallel::both(|| api.window_of(target), || api.view()),
+    );
+    let (process, status) = (process?, status?);
     if detect(&process, &status).is_none() {
         let program = process.foreground.as_ref().and_then(|fg| fg.argv0.as_deref()).and_then(program_name);
         return Err(OpenError::NotAgent { program });
     }
-    let window = api.window_of(target)?;
-    let before = api.view()?;
+    let (window, before) = (window?, before?);
     if let Some(found) = before.locate(is_annorex).iter().find(|found| found.window.window_id == window) {
         return focus_existing(api, found, target);
     }
@@ -299,7 +312,7 @@ pub fn open_view(
 /// Hand the focus back when the viewer quits: minimize the layer of `own_block` without focus, then
 /// focus `target`. Without this, Rex puts the focus on a block of its own, which can be another
 /// agent [live, 2026-11-11]. Every error is ignored, because the viewer is ending.
-pub fn release_focus(api: &impl OpenApi, own_block: &str, target: &str) {
+pub fn release_focus(api: &(impl OpenApi + Sync), own_block: &str, target: &str) {
     let Ok(view) = api.view() else { return };
     let Some(layer) =
         view.locate(|block| block.block_id == own_block).first().map(|found| found.layer.layer_id.clone())
@@ -313,8 +326,8 @@ pub fn release_focus(api: &impl OpenApi, own_block: &str, target: &str) {
 #[cfg(test)]
 #[allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic, reason = "tests assert by panicking")]
 mod tests {
-    use std::cell::RefCell;
     use std::path::PathBuf;
+    use std::sync::Mutex;
 
     use serde_json::{Value, json};
 
@@ -366,8 +379,8 @@ mod tests {
         status: &'static str,
         /// The views that `view` gives, one for each call. The last one repeats.
         views: Vec<Value>,
-        calls: RefCell<Vec<String>>,
-        requests: RefCell<Vec<Value>>,
+        calls: Mutex<Vec<String>>,
+        requests: Mutex<Vec<Value>>,
         new_layer_fails: bool,
         window: Option<&'static str>,
     }
@@ -378,17 +391,17 @@ mod tests {
                 process: include_str!("../tests/fixtures/rex/process-claude.json"),
                 status: include_str!("../tests/fixtures/rex/status-claude-working.json"),
                 views,
-                calls: RefCell::default(),
-                requests: RefCell::default(),
+                calls: Mutex::default(),
+                requests: Mutex::default(),
                 new_layer_fails: false,
                 window: Some(WINDOW),
             }
         }
         fn called(&self) -> Vec<String> {
-            self.calls.borrow().clone()
+            self.calls.lock().expect("lock").clone()
         }
         fn note(&self, text: impl Into<String>) {
-            self.calls.borrow_mut().push(text.into());
+            self.calls.lock().expect("lock").push(text.into());
         }
     }
 
@@ -402,7 +415,7 @@ mod tests {
             Ok(serde_json::from_str(self.status).expect("status"))
         }
         fn view(&self) -> Result<SessionView, RexError> {
-            let index = self.calls.borrow().iter().filter(|call| *call == "view").count();
+            let index = self.calls.lock().expect("lock").iter().filter(|call| *call == "view").count();
             self.note("view");
             let value = self.views.get(index).or(self.views.last()).expect("a view");
             Ok(serde_json::from_value(value.clone()).expect("view"))
@@ -413,7 +426,7 @@ mod tests {
         }
         fn new_layer(&self, request: &Value) -> Result<NewLayer, RexError> {
             self.note("new_layer");
-            self.requests.borrow_mut().push(request.clone());
+            self.requests.lock().expect("lock").push(request.clone());
             if self.new_layer_fails {
                 return Err(RexError::Failed {
                     method: "session.new_layer".into(),
@@ -458,7 +471,7 @@ mod tests {
         ]);
         let opened = open(&fake).expect("open");
         assert_eq!(opened, Opened { block_id: "block:new".into(), focused_existing: false, existing: None });
-        let request = fake.requests.borrow()[0].clone();
+        let request = fake.requests.lock().expect("lock")[0].clone();
         assert_eq!(request["window_id"], WINDOW);
         assert_eq!(request["bounds"], json!([0, 0, 1, 1]));
         assert_eq!(request["focus"], true);
@@ -487,7 +500,10 @@ mod tests {
             "{error:?}"
         );
         assert_eq!(error.to_string(), "aider is not supported");
-        assert_eq!(fake.called(), ["process 0004", "program_status 0004"]);
+        // Only calls that read.
+        let mut calls = fake.called();
+        calls.sort();
+        assert_eq!(calls, ["process 0004", "program_status 0004", "view", "window_of 0004"]);
     }
 
     #[test]
@@ -800,7 +816,7 @@ mod tests {
         let opened = open(&fake).expect("open");
         assert!(!opened.focused_existing);
         assert_eq!(opened.block_id, "block:new");
-        assert_eq!(fake.requests.borrow()[0]["window_id"], WINDOW_2);
+        assert_eq!(fake.requests.lock().expect("lock")[0]["window_id"], WINDOW_2);
         assert!(!fake.called().iter().any(|call| call.starts_with("set_layer_state")), "{:?}", fake.called());
     }
 

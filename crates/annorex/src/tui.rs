@@ -20,11 +20,12 @@ use crate::config::Config;
 use crate::deliver::{DeliveryMode, RealSleeper};
 use crate::draft::{DraftError, DraftKey, DraftStore};
 use crate::files;
+use crate::parallel;
 use crate::replies::{
-    Candidate, Reply, SessionRef, Source, candidates, load_replies, matching_panes, needs_picker,
-    process_cwd, process_table,
+    Candidate, Reply, SessionRef, Source, choose, load_replies, matching_panes, newest_sessions, process_cwd,
+    process_table,
 };
-use crate::rex::{Rex, RexError, Runner, SystemRunner};
+use crate::rex::{ProcessInfo, Rex, RexError, Runner, SystemRunner};
 use crate::safety::{Safety, check};
 use crate::send::{SendResult, apply_result, save_after_send, send_review};
 use crate::ui::{AgentState, App, Effect, Level, ReplySource, Screen, StartView, draw};
@@ -276,14 +277,19 @@ fn restore_terminal() {
 }
 
 /// The agent and its state in a pane. A failed Rex call gives `None`.
-fn read_state<R: Runner>(rex: &Rex<R>, target: &str) -> Result<AgentState, RexError> {
-    let process = rex.process(target)?;
-    let status = rex.program_status(target)?;
-    Ok(AgentState { agent: detect(&process, &status), safety: check(&status) })
+fn read_state<R: Runner + Sync>(rex: &Rex<R>, target: &str) -> Result<AgentState, RexError> {
+    read_agent(rex, target).map(|(state, _)| state)
+}
+
+/// The state of the agent and its process.
+fn read_agent<R: Runner + Sync>(rex: &Rex<R>, target: &str) -> Result<(AgentState, ProcessInfo), RexError> {
+    let (process, status) = parallel::both(|| rex.process(target), || rex.program_status(target));
+    let (process, status) = (process?, status?);
+    Ok((AgentState { agent: detect(&process, &status), safety: check(&status) }, process))
 }
 
 /// Send the state of the agent every `STATUS_EVERY`. Stop when the receiver is gone.
-fn watch_status<R: Runner>(rex: &Rex<R>, target: &str, sender: &Sender<AgentState>) {
+fn watch_status<R: Runner + Sync>(rex: &Rex<R>, target: &str, sender: &Sender<AgentState>) {
     loop {
         std::thread::sleep(STATUS_EVERY);
         let Ok(state) = read_state(rex, target) else { continue };
@@ -341,7 +347,7 @@ fn files_session(source: &Source) -> String {
     format!("files:{}", source.cwd.display())
 }
 
-impl<R: Runner> Viewer<'_, R> {
+impl<R: Runner + Sync> Viewer<'_, R> {
     /// Find the agent, its work directory, and its replies, and build the app. Only a missing agent or
     /// work directory gives a message in place of the viewer. Other problems show in the reply list.
     fn start_app(&mut self, start: &Start) -> App {
@@ -425,14 +431,13 @@ impl<R: Runner> Viewer<'_, R> {
     /// Read the agent and its state, and find its process and work directory.
     fn locate(&mut self) -> Result<Source, String> {
         // A failed look must not clear what the viewer already knows, or the drafts could not be saved.
-        let state = read_state(self.rex, self.target).map_err(|error| error.to_string())?;
+        let (state, process) = read_agent(self.rex, self.target).map_err(|error| error.to_string())?;
         let Some(agent) = state.agent else {
             if self.work.is_none() {
                 self.state = state;
             }
             return Err(NOT_AGENT.to_owned());
         };
-        let process = self.rex.process(self.target).map_err(|error| error.to_string())?;
         let source = Source::from_process(agent, &process)
             .or_else(|| Source::from_exec_child(agent, &process, &process_table().ok()?, process_cwd))
             .ok_or_else(|| "Rex does not report the directory of the agent process".to_owned())?;
@@ -453,20 +458,26 @@ impl<R: Runner> Viewer<'_, R> {
             Ok(table) => table,
             Err(error) => return missing(format!("cannot read the process table: {error}")),
         };
-        let found = match candidates(&source, &Roots::from_env(), &table) {
-            Ok(found) => found,
+        let roots = Roots::from_env();
+        let (newest, panes) = parallel::both(
+            || newest_sessions(&source, &roots, &table),
+            || if agent == Agent::ClaudeCode { Ok(1) } else { matching_panes(self.rex, agent, &source.cwd) },
+        );
+        let newest = match newest {
+            Ok(newest) => newest,
             Err(error) => return missing(error.to_string()),
         };
-        let panes = if agent == Agent::ClaudeCode {
-            1
-        } else {
-            match matching_panes(self.rex, agent, &source.cwd) {
-                Ok(panes) => panes,
-                Err(error) => return missing(error.to_string()),
-            }
+        let panes = match panes {
+            Ok(panes) => panes,
+            Err(error) => return missing(error.to_string()),
         };
-        self.candidates = found;
-        if needs_picker(agent, panes, &self.candidates, SystemTime::now()) {
+        let must_choose;
+        (self.candidates, must_choose) =
+            match choose(&source, &roots, &table, newest, panes, SystemTime::now()) {
+                Ok(choice) => choice,
+                Err(error) => return missing(error.to_string()),
+            };
+        if must_choose {
             return (ReplySource::Pick(self.candidates.clone()), Vec::new());
         }
         self.open(0)
