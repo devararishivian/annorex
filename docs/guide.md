@@ -792,6 +792,7 @@ changes_turns = 1          # 1 to 20: how many of your prompts the tree looks ba
 
 [keys]
 comment = "y"              # an action name and a key
+right = "none"             # no key for this action
 ```
 
 A bad configuration file stops Annorex with exit code 64 and a message. An unknown key at the top level is an error
@@ -805,6 +806,10 @@ A key is one character, or one of these names: `enter`, `esc`, `tab`, `space`, `
 
 The keys `enter`, `esc`, `tab`, the arrows, the page keys, `home`, `end`, and `ctrl+c` are fixed. The `[keys]` table
 cannot bind them. A key that two actions use is an error. An unknown action name is an error.
+
+The value `none` gives an action no key, for example `right = "none"`. The default key of the action is then free
+for another action. The fixed keys still work: the arrows move, `esc` goes back, and `ctrl+c` closes the viewer. A
+hint for an action without a key shows `unbound`.
 
 ### Action names
 

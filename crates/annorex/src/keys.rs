@@ -367,6 +367,9 @@ const LATE: [Action; 3] = [Action::Help, Action::Hidden, Action::FileNote];
 /// A second default key for an action whose first default key an override took.
 const FALLBACK: [(Action, &str); 1] = [(Action::LooksGood, "o")];
 
+/// The value in the `[keys]` table that gives an action no key.
+const NO_KEY: &str = "none";
+
 /// The keys of the viewer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyMap {
@@ -392,8 +395,10 @@ impl KeyMap {
         let mut map: HashMap<KeyChord, Action> = HashMap::new();
         // The overrides first, then the defaults. A late default (a key added after configs
         // existed) gives way to an override, so it never breaks an old config. Other collisions
-        // are errors.
-        let overridden = Action::ALL.into_iter().filter(|action| overrides.contains_key(action.name()));
+        // are errors. An override of `none` binds nothing, and it keeps the default key out too.
+        let overridden = Action::ALL
+            .into_iter()
+            .filter(|action| overrides.get(action.name()).is_some_and(|key| key != NO_KEY));
         let defaults = Action::ALL.into_iter().filter(|action| !overrides.contains_key(action.name()));
         for action in overridden.chain(defaults) {
             let mut text = overrides.get(action.name()).map_or(action.default_key(), String::as_str);
@@ -588,6 +593,24 @@ mod tests {
         let map = KeyMap::with_overrides(&overrides).expect("loads");
         assert_eq!(map.action(key(KeyCode::Char('?'), KeyModifiers::NONE)), Some(Action::Find));
         assert_eq!(map.label(Action::Help), "unbound");
+    }
+
+    #[test]
+    fn none_gives_an_action_no_key_and_frees_its_default_key() {
+        let map = KeyMap::with_overrides(&overrides(&[("right", "none")])).expect("loads");
+        assert_eq!(map.label(Action::Right), "unbound");
+        assert_eq!(map.chord(Action::Right), None);
+        assert_eq!(map.action(key(KeyCode::Char('l'), KeyModifiers::NONE)), None);
+        assert_eq!(map.label(Action::Left), "h", "the other actions keep their keys");
+        let map = KeyMap::with_overrides(&overrides(&[("right", "none"), ("comment", "l")])).expect("loads");
+        assert_eq!(map.action(key(KeyCode::Char('l'), KeyModifiers::NONE)), Some(Action::Comment));
+    }
+
+    #[test]
+    fn none_on_looks_good_does_not_fall_back_to_o() {
+        let map = KeyMap::with_overrides(&overrides(&[("looks_good", "none")])).expect("loads");
+        assert_eq!(map.label(Action::LooksGood), "unbound");
+        assert_eq!(map.action(key(KeyCode::Char('o'), KeyModifiers::NONE)), None);
     }
 
     #[test]
