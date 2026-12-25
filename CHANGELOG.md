@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+### Changed
+
+- `e` on a `looks good` note or a `remove` note opens the note box for a comment on it. Before, it showed
+  `Looks good has no text.` or `Remove has no text.` The cards of these notes have an `edit` button now.
+
 ## [0.9.1] - 2026-12-21
 
 ### Changed
