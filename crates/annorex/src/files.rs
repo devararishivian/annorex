@@ -141,16 +141,14 @@ pub fn scan_with(root: &Path, limit: usize, show_hidden: bool) -> Scan {
 
 /// Directories before files in each directory, then by name. A directory comes before its content.
 fn compare(a: &Entry, b: &Entry) -> Ordering {
-    let parts = |entry: &Entry| -> Vec<(bool, std::ffi::OsString)> {
-        let names: Vec<_> = entry.path.components().map(Component::as_os_str).collect();
-        let last = names.len().saturating_sub(1);
-        names
-            .iter()
-            .enumerate()
-            .map(|(index, name)| (index == last && !entry.is_dir, (*name).to_owned()))
-            .collect()
-    };
-    parts(a).cmp(&parts(b))
+    fn parts(entry: &Entry) -> impl Iterator<Item = (bool, &std::ffi::OsStr)> {
+        let mut names = entry.path.components().map(Component::as_os_str).peekable();
+        std::iter::from_fn(move || {
+            let name = names.next()?;
+            Some((names.peek().is_none() && !entry.is_dir, name))
+        })
+    }
+    parts(a).cmp(parts(b))
 }
 
 /// The path of `input` relative to `root`, when the file is inside `root`. `input` can be
@@ -320,6 +318,27 @@ mod tests {
         assert_eq!(limited.entries.len(), 3);
         assert!(limited.truncated);
         assert!(!scan_with(root, 6, false).truncated);
+    }
+
+    #[test]
+    fn the_order_is_the_order_of_the_path_parts() {
+        // The key of an entry: for each part, whether it is the file, and the name.
+        let key = |entry: &Entry| -> Vec<(bool, std::ffi::OsString)> {
+            let names: Vec<_> = entry.path.components().map(Component::as_os_str).collect();
+            let last = names.len().saturating_sub(1);
+            let parts = names.iter().enumerate();
+            parts.map(|(index, name)| (index == last && !entry.is_dir, (*name).to_owned())).collect()
+        };
+        let paths = ["a", "a/b", "a/b/c.rs", "a/z", "a.rs", "a-b/c", "B", "é/ü", "a/b.rs", "z/a", "", "b"];
+        let entries: Vec<Entry> = paths
+            .iter()
+            .flat_map(|path| [true, false].map(|is_dir| Entry { path: PathBuf::from(path), is_dir }))
+            .collect();
+        for a in &entries {
+            for b in &entries {
+                assert_eq!(compare(a, b), key(a).cmp(&key(b)), "{a:?} and {b:?}");
+            }
+        }
     }
 
     #[test]
