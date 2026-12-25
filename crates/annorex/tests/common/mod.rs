@@ -348,9 +348,8 @@ pub(crate) fn wait_for_state(
     wait_until(timeout, || state(rex, block).filter(|s| wanted.contains(&s.as_str())))
 }
 
-/// Wait until a new agent is ready for the first prompt: it is idle, and its screen stays the same for one second.
-/// `OpenCode` reports idle while it still starts. Then it takes a paste but drops the Enter key [live, 2026-12-25].
-/// A screen that never rests is ready after 15 seconds. False when the agent does not become idle.
+/// Wait until a new agent is ready for the first prompt: it is idle, its input is ready, and its screen stays the same
+/// for one second. False when this does not happen. An agent whose screen never rests is ready after 15 seconds.
 pub(crate) fn wait_ready(rex: &Rex<SystemRunner>, block: &str) -> bool {
     if wait_for_state(rex, block, &["idle", "done"], Duration::from_secs(60)).is_none() {
         return false;
@@ -358,12 +357,24 @@ pub(crate) fn wait_ready(rex: &Rex<SystemRunner>, block: &str) -> bool {
     let mut last = (String::new(), Instant::now());
     let _ = wait_until(Duration::from_secs(15), || {
         let screen = capture(rex.session(), block);
-        if screen != last.0 {
+        if screen != last.0 || !takes_input(&screen) {
             last = (screen, Instant::now());
         }
         (last.1.elapsed() >= Duration::from_secs(1)).then_some(())
     });
-    true
+    takes_input(&last.0)
+}
+
+/// False for an empty screen, and for `OpenCode` before it loaded its models. It is idle then and takes a paste, but it
+/// drops the Enter key [src, `submitInner` of `OpenCode` 2.6.7]. Its prompt box shows `AGENT · MODEL` when the models are
+/// there. Before that, the box shows no such line or `No provider selected`.
+pub(crate) fn takes_input(screen: &str) -> bool {
+    if screen.trim().is_empty() || screen.contains("No provider selected") {
+        return false;
+    }
+    let is_open_code_start = screen.contains("Ask anything…");
+    !is_open_code_start
+        || screen.lines().any(|line| line.trim_start().starts_with('┃') && line.contains(" · "))
 }
 
 /// The newest reply in the transcript of the agent, found the same way as the viewer finds it.

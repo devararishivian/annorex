@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{antigravity_conversations_in, codex_sessions_in, unwrap_antigravity_prompt};
+use common::{antigravity_conversations_in, codex_sessions_in, takes_input, unwrap_antigravity_prompt};
 
 #[test]
 fn unwraps_the_user_request() {
@@ -59,4 +59,14 @@ fn finds_only_codex_sessions_of_the_exact_folder() {
     std::fs::write(day.join("rollout-broken.jsonl"), "no json\n").expect("broken");
     let ids = codex_sessions_in(data.path(), std::path::Path::new("/work/live/a"));
     assert_eq!(ids, vec!["mine".to_owned()]);
+}
+
+#[test]
+fn an_open_code_start_takes_input_only_with_its_model() {
+    let start = |line: &str| format!("┃  Ask anything… \"Fix broken tests\"\n┃\n┃{line}\n╹▀▀▀\n");
+    assert!(!takes_input("\n \n"));
+    assert!(!takes_input(&start("")));
+    assert!(!takes_input(&start("  Build · No provider selected Connect a provider")));
+    assert!(takes_input(&start("  Build · Some Model · low")));
+    assert!(takes_input("another agent\n> \n"));
 }
