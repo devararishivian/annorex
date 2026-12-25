@@ -33,6 +33,8 @@ use crate::update;
 
 /// The longest wait for an event before the loop draws again.
 pub const WAIT: Duration = Duration::from_millis(250);
+/// The longest wait while a thread computes the colors of a file, so they show soon after they are ready.
+const WAIT_FOR_COLORS: Duration = Duration::from_millis(20);
 /// The time between two reads of the agent state.
 pub const STATUS_EVERY: Duration = Duration::from_secs(2);
 
@@ -83,7 +85,8 @@ pub fn run_loop(
         if stop.load(Ordering::SeqCst) {
             return Ok(());
         }
-        let Ok(mut pending) = events.next(WAIT) else { return Ok(()) };
+        let wait = if app.waits_for_colors() { WAIT_FOR_COLORS } else { WAIT };
+        let Ok(mut pending) = events.next(wait) else { return Ok(()) };
         // A timeout draws, so the clock and the background work show. A batch of pointer moves alone does not.
         let mut redraw = pending.is_none();
         // True when an earlier event of this batch changed the state, so the hit map is old.

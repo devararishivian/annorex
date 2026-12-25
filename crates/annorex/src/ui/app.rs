@@ -112,7 +112,7 @@ pub fn file_id(relative: &Path) -> String {
 }
 
 /// What the viewer knows about an open file.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub(crate) struct OpenFile {
     pub(crate) relative: PathBuf,
     pub(crate) kind: DocKind,
@@ -129,6 +129,9 @@ pub(crate) struct OpenFile {
     /// The syntax styles of each line of the text. The viewer computes them once at load, because
     /// a large file takes a long time.
     pub(crate) styles: Option<Arc<Vec<LineStyles>>>,
+    /// The colors of a large file, from the thread that computes them. A reload makes a new `OpenFile`, so
+    /// the colors of an old text have no receiver and never reach the new text.
+    pub(crate) colors_rx: Option<std::sync::mpsc::Receiver<Vec<LineStyles>>>,
     /// Why the viewer shows the file in part or not at all.
     pub(crate) notice: Option<FileNotice>,
 }
@@ -151,10 +154,23 @@ impl OpenFile {
         });
         let kind = DocKind::of(&loaded.relative);
         // Only a plain text file shows its styles. A Markdown file colors its code blocks itself.
-        let styles = language
-            .filter(|_| kind == DocKind::Plain && no_colors.is_none())
-            .and_then(|language| highlight(&language, &sanitize(&loaded.text)))
-            .map(Arc::new);
+        let colored = language.filter(|_| kind == DocKind::Plain && no_colors.is_none());
+        let (mut styles, mut colors_rx) = (None, None);
+        if let Some(language) = colored {
+            let text = sanitize(&loaded.text);
+            if text.len() <= COLOR_NOW_LIMIT {
+                styles = highlight(&language, &text).map(Arc::new);
+            } else {
+                let (sender, receiver) = std::sync::mpsc::channel();
+                colors_rx = Some(receiver);
+                std::thread::spawn(move || {
+                    if let Some(styles) = highlight(&language, &text) {
+                        // The user can close the file before: then nobody reads the result.
+                        let _ = sender.send(styles);
+                    }
+                });
+            }
+        }
         Self {
             relative: loaded.relative.clone(),
             kind,
@@ -164,10 +180,15 @@ impl OpenFile {
             language: language.map(|language| language.name().to_owned()),
             no_colors,
             styles,
+            colors_rx,
             notice: loaded.notice,
         }
     }
 }
+
+/// A source file up to this size in bytes gets its colors at the open. The colors of a larger file take a
+/// time that the user notices, so a thread computes them and the text shows first.
+const COLOR_NOW_LIMIT: usize = 16 * 1024;
 
 /// A question that waits for a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -562,6 +583,35 @@ impl App {
         self.files.contains_key(&file_id(relative))
     }
 
+    /// True while a thread computes the colors of an open file.
+    pub(crate) fn waits_for_colors(&self) -> bool {
+        self.files.values().any(|file| file.colors_rx.is_some())
+    }
+
+    /// Take the colors of the large files when they are ready. True when the document on the screen changed.
+    /// The colors change only the look: the text, the notes, the cursor, and the scroll position stay.
+    fn poll_colors(&mut self) -> bool {
+        let mut changed = false;
+        for (id, file) in &mut self.files {
+            let Some(receiver) = &file.colors_rx else { continue };
+            match receiver.try_recv() {
+                Ok(styles) => {
+                    if self.shown_id.as_deref() == Some(id.as_str()) {
+                        let doc = std::mem::replace(&mut self.doc, Doc::parse(""));
+                        self.doc = doc.with_styles(Some(&styles));
+                        self.cache.clear();
+                        changed = true;
+                    }
+                    file.styles = Some(Arc::new(styles));
+                    file.colors_rx = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => file.colors_rx = None,
+            }
+        }
+        changed
+    }
+
     /// Put the result of a scan of the work directory in the tree.
     pub fn set_scan(&mut self, scan: Scan) {
         self.tree.load(scan);
@@ -755,6 +805,7 @@ impl App {
     /// True when something changed on the screen.
     pub fn poll_background(&mut self) -> bool {
         let mut changed = self.poll_scan();
+        changed |= self.poll_colors();
         while let Some(list) = self.changes_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.changed_list(list);
             changed = true;
@@ -3097,6 +3148,66 @@ mod tests {
         // A Markdown file shows as Markdown: only its code blocks get colors, not the whole file.
         app.open_file(loaded("a.md", "# Title\n\ntext\n"));
         assert_eq!(runs() - start, 2, "a Markdown file is not colored as a source");
+    }
+
+    /// A Rust file above the limit for colors at the open.
+    fn large_source(name: &str) -> String {
+        let line = |n: usize| format!("fn {name}_{n}() -> &'static str {{ \"a long enough text\" }}\n");
+        let text: String = (0..400).map(line).collect();
+        assert!(text.len() > COLOR_NOW_LIMIT);
+        text
+    }
+
+    fn wait_for_colors(app: &mut App) {
+        let deadline = Instant::now() + std::time::Duration::from_secs(20);
+        while app.waits_for_colors() {
+            assert!(Instant::now() < deadline, "no colors");
+            app.poll_background();
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+
+    fn has_colors(app: &App) -> bool {
+        app.doc.lines.iter().flat_map(|line| &line.spans).any(|span| span.style.syntax.is_some())
+    }
+
+    #[test]
+    fn a_large_source_file_shows_its_text_first_and_gets_the_same_colors_later() {
+        let mut app = app().with_root(PathBuf::from("/work"));
+        let text = large_source("one");
+        app.open_file(loaded("main.rs", &text));
+        assert!(app.waits_for_colors());
+        assert!(!has_colors(&app));
+        assert_eq!(app.doc.source, text);
+        for _ in 0..30 {
+            app.handle_key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE));
+        }
+        let place = |app: &mut App| (app.cursor, app.top, app.top_row, app.cache.get(&app.doc, 40).len());
+        let before = place(&mut app);
+        wait_for_colors(&mut app);
+        assert_eq!(place(&mut app), before, "the colors move nothing");
+        let language = language_for_path(Path::new("main.rs"), "").expect("Rust");
+        let styles = highlight(&language, &text).expect("colors");
+        let expected = Doc::plain(&text).with_styles(Some(&styles));
+        let spans = |doc: &Doc| -> Vec<_> { doc.lines.iter().map(|line| line.spans.clone()).collect() };
+        assert_eq!(spans(&app.doc), spans(&expected));
+    }
+
+    #[test]
+    fn old_colors_do_not_reach_a_newer_text_or_another_file() {
+        let mut app = app().with_root(PathBuf::from("/work"));
+        app.open_file(loaded("main.rs", &large_source("one")));
+        app.reload_file("file:main.rs", loaded("main.rs", "plain words\n"));
+        assert!(!app.waits_for_colors(), "the reload drops the old colors");
+        app.reload_file("file:main.rs", loaded("main.rs", &large_source("two")));
+        app.open_file(loaded("notes.txt", "fn plain\n"));
+        wait_for_colors(&mut app);
+        assert_eq!(app.shown_id.as_deref(), Some("file:notes.txt"));
+        assert!(!has_colors(&app), "a text file on the screen gets no colors of another file");
+        app.step_file(false);
+        assert_eq!(app.shown_id.as_deref(), Some("file:main.rs"));
+        assert!(has_colors(&app));
+        assert!(app.doc.source.contains("two_0"));
     }
 
     #[test]
