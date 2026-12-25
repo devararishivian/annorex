@@ -1582,8 +1582,8 @@ SOFTWARE.
 
 Used by:
 
-- annorex 0.9.2
-- annorex-hosts 0.9.2
+- annorex 0.9.3
+- annorex-hosts 0.9.3
 
 ```text
 MIT License
