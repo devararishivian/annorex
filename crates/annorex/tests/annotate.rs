@@ -1612,6 +1612,20 @@ fn e_on_looks_good_or_remove_opens_the_box_for_a_comment() {
 }
 
 #[test]
+fn a_second_looks_good_or_remove_is_refused_also_when_the_note_has_a_comment() {
+    for key in ["f", "d"] {
+        let mut app = app("alpha beta gamma\n");
+        press(&mut app, key);
+        press(&mut app, "eonly this part\n");
+        press(&mut app, key);
+        assert_eq!(app.status(), Some("Already saved."), "{key}");
+        let notes = &app.review().expect("review").annotations;
+        assert_eq!(notes.len(), 1, "{key}");
+        assert_eq!(notes[0].note, "only this part", "{key}: the comment stays");
+    }
+}
+
+#[test]
 fn e_prefers_the_note_that_needs_text_over_a_looks_good_note() {
     let mut app = app("alpha beta gamma\n");
     press(&mut app, "f");

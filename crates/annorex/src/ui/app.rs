@@ -2584,6 +2584,7 @@ impl App {
     }
 
     /// `f` and `d`: a note without text on the current range. It is saved at once and no box opens.
+    /// A note of the same kind that is there already, also one with a comment, stays as it is.
     /// The strip closes and the selection ends.
     /// With the file dialog, the note is on the whole file.
     pub(super) fn add_instant(&mut self, kind: Kind) -> Effect {
@@ -2601,12 +2602,7 @@ impl App {
         };
         let review = self.reviews.entry(reply.clone()).or_default();
         if review.annotations.iter().any(|a| {
-            a.sent_at.is_none()
-                && a.kind == kind
-                && a.scope == scope
-                && a.range == range
-                && a.label.is_none()
-                && a.note.is_empty()
+            a.sent_at.is_none() && a.kind == kind && a.scope == scope && a.range == range && a.label.is_none()
         }) {
             self.notify(Level::Warning, "Already saved.");
         } else {

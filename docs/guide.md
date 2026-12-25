@@ -633,7 +633,7 @@ numbers, the quoted source text, and your note as a quote. The text before the q
 line is `Looks good: the whole file`, `Comment on: the whole file`, or `Remove: the whole file`.
 
 Annorex does not add a second identical note. The note must match in kind, range, label, and text. A toast says
-`Already saved.`
+`Already saved.` A second `looks good` or `remove` on the same text is also refused when the first one has a comment.
 
 A send gives only the notes that Annorex did not send before. After you change a sent note, it counts as new. `Y`
 always copies all notes and asks nothing. If no note is new, a toast says `Nothing to send: no annotations yet.`

@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+### Fixed
+
+- A second `looks good` or `remove` on the same text adds no empty note when the first one has a comment. A toast says
+  `Already saved.` Before, the agent got both notes.
+
 ## [0.9.2] - 2026-12-25
 
 ### Changed
