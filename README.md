@@ -9,6 +9,7 @@ Send every note back to the agent in one message.
 
 [![CI](https://github.com/devararishivian/annorex/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/devararishivian/annorex/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/devararishivian/annorex)](https://github.com/devararishivian/annorex/releases/latest)
+[![Release downloads](https://img.shields.io/github/downloads/devararishivian/annorex/total?label=release%20downloads)](#download-count)
 [![Built for Rex](https://img.shields.io/badge/built%20for-Rex-ff4f9a)](https://www.superlogical.com/rex)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -82,6 +83,12 @@ rex.bind("cmd+shift+f", "annorex_files")
 If `init.lua` already binds one of these keys, the command leaves that line out and tells you. To remove Annorex,
 delete these lines and run `rex config reload`. The guide gives more install options: [Install](docs/guide.md#install).
 
+### Download count
+
+The badge "release downloads" counts all files of all [GitHub releases](https://github.com/devararishivian/annorex/releases):
+the binary archives, the installer script, and the checksum files. Installs with Homebrew and upgrades are part of the
+count. Installs with `cargo install` are not. The count is not a number of users.
+
 ## Quick start
 
 1. Let the agent finish a reply in Rex.
@@ -141,11 +148,11 @@ If the focused pane runs no supported agent, Annorex asks which agent pane to op
 
 | Agent           | Minimum version                          | Checked with        |
 |-----------------|------------------------------------------|---------------------|
-| Antigravity CLI | 1.5.25                                   | 1.6.1               |
-| Claude Code     | 2.1.319                                  | 2.1.353             |
-| Codex CLI       | 0.158.0[^codex]                          | 0.179.0             |
-| OpenCode        | 2.3.2                                    | 2.6.6               |
-| Pi              | 0.31.0                                   | 1.10.0              |
+| Antigravity CLI | 1.5.25                                   | 1.6.4               |
+| Claude Code     | 2.1.319                                  | 2.1.358             |
+| Codex CLI       | 0.158.0[^codex]                          | 0.180.0             |
+| OpenCode        | 2.3.2                                    | 2.6.7               |
+| Pi              | 0.31.0                                   | 1.11.0              |
 | OhMyPi          | 19.1.1[^ohmypi]                          | Not checked live    |
 | Rex             | Stable channel (Rex.app and Rex Server)  | Rex Server 1.0.1    |
 

@@ -7,6 +7,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+### Changed
+
+- Annorex opens faster for Antigravity CLI, Codex CLI, OpenCode, and Pi. It no longer reads all sessions of the folder
+  to find the newest one. With 20 sessions of 5 MB, the lookup takes 14 ms for Pi, not 256 ms.
+- `annorex rex agents`, `annorex probe`, and the open from Rex run independent `rex` calls at the same time. With 6 panes,
+  `annorex rex agents` takes 116 ms, not 394 ms.
+- A source file of more than 16 KiB shows its text at once. Its colors come a moment later. Before, the viewer waited for
+  the colors.
+- The scan of a large file tree is faster.
+
+### Fixed
+
+- `annorex update` for a Homebrew install runs `brew upgrade annorex` also when the check for a new release fails, for
+  example at the GitHub rate limit.
+
 ## [0.9.1] - 2026-12-21
 
 ### Changed
