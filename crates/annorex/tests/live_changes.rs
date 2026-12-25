@@ -27,8 +27,8 @@ use annorex::replies::{Source, process_table};
 use annorex::rex::Rex;
 use annorex_hosts::roots::Roots;
 use common::{
-    Cleanup, accept_claude_trust, capture, deliver, live_enabled, log, start_agents, wait_for_state,
-    wait_until,
+    Cleanup, accept_claude_trust, capture, deliver, for_each_agent, live_enabled, log, start_agents,
+    wait_ready, wait_until,
 };
 
 const PROMPT: &str = "Create a file named m5-live.txt in the current directory with the single word hello. \
@@ -40,10 +40,15 @@ fn each_agent_reports_the_file_it_wrote() {
     if !live_enabled() {
         return;
     }
+    for_each_agent("live changes", run);
+}
+
+/// The test for `kinds` in one Rex session. Gives the failures.
+fn run(kinds: &[Agent]) -> Vec<String> {
     let start = Instant::now();
     let roots = Roots::from_env();
     let mut cleanup = Cleanup { session: None, agents: Vec::new(), roots: roots.clone(), dirs: Vec::new() };
-    let (session, agents) = start_agents(start, &mut cleanup);
+    let (session, agents) = start_agents(start, &mut cleanup, kinds);
     let rex = Rex::discover_with(|key| std::env::var_os(key), Some(session.clone())).expect("rex");
     for live in &agents {
         if live.agent == Agent::ClaudeCode {
@@ -53,7 +58,7 @@ fn each_agent_reports_the_file_it_wrote() {
     let mut failures: Vec<String> = Vec::new();
     for live in &agents {
         let name = live.agent.status_app();
-        if wait_for_state(&rex, &live.block, &["idle", "done"], Duration::from_secs(60)).is_none() {
+        if !wait_ready(&rex, &live.block) {
             failures.push(format!("{name}: the agent did not become idle"));
             continue;
         }
@@ -88,5 +93,5 @@ fn each_agent_reports_the_file_it_wrote() {
         }
     }
     drop(cleanup);
-    assert!(failures.is_empty(), "live changes failures:\n{}", failures.join("\n"));
+    failures
 }

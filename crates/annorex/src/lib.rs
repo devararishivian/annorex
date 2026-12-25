@@ -17,6 +17,7 @@ pub mod keys;
 pub mod layout;
 pub mod news;
 pub mod open;
+pub mod parallel;
 pub mod payload;
 pub mod replies;
 pub mod review;

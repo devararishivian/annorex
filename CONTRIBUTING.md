@@ -57,8 +57,13 @@ Before you run a live test, make sure of these points:
    model.
     - `ANNOREX_LIVE_ANTIGRAVITY_MODEL` for Antigravity CLI. The Antigravity CLI cases skip when it is not set.
     - `ANNOREX_LIVE_CLAUDE_MODEL` for Claude Code.
+    - `ANNOREX_LIVE_CODEX_MODEL` for Codex CLI. The Codex CLI cases skip when it is not set.
     - `ANNOREX_LIVE_OPENCODE_MODEL` for OpenCode.
     - `ANNOREX_LIVE_PI_MODEL` for Pi.
+5. Optional: `ANNOREX_LIVE_CLAUDE_EFFORT` and `ANNOREX_LIVE_CODEX_EFFORT` set the effort. For OpenCode, add the variant
+   to the model, for example `provider/model#low`.
+
+Most tests run all agents at the same time, each in its own Rex session.
 
 Run one live test with this command. Replace `live_layer` with the name of the test file.
 

@@ -558,3 +558,83 @@ fn the_installed_module_always_asks_which_agent_to_open() {
     assert!(module.contains("Pick an agent"), "{module}");
     assert!(!module.contains("#agents == 1"), "{module}");
 }
+
+/// Run `annorex update ARGS` from a fake Homebrew keg. The check for a new release cannot reach GitHub: the proxy
+/// refuses the connection. `brew` is a script with `brew_body`; `$KEG` is the path of the installed binary.
+fn update_without_github(args: &[&str], brew_body: &str) -> (Output, String) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().expect("dir");
+    let root = dir.path().canonicalize().expect("root");
+    let keg = root.join("Cellar/annorex/0.0.1/bin/annorex");
+    std::fs::create_dir_all(keg.parent().expect("parent")).expect("keg");
+    std::fs::copy(env!("CARGO_BIN_EXE_annorex"), &keg).expect("copy");
+    let log = root.join("log");
+    let brew = root.join("brew");
+    std::fs::write(&brew, format!("#!/bin/sh\necho \"brew $*\" >> \"$LOG\"\n{brew_body}\n")).expect("brew");
+    std::fs::set_permissions(&brew, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    let output = Command::new(&keg)
+        .arg("update")
+        .args(args)
+        .env_clear()
+        .env("PATH", format!("{}:/usr/bin:/bin", root.display()))
+        .env("HOME", &root)
+        .env("KEG", &keg)
+        .env("LOG", &log)
+        .env("https_proxy", "http://127.0.0.1:1")
+        .output()
+        .expect("run");
+    (output, std::fs::read_to_string(&log).unwrap_or_default())
+}
+
+#[test]
+fn a_homebrew_update_runs_brew_when_the_check_for_a_release_fails() {
+    let new_binary = r#"rm "$KEG"
+cat > "$KEG" <<'END'
+#!/bin/sh
+if [ "$1" = --version ]; then echo "annorex 99.0.0"; else echo "annorex $*" >> "$LOG"; fi
+END
+chmod +x "$KEG""#;
+    let (output, log) = update_without_github(&[], new_binary);
+    let (stdout, stderr) = (text(&output.stdout), text(&output.stderr));
+    assert_eq!(output.status.code(), Some(0), "{stdout}{stderr}");
+    assert!(stderr.contains("cannot check for a new release"), "{stderr}");
+    assert!(stdout.contains("Running: brew upgrade annorex"), "{stdout}");
+    assert!(stdout.contains("Annorex is updated."), "{stdout}");
+    assert_eq!(log, "brew upgrade annorex\nannorex rex install\n");
+}
+
+#[test]
+fn a_homebrew_update_without_a_check_and_without_a_new_version_says_so() {
+    let (output, log) = update_without_github(&[], "");
+    let stdout = text(&output.stdout);
+    assert_eq!(output.status.code(), Some(1), "{stdout}");
+    assert!(stdout.contains("is still installed"), "{stdout}");
+    assert!(!stdout.contains("Annorex is updated."), "{stdout}");
+    assert_eq!(log, "brew upgrade annorex\n");
+}
+
+#[test]
+fn a_failed_check_only_run_upgrades_nothing() {
+    let (output, log) = update_without_github(&["--check"], "");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(text(&output.stderr).contains("cannot check for a new release"));
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(log, "");
+}
+
+/// The arguments that the Lua module of 0.9.1 gives to the binary. After `brew upgrade annorex`, the old module
+/// runs the new binary until the first open refreshes it. So these command lines must stay valid.
+#[test]
+fn the_module_of_the_last_release_can_run_this_binary() {
+    let env = [("REX_BIN_DIR", "/nonexistent"), ("PATH", "")];
+    for view in ["last", "files"] {
+        let open = ["rex", "open", view, "--target", "block:b1", "--session", "session:s1"];
+        for args in [open.to_vec(), [&open[..], &["--no-update-check"]].concat()] {
+            let output = annorex(&args, &env, "");
+            // The command line is valid, so the run goes on and fails at the Rex discovery.
+            assert_eq!(output.status.code(), Some(4), "{args:?}: {}", text(&output.stderr));
+        }
+    }
+    let output = annorex(&["rex", "agents", "--session", "session:s1"], &env, "");
+    assert_eq!(output.status.code(), Some(4), "{}", text(&output.stderr));
+}

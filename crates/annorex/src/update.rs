@@ -299,6 +299,12 @@ pub fn plan(current: &str, latest: &str, check_only: bool, channel: Channel) -> 
     }
 }
 
+/// The action of `annorex update` when the check for a new release failed. Homebrew finds the newest version by
+/// itself, so it needs no check. The other channels stop: `None`.
+pub fn plan_without_check(check_only: bool, channel: Channel) -> Option<Plan> {
+    (channel == Channel::Homebrew && !check_only).then(|| upgrade_command(channel).map(Plan::Run)).flatten()
+}
+
 /// False only when `version_output`, the output of `<bin> --version` after the upgrade, names
 /// `current`. An unknown output counts as upgraded, so it never blocks the steps after the upgrade.
 pub fn upgraded(current: &str, version_output: Option<&[u8]>) -> bool {
@@ -309,8 +315,15 @@ pub fn upgraded(current: &str, version_output: Option<&[u8]>) -> bool {
 }
 
 /// The line when the upgrade command succeeded but did not install `latest`. For example, the
-/// Homebrew formula can name the old version for some minutes after a release.
-pub fn not_upgraded(current: &str, latest: &str) -> String {
+/// Homebrew formula can name the old version for some minutes after a release. `latest` is `None` when the
+/// check for a new release failed, so it is not known if a newer release exists.
+pub fn not_upgraded(current: &str, latest: Option<&str>) -> String {
+    let Some(latest) = latest else {
+        return format!(
+            "The upgrade installed no new version. Annorex {current} is still installed. It is not known if a newer \
+             release exists, because the check failed. Try again later."
+        );
+    };
     format!(
         "The upgrade did not install Annorex {latest}. Annorex {current} is still installed. The package is probably \
          not ready yet. Try again later."
@@ -598,6 +611,16 @@ mod tests {
     }
 
     #[test]
+    fn only_homebrew_upgrades_without_a_check() {
+        let brew = Plan::Run(["brew", "upgrade", "annorex"].map(str::to_owned).to_vec());
+        assert_eq!(plan_without_check(false, Channel::Homebrew), Some(brew));
+        assert_eq!(plan_without_check(true, Channel::Homebrew), None);
+        for channel in [Channel::Installer, Channel::Cargo] {
+            assert_eq!(plan_without_check(false, channel), None);
+        }
+    }
+
+    #[test]
     fn upgraded_reads_the_version_of_the_new_binary() {
         assert!(!upgraded("0.9.0", Some(b"annorex 0.9.0\n")));
         assert!(upgraded("0.9.0", Some(b"annorex 0.9.1\n")));
@@ -609,7 +632,7 @@ mod tests {
     #[test]
     fn the_line_for_an_upgrade_without_a_change_names_the_versions() {
         assert_eq!(
-            not_upgraded("0.9.0", "0.9.1"),
+            not_upgraded("0.9.0", Some("0.9.1")),
             "The upgrade did not install Annorex 0.9.1. Annorex 0.9.0 is still installed. The package is probably not \
              ready yet. Try again later."
         );

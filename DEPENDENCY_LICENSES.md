@@ -1521,7 +1521,7 @@ SOFTWARE.
 
 Used by:
 
-- line-clipping 0.3.8
+- line-clipping 0.3.9
 
 ```text
 MIT License
@@ -1582,8 +1582,8 @@ SOFTWARE.
 
 Used by:
 
-- annorex 0.9.1
-- annorex-hosts 0.9.1
+- annorex 0.9.2
+- annorex-hosts 0.9.2
 
 ```text
 MIT License
@@ -1777,7 +1777,7 @@ Used by:
 - once_cell 1.21.4
 - proc-macro2 1.0.107
 - quote 1.0.47
-- rustix 1.1.6
+- rustix 1.1.7
 - rustversion 1.0.23
 - serde 1.0.230
 - serde_core 1.0.230
@@ -1786,9 +1786,9 @@ Used by:
 - syn 2.0.119
 - syn 3.0.10
 - thiserror-impl 1.0.69
-- thiserror-impl 2.0.21
+- thiserror-impl 2.0.24
 - thiserror 1.0.69
-- thiserror 2.0.21
+- thiserror 2.0.24
 - unicode-ident 1.0.27
 - zmij 1.0.23
 

@@ -66,7 +66,8 @@ impl SystemRunner {
         };
         let stdout = child.stdout.take().map(read_all);
         let stderr = child.stderr.take().map(read_all);
-        let deadline = Instant::now() + timeout;
+        let start = Instant::now();
+        let deadline = start + timeout;
         let status = loop {
             if let Some(status) = child.try_wait()? {
                 break status;
@@ -76,7 +77,9 @@ impl SystemRunner {
                 let _ = child.wait();
                 return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "the command timed out"));
             }
-            std::thread::sleep(Duration::from_millis(10));
+            // Most calls end after some 20 ms, so look often at first.
+            let step = if start.elapsed() < Duration::from_millis(100) { 1 } else { 10 };
+            std::thread::sleep(Duration::from_millis(step));
         };
         let collect = |handle: Option<std::thread::JoinHandle<Vec<u8>>>| {
             handle.map(|handle| handle.join().unwrap_or_default()).unwrap_or_default()

@@ -1,4 +1,4 @@
-//! Live test of the `annorex_last` action on Claude Code, Pi, `OpenCode`, and Antigravity CLI in a separate Rex
+//! Live test of the `annorex_last` action on each agent in a separate Rex
 //! session.
 //!
 //! This test uses real agents and real model calls. It runs only with `ANNOREX_LIVE=1`:
@@ -28,12 +28,11 @@ use std::time::{Duration, Instant};
 
 use annorex::agent::Agent;
 use annorex::open::pane_label;
-use annorex::replies::{Source, candidates, load_replies, process_table};
 use annorex::rex::{Rex, SystemRunner};
 use annorex_hosts::roots::Roots;
 use common::{
-    ARRIVAL_TIMEOUT, Cleanup, LiveAgent, accept_claude_trust, capture, deliver, live_enabled, log, rex_json,
-    start_agents, wait_for_state, wait_until,
+    ARRIVAL_TIMEOUT, Cleanup, accept_claude_trust, capture, deliver, for_each_agent, live_enabled, log,
+    newest_reply, rex_json, start_agents, wait_for_state, wait_ready, wait_until,
 };
 
 const BIN: &str = env!("CARGO_BIN_EXE_annorex");
@@ -58,16 +57,6 @@ fn task(agent: Agent) -> String {
         "Reply with exactly this Markdown and nothing else:\n\n# {}\n\n- first item\n- second item\n\n```\nlet x = 1;\n```",
         heading(agent)
     )
-}
-
-/// The newest reply in the transcript of the agent, found the same way as the viewer finds it.
-fn newest_reply(rex: &Rex<SystemRunner>, roots: &Roots, live: &LiveAgent) -> Option<String> {
-    let process = rex.process(&live.block).ok()?;
-    let source = Source::from_process(live.agent, &process)?;
-    let table = process_table().ok()?;
-    let found = candidates(&source, roots, &table).ok()?;
-    let replies = load_replies(&found.first()?.session).ok()?;
-    replies.into_iter().next().map(|reply| reply.text)
 }
 
 /// Write the module and an `init.lua` that loads it with the built binary.
@@ -118,10 +107,15 @@ fn annorex_last_opens_viewer_for_each_agent() {
     if !live_enabled() {
         return;
     }
+    for_each_agent("live viewer", run);
+}
+
+/// The test for `kinds` in one Rex session. Gives the failures.
+fn run(kinds: &[Agent]) -> Vec<String> {
     let start = Instant::now();
     let roots = Roots::from_env();
     let mut cleanup = Cleanup { session: None, agents: Vec::new(), roots: roots.clone(), dirs: Vec::new() };
-    let (session, agents) = start_agents(start, &mut cleanup);
+    let (session, agents) = start_agents(start, &mut cleanup, kinds);
     let config = tempfile::Builder::new().prefix("annorex-live-config-").tempdir().expect("config dir");
     let init = write_init(config.path());
     cleanup.dirs.push(config);
@@ -139,7 +133,7 @@ fn annorex_last_opens_viewer_for_each_agent() {
     }
     for live in &agents {
         let name = live.agent.status_app();
-        if wait_for_state(&rex, &live.block, &["idle", "done"], Duration::from_secs(60)).is_none() {
+        if !wait_ready(&rex, &live.block) {
             fail(format!("{name} setup: the agent did not become idle"));
             continue;
         }
@@ -279,5 +273,5 @@ fn annorex_last_opens_viewer_for_each_agent() {
 
     drop(cleanup);
     log(start, "cleanup done");
-    assert!(failures.is_empty(), "live viewer failures:\n{}", failures.join("\n"));
+    failures
 }

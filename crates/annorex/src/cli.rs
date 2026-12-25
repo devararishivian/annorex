@@ -17,13 +17,14 @@ use crate::install::{
     run_rex_config_check, stable_bin,
 };
 use crate::open::{Existing, OpenError, Opened, View, open_view};
+use crate::parallel;
 use crate::payload::sanitize;
 use crate::rex::{Rex, RexError, SystemRunner};
 use crate::safety::{Safety, check};
 use crate::tui::{Start, run_viewer};
 use crate::update::{
-    Cache, Plan, cache_path, channel, command_text, fetch_latest, not_upgraded, plan, receipt_prefix,
-    upgraded, write_cache,
+    Cache, Plan, cache_path, channel, command_text, fetch_latest, not_upgraded, plan, plan_without_check,
+    receipt_prefix, upgraded, write_cache,
 };
 
 /// Exit code: sent, pasted, or probe complete.
@@ -233,16 +234,17 @@ fn update(
     err: &mut impl Write,
 ) -> Result<i32, Failure> {
     let current = env!("CARGO_PKG_VERSION");
-    let latest = match fetch_latest() {
-        Ok(latest) => latest,
-        Err(error) => {
-            let _ = writeln!(err, "annorex: cannot check for a new release: {error}");
-            return Ok(EXIT_FAILURE);
-        }
-    };
     let exe = std::env::current_exe().unwrap_or_default();
     let channel = channel(&exe, receipt_prefix(env).as_deref());
-    match plan(current, &latest, check_only, channel) {
+    let (plan, latest) = match fetch_latest() {
+        Ok(latest) => (plan(current, &latest, check_only, channel), Some(latest)),
+        Err(error) => {
+            let _ = writeln!(err, "annorex: cannot check for a new release: {error}");
+            let Some(plan) = plan_without_check(check_only, channel) else { return Ok(EXIT_FAILURE) };
+            (plan, None)
+        }
+    };
+    match plan {
         Plan::Current => {
             writeln!(out, "Annorex {current} is the newest release.").map_err(|e| io_failure(&e))?;
             Ok(EXIT_OK)
@@ -273,7 +275,7 @@ fn update(
                 std::process::Command::new(&bin).arg("--version").stdin(std::process::Stdio::null()).output();
             let version = version.ok().filter(|output| output.status.success()).map(|output| output.stdout);
             if !upgraded(current, version.as_deref()) {
-                writeln!(out, "{}", not_upgraded(current, &latest)).map_err(|e| io_failure(&e))?;
+                writeln!(out, "{}", not_upgraded(current, latest.as_deref())).map_err(|e| io_failure(&e))?;
                 return Ok(EXIT_FAILURE);
             }
             if let Some(path) = cache_path(env) {
@@ -350,9 +352,11 @@ fn probe(
     out: &mut impl Write,
 ) -> Result<i32, Failure> {
     let rex = Rex::discover_with(env, session)?;
-    let process = rex.process(target)?;
-    let status = rex.program_status(target)?;
-    let modes = rex.modes(target)?;
+    let (process, (status, modes)) = parallel::both(
+        || rex.process(target),
+        || parallel::both(|| rex.program_status(target), || rex.modes(target)),
+    );
+    let (process, status, modes) = (process?, status?, modes?);
     let agent = detect(&process, &status);
     let safety = check(&status);
     let paste = modes.bracketed_paste();

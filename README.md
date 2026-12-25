@@ -141,11 +141,11 @@ If the focused pane runs no supported agent, Annorex asks which agent pane to op
 
 | Agent           | Minimum version                          | Checked with        |
 |-----------------|------------------------------------------|---------------------|
-| Antigravity CLI | 1.5.25                                   | 1.6.1               |
-| Claude Code     | 2.1.319                                  | 2.1.353             |
-| Codex CLI       | 0.158.0[^codex]                          | 0.179.0             |
-| OpenCode        | 2.3.2                                    | 2.6.6               |
-| Pi              | 0.31.0                                   | 1.10.0              |
+| Antigravity CLI | 1.5.25                                   | 1.6.4               |
+| Claude Code     | 2.1.319                                  | 2.1.358             |
+| Codex CLI       | 0.158.0[^codex]                          | 0.180.0             |
+| OpenCode        | 2.3.2                                    | 2.6.7               |
+| Pi              | 0.31.0                                   | 1.11.0              |
 | OhMyPi          | 19.1.1[^ohmypi]                          | Not checked live    |
 | Rex             | Stable channel (Rex.app and Rex Server)  | Rex Server 1.0.1    |
 

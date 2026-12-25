@@ -7,10 +7,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-25
+
 ### Changed
 
+- Annorex opens faster for Antigravity CLI, Codex CLI, OpenCode, and Pi. It no longer reads all sessions of the folder
+  to find the newest one. With 20 sessions of 5 MB, the lookup takes 14 ms for Pi, not 256 ms.
+- `annorex rex agents`, `annorex probe`, and the open from Rex run independent `rex` calls at the same time. With 6 panes,
+  `annorex rex agents` takes 116 ms, not 394 ms.
+- A source file of more than 16 KiB shows its text at once. Its colors come a moment later. Before, the viewer waited for
+  the colors.
+- The scan of a large file tree is faster.
 - `e` on a `looks good` note or a `remove` note opens the note box for a comment on it. Before, it showed
-  `Looks good has no text.` or `Remove has no text.` The cards of these notes have an `edit` button now.
+  `Looks good has no text.` or `Remove has no text.` The cards of these notes have an `edit` button now. Thanks to
+  @jspiro (#9).
+
+### Fixed
+
+- `annorex update` for a Homebrew install runs `brew upgrade annorex` also when the check for a new release fails, for
+  example at the GitHub rate limit.
 
 ## [0.9.1] - 2026-12-21
 
@@ -317,7 +332,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
   `annorex rex open last|files`.
 - Installers for Homebrew and for the shell, and a Lua module for Rex.
 
-[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/devararishivian/annorex/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/devararishivian/annorex/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/devararishivian/annorex/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/devararishivian/annorex/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/devararishivian/annorex/compare/v0.8.1...v0.8.2

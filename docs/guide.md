@@ -195,6 +195,10 @@ With `--check`, the command does not upgrade. For a newer release, it prints `Ru
 
 After a successful upgrade, `annorex update` runs `<binary> rex install` and prints `Running:` and the command.
 
+For a Homebrew install, `annorex update` runs `brew upgrade annorex` also when the check of GitHub fails. Homebrew has
+its own list of versions. The command prints the cause of the failed check first. The shell installer and
+`cargo install` need the check, so there the command stops with code 1.
+
 The upgrade command can succeed but install nothing new. For example, the Homebrew formula can name the old version
 for some minutes after a release. Then `annorex update` prints `The upgrade did not install Annorex X.` and exits
 with code 1. The banner stays. Try again later.
@@ -272,7 +276,7 @@ with `rex.exec.session`. The viewer runs there too.
   ```
 
 - The Rex on your machine must have `rex.exec.session`. It came in Rex Server 1.0.2-preview.1. The Stable channel
-  does not have it yet: Rex for Mac 1.0.1 has Rex Server 1.0.1.
+  does not have it yet: Rex for Mac 1.0.2 has Rex Server 1.0.1.
 - The setup lines and the keys stay in the `init.lua` of your machine. The host of the session does not need them.
 
 ## Review the last reply
@@ -480,8 +484,9 @@ instead.
 
 Annorex shows code in color. A fenced code block in a Markdown document, and a whole source file, use the grammar of the
 language. The colors are terminal palette colors, so they follow the palette of your terminal. A code block has a dim
-row above it with the name of its language. Annorex shows no colors for a file of more than 512 KiB or a file with a
-line of more than 4000 bytes. The header of the file then says `no colors: large file` or `no colors: long line`.
+row above it with the name of its language. A source file of more than 16 KiB shows its text first, and
+the colors come a moment later. Annorex shows no colors for a file of more than 512 KiB or a file with a line of more
+than 4000 bytes. The header of the file then says `no colors: large file` or `no colors: long line`.
 
 A GitHub alert is a block quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]`.
 Annorex shows it with a bar in its own color and a label (Note, Tip, Important, Warning, or Caution).

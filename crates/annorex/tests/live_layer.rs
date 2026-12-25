@@ -31,7 +31,7 @@ use annorex::open::{Opened, open_last};
 use annorex::rex::{Rex, SystemRunner};
 use annorex_hosts::roots::Roots;
 use common::{
-    Cleanup, LiveAgent, accept_claude_trust, has_block, keys, live_enabled, log, start_agents,
+    Cleanup, LiveAgent, accept_claude_trust, has_block, keys, live_agents, live_enabled, log, start_agents,
     wait_for_state, wait_until, write_wrapper,
 };
 
@@ -43,7 +43,7 @@ struct Live {
 }
 
 fn start(start_time: Instant, cleanup: &mut Cleanup) -> Live {
-    let (session, agents) = start_agents(start_time, cleanup);
+    let (session, agents) = start_agents(start_time, cleanup, &live_agents());
     let rex = Rex::discover_with(|key| std::env::var_os(key), Some(session.clone())).expect("rex");
     for live in &agents {
         if live.agent == Agent::ClaudeCode {
