@@ -435,8 +435,10 @@ does not change them.
 
 The box shows at most 8 rows of text. It follows the caret. Press `PgUp` or `PgDn`, or use the mouse wheel over the
 box, to scroll. The next key goes back to the caret. A comment needs text. The notes `looks good` and
-`remove` have no text, so they save at once without the box. `e` on them shows `Looks good has no text.` or
-`Remove has no text.` A draft of an older version can have text on these notes. Annorex keeps that text in the export.
+`remove` need no text, so they save at once without the box. `e` on such a note opens the note box. The text that
+you write there is a comment on the note. It goes to the agent as a quote below the first line of the note. Save an
+empty box to remove the comment. Where a block has a note that needs text and a note that does not, `e` edits the
+note that needs text. Use the card of the other note to edit it.
 
 The configuration file can still have `labels`. Annorex reads them and does not use them. A note with a label keeps
 its label in the export.
@@ -513,7 +515,7 @@ Each mouse action has a key. The help screen does not list the mouse actions.
 | Document text              | Drag           | Select characters (text mode). At the top or the bottom row, the document scrolls. The action bar shows at the release |
 | Document text              | Double click   | Select the word and show the action bar                                                                                |
 | Action bar item            | Click          | Add that note. Looks good and remove save at once. The others open the note box                                        |
-| Card                       | Click          | Focus the note and its block. The card shows `edit` and `remove` buttons. Looks good and remove have `remove` only     |
+| Card                       | Click          | Focus the note and its block. The card shows `edit` and `remove` buttons                                               |
 | Header send button         | Click          | The same as `S`: the question comes first, then the same dialog test and messages                                      |
 | Tree row                   | Click          | Open the file, or open or close the directory                                                                          |
 | Row of a list or picker    | Click          | Open that reply, session, or file                                                                                      |

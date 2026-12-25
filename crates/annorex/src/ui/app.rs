@@ -2672,12 +2672,11 @@ impl App {
         }
         let mut ids = self.notes_here();
         if !remove {
-            // Only a note with text can be edited. Say why when no note here can.
-            let editable: Vec<u64> = ids.iter().copied().filter(|id| self.takes_text(*id)).collect();
-            if let (true, Some(first)) = (editable.is_empty(), ids.first().copied()) {
-                return self.begin_edit(first);
+            // The edit key prefers the notes that need text. Without one, it takes the others.
+            let wordy: Vec<u64> = ids.iter().copied().filter(|id| self.takes_text(*id)).collect();
+            if !wordy.is_empty() {
+                ids = wordy;
             }
-            ids = editable;
         }
         match ids.as_slice() {
             [] => self.notify(Level::Warning, "no note here"),
@@ -2707,30 +2706,20 @@ impl App {
         order.unwrap_or_default().into_iter().filter(|id| ids.contains(id)).collect()
     }
 
-    /// Whether the note with this id can have text: a comment or a replace.
+    /// Whether the note with this id needs text: a comment or a replace.
     fn takes_text(&self, id: u64) -> bool {
         self.review()
             .and_then(|review| review.annotations.iter().find(|a| a.id == id))
             .is_some_and(|a| matches!(a.kind, Kind::Comment | Kind::Replace))
     }
 
+    /// Open the note box on a note. A note that saved at once gets a comment there.
     pub(super) fn begin_edit(&mut self, id: u64) -> Effect {
         let Some(annotation) =
             self.review().and_then(|review| review.annotations.iter().find(|a| a.id == id))
         else {
             return Effect::None;
         };
-        match annotation.kind {
-            Kind::LooksGood => {
-                self.notify(Level::Warning, "Looks good has no text.");
-                return Effect::None;
-            }
-            Kind::Delete => {
-                self.notify(Level::Warning, "Remove has no text.");
-                return Effect::None;
-            }
-            Kind::Comment | Kind::Replace => {}
-        }
         let text = if annotation.kind == Kind::Replace {
             annotation.replacement.clone().unwrap_or_default()
         } else {

@@ -1572,32 +1572,62 @@ fn d_saves_remove_at_once() {
 }
 
 #[test]
-fn looks_good_and_remove_cards_have_no_edit() {
-    for key in ["f", "d"] {
+fn every_card_has_edit_and_remove() {
+    for keys in ["f", "d", "cWhy?\n"] {
         let mut app = app("alpha beta gamma\n");
         press(&mut app, "vllll");
-        press(&mut app, key);
+        press(&mut app, keys);
         let screen = render(&mut app, 140, 24);
-        assert!(screen.contains("x remove"), "{key}:\n{screen}");
-        assert!(!screen.contains("e edit"), "{key}:\n{screen}");
+        assert!(screen.contains("e edit") && screen.contains("x remove"), "{keys}:\n{screen}");
     }
-    let mut app = app("alpha beta gamma\n");
-    press(&mut app, "vllllc");
-    press(&mut app, "Why?\n");
-    let screen = render(&mut app, 140, 24);
-    assert!(screen.contains("e edit") && screen.contains("x remove"), "{screen}");
 }
 
 #[test]
-fn e_on_looks_good_does_not_open_box() {
+fn e_on_looks_good_or_remove_opens_the_box_for_a_comment() {
+    for (key, kind, title, first) in [
+        ("f", Kind::LooksGood, " Edit Looks good · line 1 ", "Looks good: \"alpha\""),
+        ("d", Kind::Delete, " Edit Remove · line 1 ", "Remove this: \"alpha\""),
+    ] {
+        let mut app = app("alpha beta gamma\n");
+        press(&mut app, "vllll");
+        press(&mut app, key);
+        press(&mut app, "e");
+        assert_eq!(app.editor().expect("the box opens").text, "", "{key}");
+        assert_eq!(app.status(), None, "{key}: no warning");
+        assert!(render(&mut app, 80, 24).contains(title), "{key}");
+        press(&mut app, "only this part\n");
+        assert!(app.editor().is_none(), "{key}: enter saves");
+        let note = &app.review().expect("review").annotations[0];
+        assert_eq!((note.kind, note.note.as_str()), (kind, "only this part"), "{key}");
+        assert!(app.export().contains(&format!("{first}\n> only this part\n")), "{}", app.export());
+        // The comment can change, and an empty box takes it away again.
+        press(&mut app, "e");
+        assert_eq!(app.editor().expect("the box opens").text, "only this part");
+        for _ in 0.."only this part".len() {
+            press_key(&mut app, KeyCode::Backspace, KeyModifiers::NONE);
+        }
+        press(&mut app, "\n");
+        assert_eq!(app.review().expect("review").annotations[0].note, "", "{key}");
+    }
+}
+
+#[test]
+fn e_prefers_the_note_that_needs_text_over_a_looks_good_note() {
     let mut app = app("alpha beta gamma\n");
-    press(&mut app, "vllllfe");
-    assert!(app.editor().is_none());
-    assert_eq!(app.status(), Some("Looks good has no text."));
-    let mut app = self::app("alpha beta gamma\n");
-    press(&mut app, "vllllde");
-    assert!(app.editor().is_none());
-    assert_eq!(app.status(), Some("Remove has no text."));
+    press(&mut app, "f");
+    press(&mut app, "cWhy?\n");
+    press(&mut app, "e");
+    assert_eq!(app.editor().expect("editor").text, "Why?");
+}
+
+#[test]
+fn e_with_two_notes_without_text_asks_which_one() {
+    let mut app = app("alpha beta gamma\n");
+    press(&mut app, "fd");
+    render(&mut app, 120, 40);
+    press(&mut app, "e");
+    assert!(app.editor().is_none(), "two notes: no editor yet");
+    assert!(render(&mut app, 120, 40).contains("2 notes here"));
 }
 
 #[test]

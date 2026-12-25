@@ -18,6 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 - A source file of more than 16 KiB shows its text at once. Its colors come a moment later. Before, the viewer waited for
   the colors.
 - The scan of a large file tree is faster.
+- `e` on a `looks good` note or a `remove` note opens the note box for a comment on it. Before, it showed
+  `Looks good has no text.` or `Remove has no text.` The cards of these notes have an `edit` button now. Thanks to
+  @jspiro (#9).
 
 ### Fixed
 
