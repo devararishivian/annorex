@@ -195,6 +195,10 @@ With `--check`, the command does not upgrade. For a newer release, it prints `Ru
 
 After a successful upgrade, `annorex update` runs `<binary> rex install` and prints `Running:` and the command.
 
+For a Homebrew install, `annorex update` runs `brew upgrade annorex` also when the check of GitHub fails. Homebrew has
+its own list of versions. The command prints the cause of the failed check first. The shell installer and
+`cargo install` need the check, so there the command stops with code 1.
+
 The upgrade command can succeed but install nothing new. For example, the Homebrew formula can name the old version
 for some minutes after a release. Then `annorex update` prints `The upgrade did not install Annorex X.` and exits
 with code 1. The banner stays. Try again later.
