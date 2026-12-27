@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+### Added
+
+- `none` in the `[keys]` table gives an action no key, for example `right = "none"`. The default key of the action
+  is then free for another action.
+
 ## [0.9.3] - 2026-12-25
 
 ### Fixed
