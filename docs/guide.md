@@ -311,6 +311,7 @@ action bar above it.
 | `PageDown` / `PageUp`     | Scroll one page, then focus the first block in the view                                                               |
 | `f` / `d`                 | Note on the block: looks good or remove (saves at once, no text, no note box)                                         |
 | `c` / `s`                 | Note on the block: comment or replace (opens the note box)                                                            |
+| `space`                   | Open the note menu. See "The note menu"                                                                               |
 | `e` / `x`                 | Edit or remove the note of the block                                                                                  |
 | `enter`                   | Show the action bar for the whole block. Block mode stays. Without a focus, focus the first block on the screen first |
 | `v`                       | Enter text mode and start a selection at the start of the block                                                       |
@@ -348,6 +349,7 @@ Text mode has a free cursor and a character selection.
 | `g` / `G`             | Go to the start or the end                                                                                                                        |
 | `v` / `V`             | Start a selection of characters or of lines. Press the key again to end the selection and show the action bar. A third press clears the selection |
 | `f` / `c` / `d` / `s` | Note on the selection, or on the line of the cursor: looks good, comment, remove, or replace                                                      |
+| `space`               | Open the note menu. See "The note menu"                                                                                                           |
 | `F`                   | Note on the whole file (file mode only). See "Note on the whole file"                                                                             |
 | `esc`                 | Clear the selection. Without a selection, go back to block mode. In block mode, remove the focus. With nothing selected or focused, quit          |
 | `n` / `N`             | Go to the next or the previous match (in text mode)                                                                                               |
@@ -370,6 +372,22 @@ The keys `f`, `c`, `d`, and `s` also work without the action bar. They act on th
 A focus move with `j` or `k` does not show the action bar. Each key in the document closes it, except `?`. The help
 screen only covers it. A mouse click outside the action bar closes it. The mouse wheel does not close it. A saved note
 and an open note box close it too.
+
+### The note menu
+
+Press `space` to open the note menu. It is a list of the four notes of the action bar, one on each row: looks good,
+comment, remove, and replace. Each row shows a digit, the key of the note, its icon, and its name, in the color of its
+note card. The keys are the keys that are bound now. A note without a key shows no key.
+
+In the menu, press the digit or the key of a note to choose it. You can also move with `j`, `k`, or the arrows, and
+press `enter`. A click on a row chooses it too. A chosen row does the same as its key: looks good and remove save at
+once, and comment and replace open the note box. `esc`, `space`, or a click outside the menu closes it. Each other key
+does nothing while the menu shows.
+
+The menu opens when the document has the focus, in block mode and in text mode. Without a focus in block mode, a
+chosen row shows the message `choose a block first (j/k or a click)`, as the note keys do. The action name of the menu
+key is `note_menu`. A digit that is the key of a note in your `[keys]` table chooses that note, and the row of that
+digit shows no digit.
 
 ### Keys in both modes
 
@@ -515,6 +533,7 @@ Each mouse action has a key. The help screen does not list the mouse actions.
 | Document text              | Drag           | Select characters (text mode). At the top or the bottom row, the document scrolls. The action bar shows at the release |
 | Document text              | Double click   | Select the word and show the action bar                                                                                |
 | Action bar item            | Click          | Add that note. Looks good and remove save at once. The others open the note box                                        |
+| Row of the note menu       | Click          | Choose that note. A click outside the menu closes it                                                                   |
 | Card                       | Click          | Focus the note and its block. The card shows `edit` and `remove` buttons                                               |
 | Header send button         | Click          | The same as `S`: the question comes first, then the same dialog test and messages                                      |
 | Tree row                   | Click          | Open the file, or open or close the directory                                                                          |
@@ -832,6 +851,7 @@ The `[keys]` table takes these action names.
 | `delete`         | `d`         | Mark for removal                            |
 | `replace`        | `s`         | Replace                                     |
 | `label`          | `L`         | Edit the note at the cursor                 |
+| `note_menu`      | `space`     | Note menu                                   |
 | `annotations`    | `a`         | List of notes                               |
 | `replies`        | `p`         | List of documents                           |
 | `find`           | `/`         | Find text                                   |
@@ -855,6 +875,7 @@ The `[keys]` table takes these action names.
 | `quit`           | `q`         | Quit (not while you type a note)            |
 
 The default key of `help` gives way to your own binding. If you bind `?` to another action, `help` has no key.
+The same holds for `space` of `note_menu`.
 
 ## Theme
 

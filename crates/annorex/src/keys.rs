@@ -30,6 +30,7 @@ pub enum Action {
     Delete,
     Replace,
     Label,
+    NoteMenu,
     Annotations,
     Replies,
     Find,
@@ -55,7 +56,7 @@ pub enum Action {
 
 impl Action {
     /// Every action, in the order of the documentation.
-    pub const ALL: [Action; 41] = [
+    pub const ALL: [Action; 42] = [
         Action::Left,
         Action::Right,
         Action::Down,
@@ -76,6 +77,7 @@ impl Action {
         Action::Delete,
         Action::Replace,
         Action::Label,
+        Action::NoteMenu,
         Action::Annotations,
         Action::Replies,
         Action::Find,
@@ -122,6 +124,7 @@ impl Action {
             Action::Delete => "delete",
             Action::Replace => "replace",
             Action::Label => "label",
+            Action::NoteMenu => "note_menu",
             Action::Annotations => "annotations",
             Action::Replies => "replies",
             Action::Find => "find",
@@ -169,6 +172,7 @@ impl Action {
             Action::Delete => "d",
             Action::Replace => "s",
             Action::Label => "L",
+            Action::NoteMenu => "space",
             Action::Annotations => "a",
             Action::Replies => "p",
             Action::Find => "/",
@@ -216,6 +220,7 @@ impl Action {
             Action::Delete => "mark for removal",
             Action::Replace => "replace",
             Action::Label => "edit the note at the cursor",
+            Action::NoteMenu => "note menu",
             Action::Annotations => "list of notes",
             Action::Replies => "list of documents",
             Action::Find => "find text",
@@ -362,7 +367,7 @@ pub fn parse_key(text: &str) -> Result<KeyChord, String> {
 }
 
 /// Actions whose default key came after the first release of the `[keys]` table.
-const LATE: [Action; 3] = [Action::Help, Action::Hidden, Action::FileNote];
+const LATE: [Action; 4] = [Action::Help, Action::Hidden, Action::FileNote, Action::NoteMenu];
 
 /// A second default key for an action whose first default key an override took.
 const FALLBACK: [(Action, &str); 1] = [(Action::LooksGood, "o")];
@@ -588,6 +593,24 @@ mod tests {
         let map = KeyMap::with_overrides(&overrides).expect("loads");
         assert_eq!(map.action(key(KeyCode::Char('?'), KeyModifiers::NONE)), Some(Action::Find));
         assert_eq!(map.label(Action::Help), "unbound");
+    }
+
+    #[test]
+    fn space_opens_the_note_menu_and_can_be_bound_again() {
+        let space = key(KeyCode::Char(' '), KeyModifiers::NONE);
+        assert_eq!(KeyMap::default().action(space), Some(Action::NoteMenu));
+        let map = KeyMap::with_overrides(&overrides(&[("note_menu", "m")])).expect("loads");
+        assert_eq!(map.action(key(KeyCode::Char('m'), KeyModifiers::NONE)), Some(Action::NoteMenu));
+        assert_eq!(map.action(space), None);
+    }
+
+    #[test]
+    fn an_override_can_take_the_space_key_of_the_note_menu() {
+        // `space` had no action before `note_menu` came. A config that gave `space` to `find_next` must still load.
+        let overrides = BTreeMap::from([("find_next".to_owned(), "space".to_owned())]);
+        let map = KeyMap::with_overrides(&overrides).expect("loads");
+        assert_eq!(map.action(key(KeyCode::Char(' '), KeyModifiers::NONE)), Some(Action::FindNext));
+        assert_eq!(map.label(Action::NoteMenu), "unbound");
     }
 
     #[test]

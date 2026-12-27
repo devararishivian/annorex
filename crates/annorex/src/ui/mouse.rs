@@ -54,7 +54,7 @@ enum Part {
 
 impl App {
     /// Handle one mouse event. A question and the whole-file dialog take only a left press on one of
-    /// their buttons. Any other press cancels the send question. The find input takes no mouse event.
+    /// their buttons. The note menu takes only a left press: on a row, or outside the menu. Any other press cancels the send question. The find input takes no mouse event.
     /// The help screen closes on any button. An open editor takes only its `save` and `cancel` buttons.
     pub fn handle_mouse(&mut self, event: MouseEvent) -> Effect {
         if self.confirm.is_some() {
@@ -89,6 +89,9 @@ impl App {
                 }
                 _ => Effect::None,
             };
+        }
+        if self.note_menu.is_some() {
+            return self.note_menu_mouse(event);
         }
         if self.find_input.is_some() {
             return Effect::None;
@@ -210,14 +213,7 @@ impl App {
                 self.drag = Some(offset);
                 self.last_click = Some((Instant::now(), column, row));
             }
-            Hit::Action(kind) if self.focus == Focus::Doc => {
-                self.bar_open = false;
-                return if matches!(kind, Kind::LooksGood | Kind::Delete) {
-                    self.add_instant(kind)
-                } else {
-                    self.begin_new(kind)
-                };
-            }
+            Hit::Action(kind) if self.focus == Focus::Doc => return self.add_note(kind),
             Hit::Card(id) => self.focus_note(id),
             // The same as the edit and the remove key on the note: edit opens the editor, remove asks first.
             Hit::CardEdit(id) | Hit::CardRemove(id) if self.has_note(id) => {

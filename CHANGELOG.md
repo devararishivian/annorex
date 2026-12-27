@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Thi
 
 ## [Unreleased]
 
+### Added
+
+- `space` opens the note menu: a list of the four notes of the action bar, each with a digit, its key, its icon, and
+  its name. Press the digit or the key of a note, or move with `j`, `k`, or the arrows and press `enter`. A click on
+  a row chooses it too. `esc` closes the menu. The action name is `note_menu`. A binding in `[keys]` that already
+  uses `space` keeps its key.
+
 ## [0.9.3] - 2026-12-25
 
 ### Fixed

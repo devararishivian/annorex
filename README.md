@@ -171,6 +171,7 @@ Press <kbd>?</kbd> in Annorex to see all keys. These are the main keys.
 | <kbd>v</kbd> <kbd>V</kbd>              | Select characters or lines                       |
 | <kbd>f</kbd> <kbd>d</kbd>              | Note: looks good or remove. Both save at once    |
 | <kbd>c</kbd> <kbd>s</kbd>              | Note: comment or replace. Both open the note box |
+| <kbd>Space</kbd>                       | Open the note menu: a list of the four notes     |
 | <kbd>F</kbd>                           | Note on the whole file                           |
 | <kbd>e</kbd> <kbd>x</kbd>              | Edit or remove the note at the focus             |
 | <kbd>S</kbd>                           | Send the notes to the agent. Annorex asks first  |

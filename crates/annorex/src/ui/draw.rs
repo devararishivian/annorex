@@ -323,6 +323,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
                 draw_editor(frame, app, area, true);
             }
             modal::draw_file_dialog(frame, app, area);
+            super::menu::draw_menu(frame, app, area);
             modal::draw_question(frame, app, area);
         }
     }
@@ -380,6 +381,7 @@ const HELP_NOTE: &[Action] = &[
     Action::FileNote,
     Action::Delete,
     Action::Replace,
+    Action::NoteMenu,
     Action::Label,
 ];
 const HELP_SEND: &[Action] =

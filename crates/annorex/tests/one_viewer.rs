@@ -92,7 +92,8 @@ fn a_send_contains_the_notes_of_a_reply_and_of_a_file() {
 fn an_older_reply_is_named_with_its_time() {
     let mut app = both();
     show_entry(&mut app, 1);
-    press(&mut app, "cnote old\n");
+    // The older reply starts without a focus: `j` focuses its first block.
+    press(&mut app, "jcnote old\n");
     assert!(app.export().contains("# Annotations on earlier reply (10:30)"), "{}", app.export());
 }
 
