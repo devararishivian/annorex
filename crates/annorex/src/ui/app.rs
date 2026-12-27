@@ -356,6 +356,8 @@ pub struct App {
     /// The dialog for a whole-file note shows: the whole-file key or its hint opened it. The next
     /// key closes it. Only the note keys and the dialog buttons act while it shows.
     pub(crate) file_dialog: bool,
+    /// The note menu shows, with the focus on this row. The menu key opened it.
+    pub note_menu: Option<usize>,
     pub(crate) editor: Option<Editor>,
     /// True when the terminal reports `shift+enter` as its own key. The tui sets it at start. The
     /// footer of the note box then names `shift+enter` and not `ctrl+j`.
@@ -461,6 +463,7 @@ impl App {
             selection: None,
             bar_open: false,
             file_dialog: false,
+            note_menu: None,
             editor: None,
             shift_enter: false,
             editing_id: None,
@@ -1303,6 +1306,7 @@ impl App {
             self.selection = None;
             self.bar_open = false;
             self.file_dialog = false;
+            self.note_menu = None;
             self.mode = Mode::Browse;
             self.cursor = self.block_start(0).unwrap_or(self.cursor);
             self.confirm = None;
@@ -1537,6 +1541,7 @@ impl App {
             }
             self.confirm = None;
             self.file_dialog = false;
+            self.note_menu = None;
             return self.request_quit();
         }
         if self.focus != Focus::Rail {
@@ -1554,6 +1559,9 @@ impl App {
         if self.find_input.is_some() {
             self.find_key(key);
             return Effect::None;
+        }
+        if self.note_menu.is_some() {
+            return self.note_menu_key(key);
         }
         if self.file_dialog {
             return self.file_dialog_key(key);
@@ -1598,6 +1606,11 @@ impl App {
             }
             Screen::Viewer => match self.focus {
                 Focus::Tree => self.tree_key(key),
+                // The menu key opens the note menu wherever a note key can act: with a document.
+                Focus::Doc if action == Some(Action::NoteMenu) && self.shown_id.is_some() => {
+                    self.note_menu = Some(0);
+                    Effect::None
+                }
                 Focus::Doc => self.doc_key(key),
                 Focus::Rail => self.rail_key(key),
                 Focus::Box => self.box_key(key),

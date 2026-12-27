@@ -1,0 +1,28 @@
+---
+source: crates/annorex/tests/annotate.rs
+expression: "render(&mut app, 80, 24)"
+---
+Annorex · last reply · Claude Code (idle) · reply 1/1                 [ Send ▸ ]
+ Plan
+
+▍We change the login page. The old page stays for a week.
+
+ - one
+ - two
+
+ The end.
+                          ╭ Note ────────────────────╮
+                          │ 1  f  ✓ Looks good       │
+                          │ 2  c  💬 Comment         │
+                          │ 3  d  ✕ Remove           │
+                          │ 4  s  ⇄ Replace          │
+                          ╰ enter choose · esc close ╯
+
+
+
+
+
+
+
+
+block 2/5             f c d s note · S send · P paste · Y copy · ? help · q quit

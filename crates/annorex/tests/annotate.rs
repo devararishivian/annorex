@@ -2477,3 +2477,207 @@ fn snapshot_scroll_bar_annotations_overlay_80x24() {
     assert!(screen.contains('┃'), "{screen}");
     insta::assert_snapshot!(screen);
 }
+
+/// The type and the quote of each note of the shown reply.
+fn kinds(app: &App) -> Vec<(Kind, String)> {
+    let notes = app.review().map(|review| review.annotations.as_slice()).unwrap_or_default();
+    notes.iter().map(|a| (a.kind, a.quote.clone())).collect()
+}
+
+/// The rows of the open note menu, without the borders.
+fn menu_rows(app: &mut App) -> Vec<String> {
+    let screen = render(app, 80, 24);
+    let rows = screen.lines().filter(|line| line.contains('│'));
+    rows.map(|line| line.trim().trim_matches('│').trim_end().to_owned()).collect()
+}
+
+/// A config with this text in its file.
+fn config_of(text: &str) -> Config {
+    let dir = tempfile::tempdir().expect("dir");
+    let file = dir.path().join("config.toml");
+    std::fs::write(&file, text).expect("config");
+    Config::load(&file).expect("config")
+}
+
+#[test]
+fn space_opens_the_note_menu_with_the_notes_of_the_action_bar() {
+    let mut app = app("alpha beta gamma\n");
+    press(&mut app, " ");
+    assert_eq!(app.note_menu, Some(0));
+    assert_eq!(
+        menu_rows(&mut app),
+        [" 1  f  ✓ Looks good", " 2  c  💬 Comment", " 3  d  ✕ Remove", " 4  s  ⇄ Replace"]
+    );
+    let screen = render(&mut app, 80, 24);
+    assert!(screen.contains(" Note ") && screen.contains(" enter choose · esc close "), "{screen}");
+    assert_eq!(kinds(&app), [], "the menu saves nothing by itself");
+}
+
+#[test]
+fn the_note_menu_saves_looks_good_and_remove_at_once() {
+    for (keys, kind) in [
+        (" \n", Kind::LooksGood),
+        (" 1", Kind::LooksGood),
+        (" f", Kind::LooksGood),
+        (" 3", Kind::Delete),
+        (" d", Kind::Delete),
+        (" jj\n", Kind::Delete),
+        (" jjjjjk\n", Kind::Delete),
+    ] {
+        let mut app = app("alpha beta gamma\n");
+        press(&mut app, keys);
+        assert_eq!(app.note_menu, None, "{keys:?}: the menu closes");
+        assert!(app.editor().is_none(), "{keys:?}");
+        assert_eq!(kinds(&app), [(kind, "alpha beta gamma".to_owned())], "{keys:?}");
+    }
+}
+
+#[test]
+fn the_note_menu_opens_the_note_box_for_comment_and_replace() {
+    for (keys, kind) in [
+        (" 2", Kind::Comment),
+        (" c", Kind::Comment),
+        (" j\n", Kind::Comment),
+        (" 4", Kind::Replace),
+        (" s", Kind::Replace),
+        (" jjj\n", Kind::Replace),
+    ] {
+        let mut app = app("alpha beta gamma\n");
+        press(&mut app, keys);
+        assert_eq!(app.note_menu, None, "{keys:?}: the menu closes");
+        assert_eq!(app.editor().map(|editor| editor.kind), Some(kind), "{keys:?}");
+        press(&mut app, "new text\n");
+        assert_eq!(kinds(&app), [(kind, "alpha beta gamma".to_owned())], "{keys:?}");
+    }
+}
+
+#[test]
+fn the_arrows_move_the_focus_of_the_note_menu() {
+    let mut app = app("alpha beta gamma\n");
+    press(&mut app, " ");
+    press_key(&mut app, KeyCode::Up, KeyModifiers::NONE);
+    assert_eq!(app.note_menu, Some(0), "the focus stops at the first row");
+    for _ in 0..5 {
+        press_key(&mut app, KeyCode::Down, KeyModifiers::NONE);
+    }
+    assert_eq!(app.note_menu, Some(3), "the focus stops at the last row");
+    press_key(&mut app, KeyCode::Up, KeyModifiers::NONE);
+    assert_eq!(app.note_menu, Some(2));
+}
+
+#[test]
+fn esc_closes_the_note_menu_and_other_keys_do_nothing_in_it() {
+    let mut app = app("alpha beta gamma\n");
+    press(&mut app, " ");
+    for c in ['q', 'v', 'a', '?', 'S', 'x', '5', '0'] {
+        assert_eq!(press_key(&mut app, KeyCode::Char(c), KeyModifiers::NONE), Effect::None, "{c}");
+        assert_eq!(app.note_menu, Some(0), "{c}");
+    }
+    let screen = render(&mut app, 80, 24);
+    assert!(!screen.contains(" Keys ") && !app.confirm_open(), "{screen}");
+    assert_eq!(press_key(&mut app, KeyCode::Esc, KeyModifiers::NONE), Effect::None);
+    assert_eq!(app.note_menu, None);
+    assert_eq!(kinds(&app), []);
+    // `esc` only closed the menu: the block still has the focus.
+    press(&mut app, "f");
+    assert_eq!(kinds(&app), [(Kind::LooksGood, "alpha beta gamma".to_owned())]);
+    press(&mut app, "  ");
+    assert_eq!(app.note_menu, None, "the menu key closes the menu again");
+}
+
+#[test]
+fn ctrl_c_closes_the_note_menu() {
+    let mut app = app("alpha beta gamma\n");
+    press(&mut app, " ");
+    press_key(&mut app, KeyCode::Char('c'), KeyModifiers::CONTROL);
+    assert_eq!(app.note_menu, None);
+    assert!(app.editor().is_none(), "ctrl+c is not the comment key");
+}
+
+#[test]
+fn the_note_menu_acts_on_the_selection() {
+    let mut app = app("alpha beta gamma\n");
+    press(&mut app, "vllll 1");
+    assert_eq!(kinds(&app), [(Kind::LooksGood, "alpha".to_owned())]);
+}
+
+#[test]
+fn a_note_of_the_menu_without_a_focused_block_asks_for_a_block() {
+    let mut app = App::new(state(), Screen::Viewer, vec![reply("r1", "alpha\n")], &Config::default());
+    press(&mut app, " 1");
+    assert_eq!(kinds(&app), []);
+    assert_eq!(app.status(), Some("choose a block first (j/k or a click)"), "the same message as `f`");
+}
+
+#[test]
+fn the_note_menu_key_can_be_bound_again_and_an_old_space_binding_wins() {
+    let mut app = app_with("alpha beta gamma\n", &config_of("[keys]\nnote_menu = \"m\"\n"));
+    press(&mut app, " ");
+    assert_eq!(app.note_menu, None);
+    press(&mut app, "m");
+    assert_eq!(app.note_menu, Some(0));
+    let mut app = app_with("alpha beta gamma\n", &config_of("[keys]\ncomment = \"space\"\n"));
+    press(&mut app, " ");
+    assert_eq!(app.note_menu, None);
+    assert!(app.editor().is_some(), "space is the comment key of this config");
+}
+
+#[test]
+fn the_note_menu_shows_the_bound_keys() {
+    let mut app = app_with("alpha beta gamma\n", &config_of("[keys]\ncomment = \"f\"\ndelete = \"o\"\n"));
+    press(&mut app, " ");
+    assert_eq!(
+        menu_rows(&mut app),
+        [" 1     ✓ Looks good", " 2  f  💬 Comment", " 3  o  ✕ Remove", " 4  s  ⇄ Replace"],
+        "looks good has no key in this config"
+    );
+    press(&mut app, "o");
+    assert_eq!(kinds(&app), [(Kind::Delete, "alpha beta gamma".to_owned())]);
+    press(&mut app, " c");
+    assert_eq!(app.note_menu, Some(0), "c is no key of a note in this config");
+}
+
+#[test]
+fn a_digit_that_is_the_key_of_a_note_is_not_the_digit_of_a_row() {
+    let mut app = app_with("alpha beta gamma\n", &config_of("[keys]\ndelete = \"1\"\n"));
+    press(&mut app, " ");
+    assert_eq!(
+        menu_rows(&mut app),
+        ["    f  ✓ Looks good", " 2  c  💬 Comment", " 3  1  ✕ Remove", " 4  s  ⇄ Replace"]
+    );
+    press(&mut app, "1");
+    assert_eq!(kinds(&app), [(Kind::Delete, "alpha beta gamma".to_owned())]);
+}
+
+#[test]
+fn a_click_on_a_row_of_the_note_menu_chooses_it_and_a_click_outside_closes_the_menu() {
+    let mut app = app("alpha beta gamma\n");
+    press(&mut app, " ");
+    click_on(&mut app, 80, 24, "Remove");
+    assert_eq!(app.note_menu, None);
+    assert_eq!(kinds(&app), [(Kind::Delete, "alpha beta gamma".to_owned())]);
+    press(&mut app, " ");
+    click_on(&mut app, 80, 24, " Note ");
+    assert_eq!(app.note_menu, Some(0), "a click on the border of the menu does nothing");
+    click_on(&mut app, 80, 24, "alpha");
+    assert_eq!(app.note_menu, None);
+    assert_eq!(kinds(&app).len(), 1);
+    press(&mut app, " ");
+    click_on(&mut app, 80, 24, "Comment");
+    assert_eq!(app.editor().map(|editor| editor.kind), Some(Kind::Comment));
+}
+
+#[test]
+fn the_help_names_the_note_menu_key() {
+    let mut app = app("alpha beta gamma\n");
+    press(&mut app, "?");
+    let screen = render(&mut app, 100, 40);
+    assert!(screen.contains("  space  note menu"), "{screen}");
+}
+
+#[test]
+fn snapshot_note_menu_80x24() {
+    let mut app = app(bar_text());
+    press(&mut app, "j j");
+    insta::assert_snapshot!(render(&mut app, 80, 24));
+}

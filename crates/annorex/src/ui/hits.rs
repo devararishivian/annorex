@@ -17,6 +17,8 @@ pub(crate) enum Hit {
         col: u16,
     },
     Action(Kind),
+    /// A row of the note menu: the row at this place in the list.
+    NoteRow(usize),
     /// The action bar row outside its buttons. A click there does nothing.
     Bar,
     Card(u64),
